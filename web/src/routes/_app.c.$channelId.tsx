@@ -168,9 +168,11 @@ function ChannelPage() {
   )
   // My read marker as it was when I opened this conversation: "Nuevos" goes above what came after
   // it, and stays while I am here (O1).
-  const [openedRead, setOpenedRead] = useState<{ channelId: string; at: string } | null>(null)
-  const readAt = channels?.find((item) => item.id === channelId)?.last_read_at
-  if (readAt && openedRead?.channelId !== channelId) setOpenedRead({ channelId, at: readAt })
+  const [openedRead, setOpenedRead] = useState<{ channelId: string; at: string; until: string } | null>(null)
+  const opened = channels?.find((item) => item.id === channelId)
+  if (opened && openedRead?.channelId !== channelId) {
+    setOpenedRead({ channelId, at: opened.last_read_at, until: opened.last_message_at ?? opened.last_read_at })
+  }
   // The newest message has been on screen: read up to it, at once here and then everywhere (O1).
   const marked = useRef<string | null>(null)
   const seenNewest = useCallback(
@@ -311,7 +313,7 @@ function ChannelPage() {
         items={toListItems(
           shown,
           new Set(conversation.data?.pages.flatMap((page) => (page.length ? [page.at(-1)!.id] : [])) ?? []),
-          openedRead?.channelId === channel.id ? { after: openedRead.at, myId: me?.id ?? null } : null,
+          openedRead?.channelId === channel.id ? { after: openedRead.at, until: openedRead.until, myId: me?.id ?? null } : null,
         )}
         channelName={channelName}
         loading={conversation.data === undefined && conversation.isPending}

@@ -242,7 +242,7 @@ describe('MessageList', () => {
         {...base}
         onSeenNewest={onSeenNewest}
         items={[
-          ...toListItems([message({ id: '1', author_id: 'beto' }), message({ id: '2', author_id: 'beto' })], new Set(), { after: '2000-01-01T00:00:00.000Z', myId: 'ana' }),
+          ...toListItems([message({ id: '1', author_id: 'beto' }), message({ id: '2', author_id: 'beto' })], new Set(), { after: '2000-01-01T00:00:00.000Z', until: '2100-01-01T00:00:00.000Z', myId: 'ana' }),
           ...toListItems([message({ id: '3', state: 'sending' })]).filter((item) => item.kind === 'message'),
         ]}
       />,

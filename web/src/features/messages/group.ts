@@ -19,8 +19,11 @@ export type ListItem =
 export function toListItems(
   messages: (Message & { state?: SendState })[],
   runStarts: ReadonlySet<string> = new Set(),
-  /** My read marker when I opened the conversation, and who I am: where "Nuevos" goes (O1). */
-  unread: { after: string; myId: string | null } | null = null,
+  /**
+   * Where "Nuevos" goes (O1): my read marker when I opened the conversation, its newest message then
+   * (what arrives while I am here is read as it comes, not news), and who I am.
+   */
+  unread: { after: string; until: string; myId: string | null } | null = null,
 ): ListItem[] {
   const items: ListItem[] = []
   let previous: Message | undefined
@@ -31,7 +34,12 @@ export function toListItems(
     if (newDay) items.push({ kind: 'day', key: `day-${day}`, at: message.created_at })
     // Never above my own: what I wrote is not news to me.
     const firstUnread =
-      !marked && unread !== null && message.author_id !== unread.myId && !message.state && Date.parse(message.created_at) > Date.parse(unread.after)
+      !marked &&
+      unread !== null &&
+      message.author_id !== unread.myId &&
+      !message.state &&
+      Date.parse(message.created_at) > Date.parse(unread.after) &&
+      Date.parse(message.created_at) <= Date.parse(unread.until)
     if (firstUnread) {
       items.push({ kind: 'unread', key: 'unread' })
       marked = true
