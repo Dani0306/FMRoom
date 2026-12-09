@@ -1,5 +1,5 @@
 import { Check, Mic, Paperclip, Pencil, Reply, SendHorizontal, X } from 'lucide-react'
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react'
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/Button.tsx'
 import { Icon } from '@/components/ui/Icon.tsx'
 import { IconButton } from '@/components/ui/IconButton.tsx'
@@ -9,9 +9,12 @@ import { useT } from '@/lib/i18n/index.ts'
 import { useMediaQuery } from '@/lib/use-media-query.ts'
 import type { Attachments } from '../attachments/use-attachments.ts'
 import type { Recorded } from '../voice/recorder.ts'
+import { insertMention, matchMentionables, mentionAt, optionId, type Mentionable, type MentionQuery } from '../mentions.ts'
 
 // The tray of attached files loads with the first one (M6).
 const AttachmentTray = lazy(() => import('./AttachmentTray.tsx').then((module) => ({ default: module.AttachmentTray })))
+// The list an `@` opens loads with the first `@` of a conversation (O2).
+const MentionPicker = lazy(() => import('./MentionPicker.tsx'))
 // Recording a voice note loads on the first press of the microphone (M7).
 const VoiceRecorder = lazy(() => import('../voice/VoiceRecorder.tsx'))
 
@@ -36,6 +39,9 @@ type ComposerProps = {
   files?: Attachments
   /** Uploads and sends a recorded voice note as its own message (M7); absent where one cannot be sent. */
   onSendVoice?: (recorded: Recorded, onProgress: (share: number) => void) => Promise<void>
+  /** Who an `@` can mention here (O2): null until asked for, with `onWantMentions`. */
+  mentionables?: Mentionable[] | null
+  onWantMentions?: () => void
 }
 
 /**
@@ -54,6 +60,8 @@ export function Composer({
   onCancelReply,
   files,
   onSendVoice,
+  mentionables = null,
+  onWantMentions,
 }: ComposerProps) {
   const t = useT()
   const [text, setText] = useState(initialDraft)
@@ -82,6 +90,33 @@ export function Composer({
   useEffect(() => {
     if (replyingId) field.current?.focus()
   }, [replyingId])
+
+  // The `@…` before the caret (O2): its list, the person ↑ ↓ point at, and an Escape that closed it.
+  const listId = useId()
+  const [typed, setTyped] = useState<MentionQuery | null>(null)
+  const [active, setActive] = useState(0)
+  const [dismissed, setDismissed] = useState<number | null>(null)
+  const options = typed && mentionables ? matchMentionables(mentionables, typed.query) : []
+  const listOpen = typed !== null && options.length > 0 && dismissed !== typed.start && !editing
+
+  function follow(element: HTMLTextAreaElement) {
+    const next = element.selectionStart === element.selectionEnd ? mentionAt(element.value, element.selectionStart) : null
+    if (next?.start !== typed?.start || next?.query !== typed?.query) setActive(0)
+    setTyped(next)
+    if (next && !mentionables) onWantMentions?.()
+  }
+
+  function pick(person: Mentionable) {
+    const element = field.current
+    if (!element || !typed) return
+    const inserted = insertMention(text, typed, element.selectionStart, person.username)
+    change(inserted.text)
+    setTyped(null)
+    requestAnimationFrame(() => {
+      element.focus()
+      element.setSelectionRange(inserted.caret, inserted.caret)
+    })
+  }
 
   function change(next: string) {
     setText(next)
@@ -132,6 +167,24 @@ export function Composer({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    // The mention list first: its keys never send, cancel an edit or drop a reply.
+    if (listOpen) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault()
+        setActive((index) => (index + (event.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length)
+        return
+      }
+      if ((event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey && !event.nativeEvent.isComposing) {
+        event.preventDefault()
+        pick(options[active] ?? options[0]!)
+        return
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setDismissed(typed.start)
+        return
+      }
+    }
     // Not while an input method is composing (Japanese, accents on some keyboards).
     if (event.key === 'Enter' && !event.shiftKey && !phone && !event.nativeEvent.isComposing) {
       event.preventDefault()
@@ -147,7 +200,7 @@ export function Composer({
 
   return (
     <form
-      className="flex shrink-0 flex-col gap-1.5 border-t border-divider bg-surface px-3 py-2"
+      className="relative flex shrink-0 flex-col gap-1.5 border-t border-divider bg-surface px-3 py-2"
       onSubmit={(event: FormEvent) => {
         event.preventDefault()
         send()
@@ -169,6 +222,11 @@ export function Composer({
           </p>
           <IconButton icon={X} label={t('composer.cancelReply')} size="sm" onClick={onCancelReply} />
         </div>
+      ) : null}
+      {listOpen ? (
+        <Suspense fallback={null}>
+          <MentionPicker id={listId} people={options} active={Math.min(active, options.length - 1)} onPick={pick} onHover={setActive} />
+        </Suspense>
       ) : null}
       {recording && onSendVoice ? (
         <Suspense fallback={null}>
@@ -214,7 +272,14 @@ export function Composer({
           aria-label={t('composer.label')}
           placeholder={t(toPerson ? 'composer.placeholderDm' : 'composer.placeholder', { name: channelName })}
           value={text}
-          onChange={(event) => change(event.target.value)}
+          onChange={(event) => {
+            change(event.target.value)
+            follow(event.target)
+          }}
+          onSelect={(event) => follow(event.currentTarget)}
+          aria-autocomplete="list"
+          aria-controls={listOpen ? listId : undefined}
+          aria-activedescendant={listOpen ? optionId(listId, active) : undefined}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
           className={cx(fieldBase, 'max-h-(--composer-max-height) min-h-(--control-height) flex-1 resize-none overflow-y-auto py-2.5')}

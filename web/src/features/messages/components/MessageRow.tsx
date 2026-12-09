@@ -10,6 +10,8 @@ import { useT } from '@/lib/i18n/index.ts'
 import { hasActions } from '../actions.ts'
 import type { Attachment, Message } from '../api.ts'
 import { linkify } from '../linkify.ts'
+import { splitMentions } from '../mentions.ts'
+import { Mention } from '@/components/ui/Mention.tsx'
 import { MessageFiles } from './MessageFiles.tsx'
 import type { SendState } from '../thread.ts'
 
@@ -39,6 +41,8 @@ type MessageRowProps = {
   onOpenFile?: (messageId: string, file: Attachment, trigger: HTMLElement) => void
   /** Signs a file's address on demand (a voice note being played, M7). Stable. */
   signFile?: (path: string) => Promise<string>
+  /** Who `@username` is to the reader when this message mentions them ('self' or 'other'); else null. Stable. */
+  mentionKind?: (username: string, mentions: string[]) => 'self' | 'other' | null
 }
 
 const NO_URLS: Record<string, string> = {}
@@ -60,6 +64,7 @@ export const MessageRow = memo(function MessageRow({
   fileUrls,
   onOpenFile,
   signFile = noAddress,
+  mentionKind,
 }: MessageRowProps) {
   const t = useT()
   const deleted = message.deleted_at !== null
@@ -138,7 +143,10 @@ export const MessageRow = memo(function MessageRow({
                   {part.text}
                 </a>
               ) : (
-                part.text
+                // A chip only for someone the message really mentions (the database's word, O2).
+                splitMentions(part.text, (username) => mentionKind?.(username, message.mentions ?? []) ?? null).map((piece, at) =>
+                  piece.kind === 'mention' ? <Mention key={`${index}-${at}`} username={piece.username} self={piece.self} /> : piece.text,
+                )
               ),
             )}
             {message.edited_at ? <span className="ml-1 text-caption text-muted">({t('messages.edited')})</span> : null}

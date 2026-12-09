@@ -102,7 +102,7 @@ export function useChannelTopics(client: QueryClient, channels: MyChannel[] | un
  */
 export function noteMessage(
   client: QueryClient,
-  message: { channel_id: string; body: string; author_id: string | null; created_at: string; deleted_at: string | null },
+  message: { channel_id: string; body: string; author_id: string | null; created_at: string; deleted_at: string | null; mentions?: string[] },
   myId: string | null = null,
 ): void {
   if (message.deleted_at) return
@@ -116,6 +116,8 @@ export function noteMessage(
         last_message_preview: message.body.slice(0, 140),
         last_message_author_id: message.author_id,
         unread_count: unread ? Math.min(channel.unread_count + 1, 100) : channel.unread_count,
+        // And one that mentions me raises the mention count too (O2).
+        mention_count: unread && myId && message.mentions?.includes(myId) ? Math.min(channel.mention_count + 1, 100) : channel.mention_count,
       }
     }),
   )
@@ -132,7 +134,12 @@ export function applyRead(client: QueryClient, channelId: string, lastReadAt: st
       if (channel.id !== channelId || Date.parse(lastReadAt) <= Date.parse(channel.last_read_at)) return channel
       const caughtUp = !channel.last_message_at || Date.parse(lastReadAt) >= Date.parse(channel.last_message_at)
       if (!caughtUp) unsure = true
-      return { ...channel, last_read_at: lastReadAt, unread_count: caughtUp ? 0 : channel.unread_count }
+      return {
+        ...channel,
+        last_read_at: lastReadAt,
+        unread_count: caughtUp ? 0 : channel.unread_count,
+        mention_count: caughtUp ? 0 : channel.mention_count,
+      }
     }),
   )
   if (unsure) refresh(client)

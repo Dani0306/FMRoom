@@ -8,7 +8,7 @@ import { InlineAlert } from '@/components/ui/InlineAlert.tsx'
 import { Skeleton } from '@/components/ui/Skeleton.tsx'
 import type { PanelView } from '@/features/channels/channel-panel.tsx'
 import { ChannelHeader } from '@/features/channels/components/ChannelHeader.tsx'
-import { readThrough, useMyChannels } from '@/features/channels/queries.ts'
+import { readThrough, useChannelMembers, useMyChannels } from '@/features/channels/queries.ts'
 import { avatarUrl, useDirectory, useMyProfile } from '@/features/members/queries.ts'
 import { Composer } from '@/features/messages/components/Composer.tsx'
 import { MessageList } from '@/features/messages/components/MessageList.tsx'
@@ -22,6 +22,7 @@ import { useAttachments } from '@/features/messages/attachments/use-attachments.
 import type { Recorded } from '@/features/messages/voice/recorder.ts'
 import type { Refusal } from '@/features/messages/attachments/limits.ts'
 import { mergeForDisplay, quoteOf } from '@/features/messages/thread.ts'
+import type { Mentionable } from '@/features/messages/mentions.ts'
 import { getDraft, setDraft } from '@/lib/drafts.ts'
 import { useOnline } from '@/lib/use-online.ts'
 import { useT } from '@/lib/i18n/index.ts'
@@ -67,6 +68,30 @@ function ChannelPage() {
     }
     return byId
   }, [directory])
+  // Mentions (O2): who a username is, for chips (one lookup per directory change, stable for rows).
+  const idOfUsername = useMemo(() => new Map((directory ?? []).flatMap((person) => (person.username ? [[person.username, person.id] as const] : []))), [directory])
+  const myId = me?.id ?? null
+  const mentionKind = useCallback(
+    (username: string, mentions: string[]) => {
+      const id = idOfUsername.get(username)
+      if (!id || !mentions.includes(id)) return null
+      return id === myId ? ('self' as const) : ('other' as const)
+    },
+    [idOfUsername, myId],
+  )
+  // Who an `@` can mention here: the conversation's members, asked for on the first `@` (one request).
+  const [mentionsWanted, setMentionsWanted] = useState<string | null>(null)
+  const { data: members } = useChannelMembers(channelId, mentionsWanted === channelId)
+  const mentionables = useMemo<Mentionable[] | null>(() => {
+    if (!members) return null
+    const byId = new Map((directory ?? []).map((person) => [person.id, person]))
+    return members.flatMap((member) => {
+      const person = byId.get(member.user_id)
+      return person && person.id !== myId && person.status === 'active' && person.username
+        ? [{ id: person.id, name: person.display_name ?? person.username, username: person.username, avatarUrl: avatarUrl(person.avatar_path) }]
+        : []
+    })
+  }, [members, directory, myId])
   const someone = useMemo<Author>(() => ({ name: t('messages.someone'), avatarUrl: null, former: false }), [t])
   const authorOf = useCallback((id: string | null): Author => (id ? authors.get(id) : undefined) ?? someone, [authors, someone])
   const [panel, setPanel] = useState<{ open: boolean; view: PanelView; loaded: boolean }>({ open: false, view: 'members', loaded: false })
@@ -332,6 +357,7 @@ function ChannelPage() {
         onOpenFile={openFile}
         signFile={signFile}
         onSeenNewest={seenNewest}
+        mentionKind={mentionKind}
       />
       {channel.archived_at ? (
         <p className="flex items-center gap-2 border-t border-divider px-4 py-3 text-small text-muted">
@@ -363,6 +389,8 @@ function ChannelPage() {
           onCancelReply={() => setReplying(null)}
           files={canAttach ? files : undefined}
           onSendVoice={canAttach ? sendVoice : undefined}
+          mentionables={mentionables}
+          onWantMentions={() => setMentionsWanted(channel.id)}
         />
       )}
       {panel.loaded ? (

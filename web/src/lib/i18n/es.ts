@@ -205,6 +205,7 @@ export const es = {
   'messages.actions': 'Acciones del mensaje',
   'messages.reply': 'Responder',
   'messages.unreadLine': 'Nuevos',
+  'mentions.list': 'Personas para mencionar',
   'files.openPicture': 'Ver imagen {name}',
   'files.download': 'Descargar {name}',
   'files.unavailable': 'No se pudo abrir el archivo.',

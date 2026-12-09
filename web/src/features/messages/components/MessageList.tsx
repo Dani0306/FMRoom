@@ -34,6 +34,7 @@ type MessageListProps = {
   fileUrls?: Record<string, string>
   /** The newest message has been on screen with the tab visible (O1): the page marks it read. */
   onSeenNewest?: (message: Message) => void
+  mentionKind?: (username: string, mentions: string[]) => 'self' | 'other' | null
   onOpenFile?: (messageId: string, file: Attachment, trigger: HTMLElement) => void
   signFile?: (path: string) => Promise<string>
 }
@@ -66,6 +67,7 @@ export function MessageList({
   onOpenFile,
   signFile,
   onSeenNewest,
+  mentionKind,
 }: MessageListProps) {
   const t = useT()
   const locale = useLocale()
@@ -253,6 +255,7 @@ export function MessageList({
                     fileUrls={item.message.attachments?.length ? fileUrls : undefined}
                     onOpenFile={onOpenFile}
                     signFile={item.message.attachments?.length ? signFile : undefined}
+                    mentionKind={mentionKind}
                   />
                 )
               })}

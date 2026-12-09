@@ -206,6 +206,7 @@ export const en: Dictionary = {
   'messages.actions': 'Message actions',
   'messages.reply': 'Reply',
   'messages.unreadLine': 'New',
+  'mentions.list': 'People to mention',
   'files.openPicture': 'View picture {name}',
   'files.download': 'Download {name}',
   'files.unavailable': 'The file could not be opened.',
