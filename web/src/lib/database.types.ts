@@ -111,6 +111,9 @@ isOneToOne: false
               "id": string,"member_count": number,"name": string,"topic": string
             }[]
                            },
+"channel_messages":
+{ Args: { "p_before_created_at"?: string,"p_before_id"?: string,"p_channel_id": string }; Returns: Json[]
+                           },
 "channel_name_available":
 { Args: { "p_name": string }; Returns: boolean
                            },
