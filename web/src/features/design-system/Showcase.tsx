@@ -9,6 +9,7 @@ import {
   Hash,
   ListTodo,
   Lock,
+  LockKeyhole,
   Mic,
   Paperclip,
   Pencil,
@@ -20,6 +21,7 @@ import {
   Settings,
   Trash2,
   TriangleAlert,
+  UserRound,
   Users,
   X,
 } from 'lucide-react'
@@ -49,6 +51,7 @@ import { Tabs } from '@/components/ui/Tabs.tsx'
 import { Textarea } from '@/components/ui/Textarea.tsx'
 import { showToast } from '@/components/ui/toast-manager.ts'
 import { Tooltip } from '@/components/ui/Tooltip.tsx'
+import { Vinyl } from '@/components/ui/Vinyl.tsx'
 import { contrast } from '@/lib/contrast.ts'
 
 export default function Showcase() {
@@ -76,6 +79,7 @@ function ThemePanel({ theme }: { theme: 'light' | 'dark' }) {
         <Shape />
         <Buttons />
         <Forms />
+        <Brand />
         <Display />
         <SidebarRows />
         <Overlays />
@@ -263,6 +267,12 @@ function Forms() {
   return (
     <Section title="Form controls" note="Label above, hint or error below. A message about the whole form is an InlineAlert. The error names the problem and the way out.">
       <div className="flex flex-col gap-4">
+        <Field label="Correo">
+          <Input type="email" icon={UserRound} placeholder="beto@fmroom.test" />
+        </Field>
+        <Field label="Contraseña">
+          <Input type="password" icon={LockKeyhole} defaultValue="fmroom-local" />
+        </Field>
         <Field label="Nombre del canal" hint="Hasta 50 caracteres.">
           <Input placeholder="masters-final" />
         </Field>
@@ -395,6 +405,32 @@ function Overlays() {
           { value: 'files', label: 'Archivos', content: <p className="text-small text-muted">3 archivos</p> },
         ]}
       />
+    </Section>
+  )
+}
+
+// --- FMR's record: the sign-in logo and the loading sign -----------------
+
+function Brand() {
+  return (
+    <Section
+      title="FMR's record"
+      note="The sign-in page's logo, and the loading sign: it turns at 33⅓ rpm while something loads. Never under 32 px, where it vanishes on black; the monogram tile is the small mark."
+    >
+      <div className="flex flex-wrap items-end gap-6">
+        <div className="flex flex-col items-center gap-1">
+          <Vinyl size="lg" />
+          <span className="text-caption text-muted">lg 96 px, still</span>
+        </div>
+        <div className="flex flex-col items-center gap-1">
+          <Vinyl size="md" spinning label="Cargando…" />
+          <span className="text-caption text-muted">md 48 px, loading</span>
+        </div>
+        <div className="flex flex-col items-center gap-1">
+          <Mark size="sm" />
+          <span className="text-caption text-muted">small mark: the monogram</span>
+        </div>
+      </div>
     </Section>
   )
 }

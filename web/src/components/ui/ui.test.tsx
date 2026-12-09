@@ -181,3 +181,33 @@ describe('Mention', () => {
     expect(screen.getByText('@beto')).toHaveClass('bg-attention')
   })
 })
+
+describe('Vinyl', () => {
+  it('is decorative and still by default', async () => {
+    const { Vinyl } = await import('./Vinyl.tsx')
+    const { container } = render(<Vinyl />)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(container.querySelector('img')).toHaveAttribute('alt', '')
+    expect(container.querySelector('img[data-spinning]')).toBeNull()
+  })
+
+  it('turns and says it is loading', async () => {
+    const { Vinyl } = await import('./Vinyl.tsx')
+    const { container } = render(<Vinyl spinning label="Cargando…" />)
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando…')
+    expect(container.querySelector('img')).toHaveClass('animate-record')
+  })
+})
+
+describe('Input with an icon', () => {
+  it('keeps its label and draws the icon as decoration', async () => {
+    const { UserRound } = await import('lucide-react')
+    const { container } = render(
+      <Field label="Correo">
+        <Input icon={UserRound} />
+      </Field>,
+    )
+    expect(screen.getByLabelText('Correo')).toHaveClass('pl-10')
+    expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  })
+})

@@ -149,6 +149,9 @@
   --sheet-width: 24rem;
   --sheet-max-height: 85dvh;
   --menu-min-width: 12rem;
+  --vinyl-md: 3rem;
+  --vinyl-lg: 6rem;
+  --auth-width: 22rem;
   --duration-fast: 120ms;
   --duration: 200ms;
 }
@@ -189,6 +192,10 @@
 
   /* Exponential ease-out: fast start, gentle stop. */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* FMR's record turning at 33⅓ rpm (1.8 s a turn): the loading sign. A loading loop is the
+     one exception to the 200 ms limit; it stops under reduced motion like all motion. */
+  --animate-record: spin 1.8s linear infinite;
 }
 
 @theme inline {
@@ -266,6 +273,17 @@
 
   a:hover {
     color: var(--action-hover);
+  }
+
+  /* Autofill is the browser's own colour unless the design says otherwise: the selected
+     tint, with the text colour kept, in both themes. */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--text);
+    caret-color: var(--action);
+    box-shadow: 0 0 0 1000px var(--surface-selected) inset;
+    transition: background-color 9999s ease-out;
   }
 
   h1,
