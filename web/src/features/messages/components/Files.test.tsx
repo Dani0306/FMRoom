@@ -16,7 +16,7 @@ const pdf: Attachment = { id: 'd', kind: 'file', storage_path: 'c/m/d.pdf', thum
 describe('MessageFiles', () => {
   it('a picture keeps its box before it loads; a file shows its type and size; each opens', async () => {
     const onOpen = vi.fn()
-    render(<MessageFiles files={[picture, pdf]} urls={{}} onOpen={onOpen} />)
+    render(<MessageFiles files={[picture, pdf]} urls={{}} onOpen={onOpen} signFile={vi.fn()} />)
     const box = screen.getByRole('button', { name: 'Ver imagen foto.webp' })
     expect(box).toHaveStyle({ width: '320px', aspectRatio: '320 / 240' })
     expect(box.querySelector('img')).toBeNull()
@@ -26,7 +26,7 @@ describe('MessageFiles', () => {
     expect(onOpen).toHaveBeenCalledWith(pdf, card)
   })
   it('the small copy is drawn once its address is known', () => {
-    render(<MessageFiles files={[picture]} urls={{ 'c/m/p-thumb.webp': 'https://signed/p' }} onOpen={() => {}} />)
+    render(<MessageFiles files={[picture]} urls={{ 'c/m/p-thumb.webp': 'https://signed/p' }} onOpen={() => {}} signFile={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'Ver imagen foto.webp' }).querySelector('img')).toHaveAttribute('src', 'https://signed/p')
   })
   it('only pictures of messages not deleted are signed, and only their small copies', () => {
