@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MyChannel } from './api.ts'
-import { byActivity, CHANNEL_TOPIC_LIMIT, filterBrowse, filterRows, fold, sidebarRows, topicsToJoin } from './sidebar.ts'
+import { byActivity, CHANNEL_TOPIC_LIMIT, filterBrowse, filterRows, fold, listed, sidebarRows, topicsToJoin } from './sidebar.ts'
 
 function channel(over: Partial<MyChannel>): MyChannel {
   return {
@@ -46,7 +46,8 @@ describe('sidebarRows', () => {
     channel({ id: 'g', name: 'general' }),
     channel({ id: 'p', name: 'direccion', kind: 'private', mention_count: 2 }),
     channel({ id: 'a', name: 'viejo', archived_at: '2026-11-01T00:00:00Z' }),
-    channel({ id: 'd', kind: 'dm', name: null, dm_user_id: 'beto', notify: 'none' }),
+    channel({ id: 'd', kind: 'dm', name: null, dm_user_id: 'beto', notify: 'none', last_message_at: '2026-12-02T00:00:00Z' }),
+    channel({ id: 'e', kind: 'dm', name: null, dm_user_id: 'caro' }),
   ]
   const rows = sidebarRows(list, (id) => (id === 'beto' ? 'Beto' : '?'))
 
@@ -59,6 +60,23 @@ describe('sidebarRows', () => {
   })
   it('carries the counts', () => {
     expect(rows.channels[1]).toMatchObject({ kind: 'private', mentions: 2 })
+  })
+  it('lists a direct message with no message only while it is open', () => {
+    expect(sidebarRows(list, () => '', 'e').directMessages.map((r) => r.id)).toEqual(['d', 'e'])
+  })
+})
+
+describe('listed', () => {
+  const empty = channel({ id: 'e', kind: 'dm', name: null, dm_user_id: 'caro' })
+  it('hides an empty direct message, unless it is the open one', () => {
+    expect(listed(empty, null)).toBe(false)
+    expect(listed(empty, 'g')).toBe(false)
+    expect(listed(empty, 'e')).toBe(true)
+    expect(listed({ ...empty, last_message_at: '2026-12-02T00:00:00Z' }, null)).toBe(true)
+  })
+  it('always lists a channel with no message, and never an archived one', () => {
+    expect(listed(channel({ id: 'g' }), null)).toBe(true)
+    expect(listed(channel({ id: 'g', archived_at: '2026-12-01T00:00:00Z' }), 'g')).toBe(false)
   })
 })
 

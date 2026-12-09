@@ -8,6 +8,13 @@ const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Tus canale
 const panel = (page: Page, name: string) => page.getByRole('dialog', { name, exact: true })
 const suffix = () => Math.random().toString(36).slice(2, 7)
 
+/** A plain member's menu on another person's row: "Enviar mensaje" and nothing else (M3). */
+async function onlyMessage(page: Page, channelName: string, personName: string) {
+  await panel(page, channelName).getByRole('button', { name: `Acciones para ${personName}` }).click()
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Enviar mensaje'])
+  await page.keyboard.press('Escape')
+}
+
 async function as(person: { email: string; password: string }) {
   const token = await tokenFor(person.email, person.password)
   return { apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
@@ -48,8 +55,8 @@ test('C5 public: a member adds someone (live in their sidebar); an admin changes
   await expect(sidebar(newcomerPage).getByRole('link', { name })).toBeVisible({ timeout: 3000 })
   await panel(memberPage, name).getByRole('button', { name: 'Listo' }).click()
   await expect(panel(memberPage, name).getByRole('listitem').filter({ hasText: newcomer.displayName })).toBeVisible()
-  // A member manages nothing.
-  await expect(panel(memberPage, name).getByRole('button', { name: /^Acciones para/ })).toHaveCount(0)
+  // A member manages nothing: another person's menu only offers a direct message (M3).
+  await onlyMessage(memberPage, name, newcomer.displayName)
 
   // The newcomer opens it; the admin makes them admin and back, then removes them.
   await sidebar(newcomerPage).getByRole('link', { name }).click()
@@ -70,7 +77,7 @@ test('C5 public: a member adds someone (live in their sidebar); an admin changes
   await expect(sidebar(newcomerPage).getByRole('link', { name })).toHaveCount(0)
 })
 
-test('C5 private: a member has no Add control, no row menu and no settings; its admin adds people', async ({ browser }) => {
+test('C5 private: a member has no Add control, only "Enviar mensaje" in a row menu and no settings; its admin adds people', async ({ browser }) => {
   const [admin, member, guest] = await Promise.all([createActivePerson('padm'), createActivePerson('pmem'), createActivePerson('pguest')])
   const { id, name } = await channel(admin, 'private', [member])
 
@@ -79,7 +86,7 @@ test('C5 private: a member has no Add control, no row menu and no settings; its 
   await memberPage.getByRole('button', { name: '2 miembros' }).click()
   await expect(panel(memberPage, name).getByRole('listitem')).toHaveCount(2)
   await expect(panel(memberPage, name).getByRole('button', { name: 'Agregar personas' })).toHaveCount(0)
-  await expect(panel(memberPage, name).getByRole('button', { name: /^Acciones para/ })).toHaveCount(0)
+  await onlyMessage(memberPage, name, admin.displayName)
 
   const adminPage = await open(browser, admin, `/c/${id}`)
   await adminPage.getByRole('button', { name: '2 miembros' }).click()

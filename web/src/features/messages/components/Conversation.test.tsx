@@ -101,6 +101,13 @@ describe('Composer', () => {
   })
 })
 
+describe('Composer in a direct message', () => {
+  it('is addressed to the person', () => {
+    render(<Composer channelName="Beto" toPerson initialDraft="" onDraftChange={() => {}} onSend={() => {}} />)
+    expect(screen.getByPlaceholderText('Escribe a Beto')).toBeInTheDocument()
+  })
+})
+
 describe('MessageList', () => {
   const base = {
     channelName: 'general',
@@ -118,6 +125,23 @@ describe('MessageList', () => {
       observe() {}
       disconnect() {}
     } as unknown as typeof IntersectionObserver
+  })
+
+  it("another person's name opens their card; mine is plain text", async () => {
+    const onOpenPerson = vi.fn()
+    const authorOf = (id: string | null) => ({ name: id === 'ana' ? 'Ana' : 'Beto', avatarUrl: null, former: false })
+    render(
+      <MessageList
+        {...base}
+        authorOf={authorOf}
+        onOpenPerson={onOpenPerson}
+        items={toListItems([message({ id: '1', author_id: 'beto' }), message({ id: '2', author_id: 'ana', body: 'mío' })])}
+      />,
+    )
+    expect(screen.queryByRole('button', { name: 'Ana' })).not.toBeInTheDocument()
+    const name = screen.getByRole('button', { name: 'Beto' })
+    await userEvent.click(name)
+    expect(onOpenPerson).toHaveBeenCalledWith('beto', name)
   })
 
   it('says there is nothing yet, in one line', () => {

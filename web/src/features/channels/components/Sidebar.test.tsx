@@ -37,6 +37,7 @@ const base = {
   me: { name: 'Ana', avatarUrl: null },
   avatarUrlOf: () => null,
   onCreateChannel: () => {},
+  onStartDm: () => {},
 }
 
 describe('Sidebar', () => {
@@ -69,6 +70,14 @@ describe('Sidebar', () => {
     await withRouter(<Sidebar {...base} channels={[]} directMessages={[]} onCreateChannel={onCreateChannel} />)
     await userEvent.click(screen.getByRole('button', { name: 'Crear canal' }))
     expect(onCreateChannel).toHaveBeenCalledOnce()
+  })
+
+  it('opens Nuevo mensaje directo from the + beside Mensajes directos, even with none yet', async () => {
+    const onStartDm = vi.fn()
+    await withRouter(<Sidebar {...base} directMessages={[]} onStartDm={onStartDm} />)
+    const group = screen.getByRole('region', { name: 'Mensajes directos' })
+    await userEvent.click(within(group).getByRole('button', { name: 'Nuevo mensaje directo' }))
+    expect(onStartDm).toHaveBeenCalledOnce()
   })
 
   it('shows a skeleton only while nothing is cached', async () => {
@@ -106,8 +115,15 @@ describe('ChannelHeader', () => {
     expect(screen.getByRole('button', { name: 'Ajustes del canal' })).toBeInTheDocument()
   })
 
-  it('has no member count for a direct message', async () => {
-    await withRouter(<ChannelHeader name="Beto" kind="dm" topic={null} memberCount={2} />)
+  it('has no member count for a direct message, and shows the person\'s username', async () => {
+    await withRouter(<ChannelHeader name="Beto" kind="dm" topic={null} memberCount={2} personUsername="beto" />)
     expect(screen.queryByText('2 miembros')).not.toBeInTheDocument()
+    expect(screen.getByText('@beto')).toBeInTheDocument()
+    expect(screen.queryByText('Antiguo miembro')).not.toBeInTheDocument()
+  })
+
+  it('marks a direct message with someone who left FMRoom', async () => {
+    await withRouter(<ChannelHeader name="Beto" kind="dm" topic={null} personUsername="beto" personRemoved />)
+    expect(screen.getByText('Antiguo miembro')).toBeInTheDocument()
   })
 })

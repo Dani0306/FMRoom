@@ -13,7 +13,7 @@ const members: MemberRow[] = [
 ]
 const admin: ChannelRights = { canAdd: true, canManage: true, canEdit: true, canLeave: true, lastAdmin: false }
 const member: ChannelRights = { canAdd: false, canManage: false, canEdit: false, canLeave: true, lastAdmin: false }
-const handlers = { onAddPeople: () => {}, onSetRole: () => {}, onRemove: () => {}, onLeave: () => {} }
+const handlers = { onAddPeople: () => {}, onMessage: () => {}, onSetRole: () => {}, onRemove: () => {}, onLeave: () => {} }
 
 describe('MembersPanel', () => {
   it('lists the members with their role, and marks me', () => {
@@ -23,10 +23,16 @@ describe('MembersPanel', () => {
     expect(rows[1]).toHaveTextContent('Beto@beto')
   })
 
-  it('a member of a private channel has no Add control and no row menu', () => {
-    render(<MembersPanel members={members} loading={false} rights={member} busy={false} {...handlers} />)
+  it('a member of a private channel has no Add control, and may only write to others', async () => {
+    const onMessage = vi.fn()
+    render(<MembersPanel members={members} loading={false} rights={member} busy={false} {...handlers} onMessage={onMessage} />)
     expect(screen.queryByRole('button', { name: 'Agregar personas' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Acciones para/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Acciones para Ana' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Acciones para Beto' }))
+    const menu = within(await screen.findByRole('menu'))
+    expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Enviar mensaje'])
+    await userEvent.click(menu.getByRole('menuitem', { name: 'Enviar mensaje' }))
+    expect(onMessage).toHaveBeenCalledWith(members[1])
   })
 
   it('an admin changes a role and removes someone, never on their own row', async () => {

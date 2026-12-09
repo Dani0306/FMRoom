@@ -204,3 +204,20 @@ export async function countMessages(person: { email: string; password: string },
   ).json()) as unknown[]
   return rows.length
 }
+
+/** The direct message between two people, through open_dm() as the first (M3). */
+export async function openDmFor(person: { email: string; password: string }, otherId: string): Promise<string> {
+  const response = await fetch(`${API_URL}/rest/v1/rpc/open_dm`, { method: 'POST', headers: await headersFor(person), body: JSON.stringify({ p_user_id: otherId }) })
+  if (!response.ok) throw new Error(`open_dm failed: ${response.status}`)
+  return (await response.json()) as string
+}
+
+/** Removes a person from FMRoom as Ana, through remove-member. */
+export async function removePerson(id: string) {
+  const response = await fetch(`${API_URL}/functions/v1/remove-member`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await tokenFor('ana@fmroom.test')}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ user_id: id }),
+  })
+  if (response.status !== 200) throw new Error(`remove-member failed: ${response.status}`)
+}
