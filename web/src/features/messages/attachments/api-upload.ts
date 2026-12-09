@@ -89,10 +89,10 @@ async function resumable(path: string, blob: Blob, contentType: string, onProgre
   const location = created.header('Location')
   if (created.status !== 201 || !location) throw new UploadFailed()
   const at = new URL(location, supabaseUrl).toString()
-  // Cancelled: the half-stored upload is ended too (best effort; the daily sweep takes the rest).
-  signal.addEventListener('abort', () => void headers().then((head) => fetch(at, { method: 'DELETE', headers: { ...head, ...tus } })).catch(() => {}), {
-    once: true,
-  })
+  // Cancelled while under way: the half-stored upload is ended too (best effort; the daily sweep
+  // takes the rest). Never once it has finished: that file is the message's.
+  const end = () => void headers().then((head) => fetch(at, { method: 'DELETE', headers: { ...head, ...tus } })).catch(() => {})
+  signal.addEventListener('abort', end, { once: true })
 
   let offset = 0
   let failures = 0
@@ -118,6 +118,7 @@ async function resumable(path: string, blob: Blob, contentType: string, onProgre
       offset = Number(asked.header('Upload-Offset') ?? offset)
     }
   }
+  signal.removeEventListener('abort', end)
   onProgress(1)
 }
 

@@ -108,7 +108,8 @@ export function useAttachments(channelId: string, onRefused: (refusals: Refusal[
   )
 
   const forget = useCallback((upload: Upload) => {
-    controllers.current.get(upload.id)?.abort()
+    // Only one still on its way is stopped; a finished one is left as it is.
+    if (upload.status === 'uploading') controllers.current.get(upload.id)?.abort()
     controllers.current.delete(upload.id)
     files.current.delete(upload.id)
     if (upload.preview) URL.revokeObjectURL(upload.preview)

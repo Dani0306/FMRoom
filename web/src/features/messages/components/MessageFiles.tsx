@@ -35,10 +35,12 @@ export function MessageFiles({ files, urls, onOpen }: MessageFilesProps) {
                 type="button"
                 aria-label={t('files.openPicture', { name: file.file_name })}
                 onClick={(event) => onOpen(file, event.currentTarget)}
-                className="max-w-full overflow-hidden rounded-control bg-surface-soft"
+                // The box alone decides its size: the picture is laid over it, never in its flow, so
+                // a small copy whose shape differs by a fraction of a pixel moves nothing (budget 7).
+                className="relative max-w-full overflow-hidden rounded-control bg-surface-soft"
                 style={pictures.length > 1 ? { aspectRatio: '1' } : { aspectRatio: `${box.width} / ${box.height}`, width: box.width }}
               >
-                {url ? <img src={url} alt="" loading="lazy" decoding="async" className="size-full object-cover" /> : null}
+                {url ? <img src={url} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" /> : null}
               </button>
             )
           })}
