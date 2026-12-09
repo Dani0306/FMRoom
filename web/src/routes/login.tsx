@@ -5,11 +5,14 @@ import { useSignIn } from '@/features/auth/queries.ts'
 import { safeRedirect } from '@/features/auth/redirect.ts'
 import { useT } from '@/lib/i18n/index.ts'
 
-type LoginSearch = { redirect?: string }
+type LoginSearch = { redirect?: string; reason?: 'removed' }
 
 export const Route = createFileRoute('/login')({
-  validateSearch: (search: Record<string, unknown>): LoginSearch =>
-    typeof search.redirect === 'string' ? { redirect: search.redirect } : {},
+  validateSearch: (search: Record<string, unknown>): LoginSearch => ({
+    ...(typeof search.redirect === 'string' ? { redirect: search.redirect } : {}),
+    // Set when an admin removed this person and their open tab signed itself out (A6).
+    ...(search.reason === 'removed' ? { reason: 'removed' as const } : {}),
+  }),
   // A signed-in person never sees this page.
   beforeLoad: ({ search }) => {
     if (getAuthState() === 'signed-in') throw redirect({ href: safeRedirect(search.redirect), replace: true })
@@ -19,7 +22,7 @@ export const Route = createFileRoute('/login')({
 
 function LoginPage() {
   const t = useT()
-  const { redirect: target } = Route.useSearch()
+  const { redirect: target, reason } = Route.useSearch()
   const navigate = useNavigate()
   const signIn = useSignIn()
 
@@ -29,6 +32,7 @@ function LoginPage() {
         {/* The page's name for screen readers; the record and FMRoom are what people see. */}
         <h1 className="sr-only">{t('page.login')}</h1>
         <LoginForm
+          initialError={reason === 'removed' ? 'removed' : null}
           onSubmit={async (values) => {
             try {
               await signIn.mutateAsync(values)

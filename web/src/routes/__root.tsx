@@ -14,14 +14,17 @@ export const Route = createRootRoute({ component: Root, notFoundComponent: NotFo
 function Root() {
   const router = useRouter()
 
-  // When the session ends: this tab's own Sign out goes to a plain /login; any other end
+  // When the session ends: this tab's own Sign out goes to a plain /login; a removal (A6) to
+  // /login with its message; any other end
   // (sign-out in another tab, a refresh refused for good) re-runs the guards, which send the
   // person to /login and keep the page they were on.
   useEffect(
     () =>
       onAuthEvent((event) => {
         if (event !== 'SIGNED_OUT') return
-        if (takeDeliberateSignOut()) void router.navigate({ to: '/login', replace: true })
+        const reason = takeDeliberateSignOut()
+        if (reason === 'removed') void router.navigate({ to: '/login', search: { reason: 'removed' }, replace: true })
+        else if (reason === 'plain') void router.navigate({ to: '/login', replace: true })
         else void router.invalidate()
       }),
     [router],

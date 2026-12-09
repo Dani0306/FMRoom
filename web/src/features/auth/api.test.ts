@@ -7,8 +7,18 @@ const auth = vi.hoisted(() => ({
   signOut: vi.fn(),
 }))
 vi.mock('@/lib/supabase.ts', () => ({ supabase: { auth }, AUTH_STORAGE_KEY: 'fmroom-auth' }))
-const { acceptErrorKind, authErrorKind, newPasswordErrorKind, NewPasswordFailed, requestPasswordReset, setNewPassword, stateFromStorage } =
-  await import('./api.ts')
+const {
+  acceptErrorKind,
+  authErrorKind,
+  newPasswordErrorKind,
+  NewPasswordFailed,
+  requestPasswordReset,
+  setNewPassword,
+  signOut,
+  signOutRevoked,
+  stateFromStorage,
+  takeDeliberateSignOut,
+} = await import('./api.ts')
 
 const stored = (fields: Record<string, unknown>) => JSON.stringify(fields)
 
@@ -98,5 +108,27 @@ describe('setNewPassword', () => {
     auth.updateUser.mockResolvedValueOnce({ data: {}, error: new AuthApiError('same', 422, 'same_password') })
     await expect(setNewPassword('the-old-one')).rejects.toEqual(new NewPasswordFailed('same'))
     expect(auth.signOut).not.toHaveBeenCalled()
+  })
+})
+
+describe('signing out, and why', () => {
+  it('a plain Sign out is marked plain, this device only', async () => {
+    auth.signOut.mockResolvedValue({ error: null })
+    await signOut()
+    expect(auth.signOut).toHaveBeenLastCalledWith({ scope: 'local' })
+    expect(takeDeliberateSignOut()).toBe('plain')
+    expect(takeDeliberateSignOut()).toBeNull()
+  })
+
+  it('a removal is marked removed, and several signals sign out once', async () => {
+    auth.signOut.mockClear()
+    let finish: () => void = () => {}
+    auth.signOut.mockReturnValueOnce(new Promise((resolve) => (finish = () => resolve({ error: null }))))
+    const first = signOutRevoked()
+    const second = signOutRevoked()
+    finish()
+    await Promise.all([first, second])
+    expect(auth.signOut).toHaveBeenCalledOnce()
+    expect(takeDeliberateSignOut()).toBe('removed')
   })
 })

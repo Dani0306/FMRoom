@@ -29,7 +29,9 @@ export async function signIn(email: string, password: string): Promise<void> {
   if (error) throw new AuthFailed(authErrorKind(error))
 }
 
-let deliberateSignOut = false
+/** Why this tab is signing itself out: a plain Sign out, or access removed by an admin. */
+export type SignOutReason = 'plain' | 'removed'
+let pendingReason: SignOutReason | null = null
 
 /**
  * Signs out of THIS device only. Supabase's default (`global`) would sign the person out
@@ -37,15 +39,34 @@ let deliberateSignOut = false
  */
 export async function signOut(): Promise<void> {
   // Marked so the SIGNED_OUT it causes goes to a plain /login, not "come back here after".
-  deliberateSignOut = true
+  pendingReason = 'plain'
   await supabase.auth.signOut({ scope: 'local' })
 }
 
-/** Whether the SIGNED_OUT just heard came from this tab's own Sign out. Reading it clears it. */
-export function takeDeliberateSignOut(): boolean {
-  const value = deliberateSignOut
-  deliberateSignOut = false
-  return value
+let revoking = false
+
+/**
+ * An admin removed this person (A6): leave at once and say why. The session is already gone on
+ * the server, so Auth answers the sign-out with an error; supabase-js still removes it here,
+ * SIGNED_OUT empties the cache, and the root route shows /login?reason=removed.
+ * Several signals can arrive together (the event, the directory, a refetch): once is enough.
+ */
+export async function signOutRevoked(): Promise<void> {
+  if (revoking) return
+  revoking = true
+  pendingReason = 'removed'
+  try {
+    await supabase.auth.signOut({ scope: 'local' })
+  } finally {
+    revoking = false
+  }
+}
+
+/** Why the SIGNED_OUT just heard happened in this tab, or null if not from here. Reading it clears it. */
+export function takeDeliberateSignOut(): SignOutReason | null {
+  const reason = pendingReason
+  pendingReason = null
+  return reason
 }
 
 export type AuthState = 'signed-in' | 'signed-out'
