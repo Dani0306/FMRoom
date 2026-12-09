@@ -122,6 +122,9 @@ isOneToOne: false
               "archived_at": string,"dm_user_id": string,"id": string,"joined_at": string,"kind": Database["public"]['Enums']["channel_kind"],"last_message_at": string,"last_message_author_id": string,"last_message_preview": string,"last_read_at": string,"member_count": number,"mention_count": number,"name": string,"notify": Database["public"]['Enums']["notify_level"],"role": Database["public"]['Enums']["channel_role"],"topic": string,"unread_count": number
             }[]
                            },
+"open_dm":
+{ Args: { "p_user_id": string }; Returns: string
+                           },
 "remove_person":
 { Args: { "p_user_id": string }; Returns: undefined
                            },

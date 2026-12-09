@@ -93,4 +93,7 @@ insert into public.messages (id, channel_id, author_id, body, created_at) values
   ('d0000000-0000-4000-8000-000000000004', 'c0000000-0000-4000-8000-000000000002', '22222222-2222-4222-8222-222222222222',
    'Master de «Noche» listo para revisar.', now() - interval '3 hours'),
   ('d0000000-0000-4000-8000-000000000005', 'c0000000-0000-4000-8000-000000000002', '11111111-1111-4111-8111-111111111111',
-   'Lo escucho esta tarde.', now() - interval '2 hours');
+   'Lo escucho esta tarde.', now() - interval '2 hours'),
+  -- The Ana–Beto direct message (M3): one with no message is listed only while it is open.
+  ('d0000000-0000-4000-8000-000000000006', 'c0000000-0000-4000-8000-000000000004', '22222222-2222-4222-8222-222222222222',
+   'Ana, ¿tienes un minuto para hablar del lanzamiento?', now() - interval '5 hours');

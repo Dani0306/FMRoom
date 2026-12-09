@@ -28,7 +28,7 @@ select lives_ok($$insert into public.channels (id, kind, name) values ('ccccdddd
 select lives_ok($$insert into public.channels (id, kind, name, topic) values ('ccccdddd-0000-4000-8000-000000000002', 'private', 'Prueba Privada', 'Solo algunos')$$, 'anyone active creates a private channel');
 select is((select role::text from public.channel_members where channel_id = 'ccccdddd-0000-4000-8000-000000000001' and user_id = 'ffffffff-0000-4000-8000-000000000002'), 'admin', 'the creator becomes its admin');
 select is((select created_by from public.channels where id = 'ccccdddd-0000-4000-8000-000000000002'), 'ffffffff-0000-4000-8000-000000000002'::uuid, 'created_by is the creator, set by the database');
-select throws_ok($$insert into public.channels (id, kind, dm_key) values (gen_random_uuid(), 'dm', 'a:b')$$, '42501', null, 'a direct message cannot be created as a channel (only open_dm, M3)');
+select throws_ok($$insert into public.channels (id, kind, dm_key) values (gen_random_uuid(), 'dm', 'a:b')$$, '42501', null, 'a direct message whose key names nobody cannot be created');
 select throws_ok($$insert into public.channels (id, kind, name) values (gen_random_uuid(), 'public', 'prueba PÚBLICA')$$, '23505', null, 'a name taken in another case is refused');
 select throws_ok($$insert into public.channels (id, kind, name) values (gen_random_uuid(), 'public', repeat('a', 51))$$, '23514', null, 'a name over 50 characters is refused');
 select throws_ok($$insert into public.channels (id, kind, name) values (gen_random_uuid(), 'public', ' espacios ')$$, '23514', null, 'a name with spaces at either end is refused');
