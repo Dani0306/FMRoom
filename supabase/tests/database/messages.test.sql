@@ -53,7 +53,7 @@ select throws_ok($$select public.send_message('c1000000-0000-4000-8000-000000000
 select throws_ok($$select public.send_message('c1000000-0000-4000-8000-000000000008', 'b1000000-0000-4000-8000-000000000001', repeat('a', 4001))$$, '23514', null, 'a message over 4,000 characters is refused');
 select throws_ok($$select public.send_message('c1000000-0000-4000-8000-000000000007', 'b1000000-0000-4000-8000-000000000001', 'Respuesta', 'c1000000-0000-4000-8000-000000000006')$$, '22023', 'a reply answers a message of the same channel', 'a reply to a message of another channel is refused');
 select lives_ok($$select public.send_message('c1000000-0000-4000-8000-000000000007', 'b1000000-0000-4000-8000-000000000001', 'Respuesta', 'c1000000-0000-4000-8000-000000000001')$$, 'a reply to a message of the same channel is sent');
-select throws_ok($$select public.send_message('c1000000-0000-4000-8000-000000000008', 'b1000000-0000-4000-8000-000000000001', 'Con archivo', null, '[{}]')$$, '0A000', null, 'attachments wait for M6');
+select throws_ok($$select public.send_message('c1000000-0000-4000-8000-000000000008', 'b1000000-0000-4000-8000-000000000001', 'Con archivo', null, '[{}]')$$, '22023', 'a file belongs in its message''s folder', 'a file with no path is refused (M6: attachments.test.sql has the rest)');
 select throws_ok($$insert into public.messages (id, channel_id, author_id, body) values ('c1000000-0000-4000-8000-000000000008', 'b1000000-0000-4000-8000-000000000001', 'a1000000-0000-4000-8000-000000000005', 'En nombre de otro')$$, '42501', null, 'nobody writes in someone else''s name');
 reset role;
 set local role authenticated;

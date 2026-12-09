@@ -484,6 +484,14 @@
     // },
   },
 
+  // M6: cleanup-attachments is called by the database (pg_net), never by a person, so no user token
+  // comes with it; it confirms its one-time request with the database instead.
+  "functions": {
+    "cleanup-attachments": {
+      "verify_jwt": false
+    }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

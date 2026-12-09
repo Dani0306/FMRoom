@@ -5,7 +5,33 @@ export type Database = {
   
   "public": {
           Tables: {
-            "channel_members": {
+            "attachments": {
+                  Row: {
+                    "channel_id": string,"created_at": string,"duration_ms": number | null,"file_name": string,"height": number | null,"id": string,"kind": Database["public"]['Enums']["attachment_kind"],"message_id": string,"mime_type": string,"position": number,"size_bytes": number,"storage_path": string,"thumb_path": string | null,"waveform": Json | null,"width": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "channel_id": string,"created_at"?: string,"duration_ms"?: number | null,"file_name": string,"height"?: number | null,"id": string,"kind": Database["public"]['Enums']["attachment_kind"],"message_id": string,"mime_type": string,"position": number,"size_bytes": number,"storage_path": string,"thumb_path"?: string | null,"waveform"?: Json | null,"width"?: number | null
+                  }
+                  Update: {
+                    "channel_id"?: string,"created_at"?: string,"duration_ms"?: number | null,"file_name"?: string,"height"?: number | null,"id"?: string,"kind"?: Database["public"]['Enums']["attachment_kind"],"message_id"?: string,"mime_type"?: string,"position"?: number,"size_bytes"?: number,"storage_path"?: string,"thumb_path"?: string | null,"waveform"?: Json | null,"width"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "attachments_channel_id_fkey"
+      columns: ["channel_id"]
+isOneToOne: false
+      referencedRelation: "channels"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "attachments_message_id_fkey"
+      columns: ["message_id"]
+isOneToOne: false
+      referencedRelation: "messages"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"channel_members": {
                   Row: {
                     "channel_id": string,"joined_at": string,"last_read_at": string,"notify": Database["public"]['Enums']["notify_level"],"role": Database["public"]['Enums']["channel_role"],"user_id": string
                   }
@@ -120,6 +146,9 @@ isOneToOne: false
 "channel_name_available":
 { Args: { "p_name": string }; Returns: boolean
                            },
+"claim_cleanup":
+{ Args: { "p_request": string }; Returns: Json
+                           },
 "my_channels":
 { Args: Record<PropertyKey, never>; Returns: {
               "archived_at": string,"dm_user_id": string,"id": string,"joined_at": string,"kind": Database["public"]['Enums']["channel_kind"],"last_message_at": string,"last_message_author_id": string,"last_message_preview": string,"last_read_at": string,"member_count": number,"mention_count": number,"name": string,"notify": Database["public"]['Enums']["notify_level"],"role": Database["public"]['Enums']["channel_role"],"topic": string,"unread_count": number
@@ -142,7 +171,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "channel_kind": "public"|"private"|"dm","channel_role": "admin"|"member","company_role": "admin"|"member","notify_level": "all"|"mentions"|"none","profile_locale": "es"|"en","profile_status": "invited"|"active"|"removed"
+            "attachment_kind": "image"|"file"|"voice","channel_kind": "public"|"private"|"dm","channel_role": "admin"|"member","company_role": "admin"|"member","notify_level": "all"|"mentions"|"none","profile_locale": "es"|"en","profile_status": "invited"|"active"|"removed"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -258,7 +287,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "channel_kind": ["public", "private", "dm"],"channel_role": ["admin", "member"],"company_role": ["admin", "member"],"notify_level": ["all", "mentions", "none"],"profile_locale": ["es", "en"],"profile_status": ["invited", "active", "removed"]
+            "attachment_kind": ["image", "file", "voice"],"channel_kind": ["public", "private", "dm"],"channel_role": ["admin", "member"],"company_role": ["admin", "member"],"notify_level": ["all", "mentions", "none"],"profile_locale": ["es", "en"],"profile_status": ["invited", "active", "removed"]
           }
         }
 } as const

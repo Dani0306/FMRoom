@@ -97,3 +97,7 @@ insert into public.messages (id, channel_id, author_id, body, created_at) values
   -- The Ana–Beto direct message (M3): one with no message is listed only while it is open.
   ('d0000000-0000-4000-8000-000000000006', 'c0000000-0000-4000-8000-000000000004', '22222222-2222-4222-8222-222222222222',
    'Ana, ¿tienes un minuto para hablar del lanzamiento?', now() - interval '5 hours');
+
+-- The project's address as the database reaches it (M6): pg_net calls cleanup-attachments through
+-- the local gateway's address on the containers' network. Not a secret; P1 sets the cloud's.
+select vault.create_secret('http://kong:8000', 'project_url');

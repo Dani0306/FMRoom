@@ -158,7 +158,7 @@ The database schema is the meeting point of the app. Change this section first, 
 | `channels` | Channels and direct messages | `id` (made by the browser, as a message's is), `kind`, `name` (unique without regard to case among public channels, archived ones included; private names may repeat, so no name reveals a private channel; empty for `dm`), `topic`, `dm_key` (for `dm`: the two ids in order joined by `:`, unique), `created_by` (the creator, who becomes its admin), `created_at`, `archived_at` (the database's clock), `last_message_at` |
 | `channel_members` | Who is in which channel | `channel_id`, `user_id`, `role` (never sent by the browser on joining), `notify` (`mentions` at the start; `all` for a direct message), `last_read_at`, `joined_at` |
 | `messages` | Every message | `id` (made by the browser), `channel_id`, `author_id`, `body` (up to 4,000 characters; emptied on delete), `reply_to_id` (a message of the same channel), `created_at`, `edited_at` and `deleted_at` (the database's clock), `search` (added in O5; never sent to the browser) |
-| `attachments` | Files, pictures and voice notes of a message | `id`, `message_id`, `channel_id`, `kind`, `storage_path`, `thumb_path`, `file_name`, `mime_type`, `size_bytes`, `width`, `height`, `duration_ms`, `waveform` |
+| `attachments` | Files, pictures and voice notes of a message, written only with it by `send_message()`; deleted with it when the message is deleted (M6) | `id`, `message_id`, `channel_id`, `position` (its order in the message), `kind`, `storage_path`, `thumb_path`, `file_name`, `mime_type`, `size_bytes` (read from the stored file, never trusted from the browser), `width`, `height`, `duration_ms`, `waveform` |
 | `mentions` | Who a message mentions; written by the database from the body, never by the browser | `message_id`, `channel_id`, `user_id` |
 | `tasks` | Tasks of a channel | `id`, `channel_id`, `title`, `owner_id`, `due_date` (a date with no time), `status`, `source_message_id`, `created_by`, `created_at`, `updated_at`, `completed_at` |
 | `push_subscriptions` | One row per device that accepted notifications | `id`, `user_id`, `endpoint` (unique), `p256dh`, `auth`, `user_agent`, `created_at` |
@@ -173,7 +173,7 @@ The database schema is the meeting point of the app. Change this section first, 
 | Channel kind (`channels.kind`, type `channel_kind`) | `public`, `private`, `dm` |
 | Channel role (`channel_members.role`, type `channel_role`) | `admin`, `member` |
 | Notify level (`channel_members.notify`, type `notify_level`) | `all`, `mentions`, `none` |
-| Attachment kind (`attachments.kind`) | `image`, `file`, `voice` |
+| Attachment kind (`attachments.kind`, type `attachment_kind`) | `image`, `file`, `voice` |
 | Task status (`tasks.status`) | `todo`, `doing`, `done` |
 
 **Limits.** Message body up to 4,000 characters. Up to 10 attachments per message, 25 MB each. Voice notes up to 5 minutes. Username 3 to 20 characters: lowercase letters, digits, `.` and `_`. Display name 1 to 60 characters. Channel name 1 to 50 characters, no spaces at either end. Channel topic up to 250 characters. Task title up to 200.
@@ -247,7 +247,7 @@ Nobody changes a profile's `role`, `status`, `email` or `id` through the API, a 
 | Function | Does |
 | --- | --- |
 | `my_channels()` | The whole sidebar in one request, run with my own rights (the last message's preview, its first 140 characters, and author since M1): each channel and direct message I am in (archived ones too; the app leaves them out of the sidebar), with its kind, name, topic, archive time and last activity; my role, notify level, last read and join times; for a direct message the other person's id; the member count (C4); the last message's preview and author, my unread count and my unread mentions (empty and 0 until M1, O1 and O2 fill them, with the same columns). Ordered by last activity (C2) |
-| `send_message(id, channel_id, body, reply_to_id, attachments)` | Run as the caller: writes the message and its attachment rows together; `message_created` is sent at commit by a deferred trigger, so it carries both as one event. Sending the same `id` twice stores it once and returns the stored message; an id used by someone else is refused. Refuses an empty body, a reply from another channel, an archived channel and a direct message with a removed person. Returns the message as the app holds it. Attachments are refused until M6 replaces its body (M1) |
+| `send_message(id, channel_id, body, reply_to_id, attachments)` | Run as the caller: writes the message and its attachment rows together; `message_created` is sent at commit by a deferred trigger, so it carries both as one event. Sending the same `id` twice stores it once and returns the stored message; an id used by someone else is refused. Refuses an empty body, a reply from another channel, an archived channel and a direct message with a removed person. Returns the message as the app holds it. Files (M6): at most 10, each uploaded by the caller into this message's folder before the message existed; their size is read from storage; the body may be empty when there are files (M1, M6) |
 | `channel_messages(channel_id, before_created_at, before_id)` | Run as the caller, one request per page: up to 50 messages before the given `(created_at, id)` (the newest without one), newest first, as the app holds them (M2) |
 | `channel_messages_through(channel_id, before_created_at, before_id, through_id)` | Run as the caller, one request: every message before the given `(created_at, id)` down to and including a quoted original, rounded up to whole pages of 50, at most 1,000; nothing for a message I cannot read in that channel (M5: pressing a quote) |
 | `mark_read(channel_id)` | Sets my `last_read_at` to the database's clock |
@@ -276,18 +276,19 @@ Live events are a speed-up, never the source of truth. After every reconnect and
 
 | Bucket | Public | Path | Who |
 | --- | --- | --- | --- |
-| `attachments` | No | `<channel_id>/<message_id>/<attachment_id>.<ext>`, and the same with `-thumb` for a picture's small copy | Members of the channel in the first folder. Read through signed addresses asked for in one batch |
+| `attachments` | No | `<channel_id>/<message_id>/<attachment_id>.<ext>`, and the same with `-thumb` for a picture's small copy | Upload: an active person who may write in the channel of the first folder, into the folder of a message that does not exist yet. Read (and sign an address): the uploader while the message is unsent; members of the channel for a file a non-deleted message carries. Remove: the uploader while unsent. 25 MB per file. Read through signed addresses asked for in one batch, never persisted. A deleted message's files and uploads never sent (after 24 hours) are removed through the Storage API by `cleanup-attachments` (M6) |
 | `avatars` | Yes | `<user_id>/<uuid>.webp`, or `.jpg` where the browser cannot make WebP (Safari) | Anyone can read (so the CDN caches it); only the owner, while active, adds and removes files in their folder, and nothing is overwritten (each picture gets a new name). 100 kB, WebP or JPEG only: it holds a face and nothing else |
 
 Pictures get their small copy in the browser before upload, and their width and height are stored, so the list reserves the space.
 
-**Edge Functions.** Three, because each needs the secret key. Each checks the caller's token, then reads the caller's role from `profiles`, never from the token's user metadata.
+**Edge Functions.** Four, because each needs the secret key. Each checks its caller: the three a person calls check the caller's token, then read the caller's role from `profiles`, never from the token's user metadata; `cleanup-attachments` is called only by the database, with a one-time request it confirms with the database before doing anything (M6).
 
 | Function | Called by | Does |
 | --- | --- | --- |
 | `invite-member` | An active company admin | Creates the invited person with the chosen role and sends the bilingual invitation email (its link opens `/accept-invite`, which verifies it only on a button press). Called again for someone still invited, it sends the email again. An active email gets "already a member"; a removed one is refused (A6 decides) |
 | `remove-member` | A company admin | Refuses removing yourself. Calls `remove_person()` (status `removed`, sessions deleted, channel memberships and push subscriptions deleted once they exist, `access_revoked` sent), then bans the person in Auth so they cannot sign in again. Called again for someone removed, it does both again. A removed email cannot be invited again in version 1 |
 | `send-push` | The database, when a message is stored or a task is given to someone | Works out who should be notified and sends each device a push in its owner's language |
+| `cleanup-attachments` | The database (`pg_net`): when a message with files is deleted, and daily at 04:00 UTC (`pg_cron`) | Claims its one-time request through `claim_cleanup()` (secret key only), then removes the files it names through the Storage API: a deleted message's folder, or uploads over 24 hours old that no message carries. No secret key is ever stored in the database (M6) |
 
 ### Setup
 
@@ -618,7 +619,7 @@ Not done until every feature box above is ticked and all of these pass. "Two bro
 
 - **One repo, two folders:** `web/` (the app) and `supabase/` (migrations, functions, database tests).
 - **A single-page app, no server rendering.** Static files from a CDN; the service worker keeps the shell on the device.
-- **The browser talks to Supabase directly.** Table access through row-level security, five database functions, three Edge Functions. Nothing sits in between.
+- **The browser talks to Supabase directly.** Table access through row-level security, five database functions, four Edge Functions. Nothing sits in between.
 - **Security lives in the database.** Hiding a button is a courtesy; the policy is the rule. Every rule has a pgTAP test.
 - **Removal is enforced by the row, not the token.** Every policy checks `profiles.status`, so a person is cut off while their token is still valid.
 - **Live updates are Broadcast on private topics, sent by triggers.** They patch the cache; a refetch after each reconnect is what guarantees nothing is missed.
