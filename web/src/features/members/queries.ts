@@ -1,8 +1,17 @@
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query'
 import { listen, onResync } from '@/lib/realtime.ts'
-import { avatarUrl, getDirectory, getMyProfile, type DirectoryProfile, type MyProfile, type ProfileLocale } from './api.ts'
+import {
+  avatarUrl,
+  getDirectory,
+  getMyProfile,
+  getPeople,
+  type DirectoryProfile,
+  type MyProfile,
+  type Person,
+  type ProfileLocale,
+} from './api.ts'
 
-export type { DirectoryProfile, MyProfile, ProfileLocale }
+export type { DirectoryProfile, MyProfile, Person, ProfileLocale }
 export { avatarUrl }
 
 export const myProfileQuery = queryOptions({ queryKey: ['members', 'me'], queryFn: getMyProfile })
@@ -10,6 +19,13 @@ export const myProfileQuery = queryOptions({ queryKey: ['members', 'me'], queryF
 // Painted from the cache, refreshed quietly when the app opens and when the tab returns; the
 // `directory` topic and the refetch after a reconnect keep it current in between.
 export const directoryQuery = queryOptions({ queryKey: ['members', 'directory'], queryFn: getDirectory })
+
+/** Everyone with their email, for /admin only. */
+export const peopleQuery = queryOptions({ queryKey: ['members', 'people'], queryFn: getPeople })
+
+export function usePeople() {
+  return useQuery(peopleQuery)
+}
 
 export function useMyProfile() {
   return useQuery(myProfileQuery)
@@ -19,7 +35,7 @@ export function useDirectory(options: { enabled?: boolean } = {}) {
   return useQuery({ ...directoryQuery, enabled: options.enabled ?? true })
 }
 
-/** Writes one person's new public fields into the directory, and into my profile if it is me. */
+/** Writes one person's new public fields into the directory, the admin's people list, and my profile if it is me. */
 export function applyProfileChange(client: QueryClient, change: DirectoryProfile) {
   client.setQueryData<DirectoryProfile[]>(directoryQuery.queryKey, (list) => {
     if (!list) return list
@@ -29,6 +45,9 @@ export function applyProfileChange(client: QueryClient, change: DirectoryProfile
     next[at] = { ...list[at]!, ...change }
     return next
   })
+  client.setQueryData<Person[]>(peopleQuery.queryKey, (list) =>
+    list?.map((person) => (person.id === change.id ? { ...person, ...pickPublic(change) } : person)),
+  )
   client.setQueryData<MyProfile | null>(myProfileQuery.queryKey, (me) =>
     me && me.id === change.id ? { ...me, ...pickPublic(change) } : me,
   )

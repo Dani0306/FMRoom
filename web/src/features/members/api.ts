@@ -11,9 +11,13 @@ export type MyProfile = Pick<ProfileRow, 'id' | 'email' | 'username' | 'display_
 /** What everyone sees of a person: the directory, and the `directory` topic's payload. */
 export type DirectoryProfile = Pick<ProfileRow, 'id' | 'username' | 'display_name' | 'avatar_path' | 'role' | 'status'>
 export type ProfileLocale = Database['public']['Enums']['profile_locale']
+export type ProfileStatus = Database['public']['Enums']['profile_status']
+/** What a company admin sees of each person on /admin: the directory plus the email. */
+export type Person = Pick<ProfileRow, 'id' | 'email' | 'username' | 'display_name' | 'avatar_path' | 'role' | 'status'>
 
 export const MY_PROFILE_COLUMNS = 'id, email, username, display_name, avatar_path, role, status, locale'
 const DIRECTORY_COLUMNS = 'id, username, display_name, avatar_path, role, status'
+const PEOPLE_COLUMNS = 'id, email, username, display_name, avatar_path, role, status'
 export type CompanyRole = Database['public']['Enums']['company_role']
 
 /** The signed-in person's own profile, or null when they cannot read it (invited, removed). */
@@ -44,4 +48,11 @@ export const avatars = () => supabase.storage.from('avatars')
 /** The public address of a stored picture. Computed on the device, no request. */
 export function avatarUrl(path: string | null): string | null {
   return path ? avatars().getPublicUrl(path).data.publicUrl : null
+}
+
+/** Everyone, with their email, for /admin. Any active person may read it (A1); only /admin asks. */
+export async function getPeople(): Promise<Person[]> {
+  const { data, error } = await supabase.from('profiles').select(PEOPLE_COLUMNS)
+  if (error) throw error
+  return data
 }

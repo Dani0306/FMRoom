@@ -28,6 +28,12 @@ export type Database = {
             "accept_invitation":
 { Args: { "p_display_name": string,"p_username": string }; Returns: undefined
                            },
+"remove_person":
+{ Args: { "p_user_id": string }; Returns: undefined
+                           },
+"set_company_role":
+{ Args: { "p_role": Database["public"]['Enums']["company_role"],"p_user_id": string }; Returns: undefined
+                           },
 "username_available":
 { Args: { "p_username": string }; Returns: boolean
                            }

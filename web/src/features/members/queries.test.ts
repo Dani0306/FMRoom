@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/supabase.ts', () => ({ supabase: {} }))
-const { applyProfileChange, directoryQuery, myProfileQuery } = await import('./queries.ts')
+const { applyProfileChange, directoryQuery, myProfileQuery, peopleQuery } = await import('./queries.ts')
 
 const ana = { id: 'a', username: 'ana', display_name: 'Ana', avatar_path: null, role: 'admin', status: 'active' } as const
 const beto = { id: 'b', username: 'beto', display_name: 'Beto', avatar_path: null, role: 'member', status: 'active' } as const
@@ -44,5 +44,14 @@ describe('applyProfileChange', () => {
     const client = new QueryClient()
     applyProfileChange(client, ana)
     expect(client.getQueryData(directoryQuery.queryKey)).toBeUndefined()
+  })
+})
+
+describe('applyProfileChange on the admin people list', () => {
+  it('patches the person and keeps their email', () => {
+    const client = new QueryClient()
+    client.setQueryData(peopleQuery.queryKey, [{ ...ana, email: 'ana@fmroom.test' }])
+    applyProfileChange(client, { ...ana, status: 'removed' })
+    expect(client.getQueryData(peopleQuery.queryKey)).toEqual([{ ...ana, email: 'ana@fmroom.test', status: 'removed' }])
   })
 })

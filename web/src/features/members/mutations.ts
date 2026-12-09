@@ -1,23 +1,26 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
+  AdminActionFailed,
   AvatarFailed,
   InviteFailed,
   inviteMember,
   ProfileFailed,
   removeAvatar,
+  removeMember,
+  setCompanyRole,
   saveLocale,
   updateProfile,
   uploadAvatar,
   type CompanyRole,
 } from './api-writes.ts'
 import type { MyProfile } from './api.ts'
-import { applyProfileChange, myProfileQuery, pickPublic, type ProfileLocale } from './queries.ts'
+import { applyProfileChange, myProfileQuery, peopleQuery, pickPublic, type ProfileLocale } from './queries.ts'
 
 // The members mutations. Kept apart from queries.ts so that the app shell, which reads the
 // directory on every page, does not carry the writes made only from Settings and Admin.
 
-export { AvatarFailed, InviteFailed, ProfileFailed }
-export type { InviteErrorKind, InviteResult, ProfileErrorKind } from './api-writes.ts'
+export { AdminActionFailed, AvatarFailed, InviteFailed, ProfileFailed }
+export type { AdminErrorKind, InviteErrorKind, InviteResult, ProfileErrorKind } from './api-writes.ts'
 
 /** My own changes go into both caches at once, without waiting for the live event. */
 function saveMine(client: QueryClient, profile: MyProfile) {
@@ -81,9 +84,33 @@ export function useRemoveAvatar() {
 }
 
 export function useInviteMember() {
+  const client = useQueryClient()
   return useMutation({
     mutationFn: ({ email, role }: { email: string; role: CompanyRole }) => inviteMember(email, role),
     // Run or fail now: an invitation paused offline and sent hours later would surprise everyone.
     networkMode: 'always',
+    // A new invited person creates a row no live event announces: ask for the list again.
+    onSuccess: () => client.invalidateQueries({ queryKey: peopleQuery.queryKey }),
+  })
+}
+
+// Admin changes also run or fail now. Their result reaches every open app through the
+// `directory` topic; the list here is asked again too, in case that event is missed.
+
+export function useSetCompanyRole() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, role }: { id: string; role: CompanyRole }) => setCompanyRole(id, role),
+    networkMode: 'always',
+    onSuccess: () => client.invalidateQueries({ queryKey: peopleQuery.queryKey }),
+  })
+}
+
+export function useRemoveMember() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id }: { id: string }) => removeMember(id),
+    networkMode: 'always',
+    onSuccess: () => client.invalidateQueries({ queryKey: ['members'] }),
   })
 }

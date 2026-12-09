@@ -122,3 +122,40 @@ export async function removeAvatar(id: string, path: string): Promise<MyProfile>
   await avatars().remove([path])
   return profile
 }
+
+// --- Company admin (A6) ---
+
+export type AdminErrorKind = 'last_admin' | 'self' | 'not_admin' | 'not_found' | 'network' | 'unknown'
+
+export class AdminActionFailed extends Error {
+  readonly kind: AdminErrorKind
+  constructor(kind: AdminErrorKind) {
+    super(`Admin action failed: ${kind}`)
+    this.kind = kind
+  }
+}
+
+/** Makes someone admin or member. The database checks that I am an admin and keeps one admin. */
+export async function setCompanyRole(userId: string, role: CompanyRole): Promise<void> {
+  const { error } = await supabase.rpc('set_company_role', { p_user_id: userId, p_role: role })
+  if (!error) return
+  if (error.hint === 'last_admin') throw new AdminActionFailed('last_admin')
+  if (error.hint === 'not_found') throw new AdminActionFailed('not_found')
+  if (error.code === '42501') throw new AdminActionFailed('not_admin')
+  if (error.message.includes('Failed to fetch')) throw new AdminActionFailed('network')
+  throw new AdminActionFailed('unknown')
+}
+
+/** Removes someone from FMRoom through the remove-member function (it holds the secret key). */
+export async function removeMember(userId: string): Promise<void> {
+  const { error } = await supabase.functions.invoke('remove-member', { body: { user_id: userId } })
+  if (!error) return
+  if (error instanceof FunctionsFetchError) throw new AdminActionFailed('network')
+  if (error instanceof FunctionsHttpError) {
+    const body = (await error.context.json().catch(() => ({}))) as { error?: string }
+    if (body.error === 'last_admin' || body.error === 'self' || body.error === 'not_admin' || body.error === 'not_found') {
+      throw new AdminActionFailed(body.error)
+    }
+  }
+  throw new AdminActionFailed('unknown')
+}

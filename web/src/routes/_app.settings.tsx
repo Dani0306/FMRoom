@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { Button } from '@/components/ui/Button.tsx'
 import { RadioGroup } from '@/components/ui/RadioGroup.tsx'
 import { showToast } from '@/components/ui/toast-manager.ts'
@@ -123,6 +123,12 @@ function SettingsPage() {
           {t('settings.account')}
         </h2>
         {email ? <p className="text-small text-muted">{t('settings.signedInAs', { email })}</p> : null}
+        {/* For company admins; the sidebar (C2) has no admin button, so this is the way in. */}
+        {me?.role === 'admin' && me.status === 'active' ? (
+          <Link to="/admin" className="self-start text-small">
+            {t('admin.openPage')}
+          </Link>
+        ) : null}
         <Button
           variant="secondary"
           className="self-start"
