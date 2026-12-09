@@ -199,7 +199,7 @@ test('the daily sweep removes an upload never sent, once it is over 24 hours old
 
 test('opening a channel with pictures is its page plus one request for their addresses (budget 8)', async ({ browser }) => {
   const [ana] = await Promise.all([createActivePerson('fh')])
-  const { id } = await freshChannel(ana, 'public')
+  const { id, name } = await freshChannel(ana, 'public')
   await sendPicture(ana, id, 'Primera')
   await sendPicture(ana, id, 'Segunda', { width: 600, height: 900 })
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
@@ -210,7 +210,8 @@ test('opening a channel with pictures is its page plus one request for their add
     const url = request.url()
     if (url.includes('/rest/v1/rpc/channel_messages') || (request.method() === 'POST' && url.includes('/storage/v1/object/sign/'))) requests.push(new URL(url).pathname)
   })
-  await page.getByRole('link', { name: /^Prueba/ }).first().click()
+  // The channel by its name, in Canales (the person's own name, also "Prueba …", opens Ajustes).
+  await page.getByRole('region', { name: 'Canales' }).getByRole('link', { name }).click()
   await expect(row(page, 'Segunda').locator('img')).toHaveJSProperty('complete', true)
   expect(requests.filter((path) => path.includes('channel_messages'))).toHaveLength(1)
   expect(requests.filter((path) => path.includes('/object/sign/'))).toHaveLength(1)
