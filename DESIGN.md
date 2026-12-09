@@ -351,6 +351,7 @@ A skeleton is a softly pulsing block shaped like what replaces it, for a first l
 - **Do** use ember only as a fill with forge-black text, for mentions, live and due today.
 - **Do** keep every target at least 44 px and every input at 16 px text.
 - **Do** animate only opacity and transform, 120 to 200 ms, with the exponential ease-out `cubic-bezier(0.16, 1, 0.3, 1)`; all motion stops under reduced motion, and cached content never animates in.
+- **Do** let a loading indicator loop while something is still happening (the skeleton's opacity pulse, the loading button's spinning icon): the one exception to the 200 ms limit, approved by the owner on 2026-12-08. It still uses only opacity or rotation and stops under reduced motion.
 - **Do** pair every color signal with a word or an icon (unread, overdue, failed, muted).
 
 ### Don't:

@@ -74,7 +74,7 @@ The app is a chat and nothing else. Keep it quiet, fast and obvious.
 - **Keep the focus somewhere.** When a control disappears because it was pressed (Delete, Remove, Discard), or a dialog or sheet closes, move the focus to what opened it or to the nearest heading with `tabIndex={-1}`. Focus left on `<body>` sends a keyboard user back to the top.
 - **Reachable three ways.** Every action works with a mouse, with a keyboard and with a finger. Anything on hover has a long-press and a keyboard path too. Touch targets are at least 44 px.
 - Every interactive element needs a `focus-visible` ring and a disabled state. Never use color as the only signal (unread, overdue, failed and muted each carry a word or an icon).
-- **Motion is small.** Only `transform` and `opacity`, 200 ms at most, off under `prefers-reduced-motion`. Content from the cache does not animate in.
+- **Motion is small.** Only `transform` and `opacity`, 200 ms at most, off under `prefers-reduced-motion`. Content from the cache does not animate in. A loading indicator (skeleton pulse, spinner) may loop while something is still happening: the one exception, approved by the owner.
 - Every state in the "What happens in the app" table in `CLAUDE.md` is shown on the page, never only in the console.
 - No component kit beyond Base UI's unstyled parts, and no state library, unless the owner asks.
 

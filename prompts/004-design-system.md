@@ -126,3 +126,15 @@ From `web/`: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `
 3. Narrow the window to 360 px (or DevTools → device toolbar): the themes stack, nothing scrolls sideways.
 4. Open `/settings`, choose Dark, then Light, then Device: the page follows; reload: the choice stays, with no flash of the other theme.
 5. `npm run build && npm run preview`, open `http://localhost:4173/design-system`: "not found". Install the app from Chrome's address bar: the monogram is the icon.
+
+## Changes made during the build
+
+- **Hover and selected tints:** the contrast test failed 8 pairs on its first run. The tints were kept visibly apart from their grounds, and four derived text variants moved instead (light secondary `#656970`, light ember text `#BC3E01`, dark purple `#9878FF`, dark cherry `#F85843`). The owner's six colors are unchanged.
+- **The sidebar is a `data-theme="dark"` island** in both themes, so its focus ring and every control inside it take the dark tokens. A new `--shell` role keeps it forge black, and the dark page sits one step above it (`#131316`, soft `#17171B`, raised `#1B1C20`), so the island reads in dark too (from the finish review).
+- **Added to the system:** `Field` (label, hint, error, wired for screen readers), `Mark`, `NavItem` (the 44 px sidebar row with read, unread, mention, current, private and muted states) and `Mention` (anyone's is a purple tint, mine is ember). `lib/format.ts` starts with `pluralForm()`. The `action` tone was removed from `Badge`: one color per meaning.
+- **Toasts load lazily:** a toast provider around the app cost 11 kB of the first screen. `showToast()` uses Base UI's standalone manager (0.3 kB); the toaster is a lazy chunk in `__root.tsx`.
+- **Icons:** the monogram is cut out by brightness (a circle only removes the label ring) and drawn on forge black; a contrast-stretched cut for 24 px (`mark-48.webp`). `render-icons.ts` waits for the image to decode and paint, after a blank black tile came out once. Every raster carries its origin, with no local path.
+- **Precache:** `webp` added; install icons left out (`includeManifestIcons: false`).
+- **Type check:** tests have their own `tsconfig.test.json` (Node types); `scripts/` moved to `tsconfig.e2e.json` (Node and DOM types).
+- **The design skill's process:** `PRODUCT.md` written first, as approved; no direction was rolled because the owner's palette pinned it, recorded with the owner's acceptance; two rounds of the skill's finish review (fix, then fix), all findings resolved; `DESIGN.md` and `.impeccable/design.json` written by its documenter from the build.
+- **Loading loops** allowed by the owner as the one exception to the 200 ms motion limit.
