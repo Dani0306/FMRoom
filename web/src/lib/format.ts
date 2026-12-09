@@ -21,3 +21,7 @@ export function companyRoleLabel(role: 'admin' | 'member'): Key {
 export function profileStatusLabel(status: 'invited' | 'active' | 'removed'): Key {
   return status === 'invited' ? 'status.invited' : status === 'removed' ? 'status.removed' : 'status.active'
 }
+
+export function channelKindLabel(kind: 'public' | 'private'): Key {
+  return kind === 'public' ? 'channel.kind.public' : 'channel.kind.private'
+}

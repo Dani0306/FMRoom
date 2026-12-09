@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createFileRoute, Outlet, redirect, useRouterState } from '@tanstack/react-router'
-import { useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { getAuthState } from '@/features/auth/api.ts'
 import { signOutRevoked, watchAccess } from '@/features/auth/access.ts'
 import { Sidebar, type SidebarPage } from '@/features/channels/components/Sidebar.tsx'
@@ -15,6 +15,9 @@ import { startRealtime, stopRealtime } from '@/lib/realtime.ts'
 // gets is decided by the database's policies. Decided from the device at once, so offline
 // is not signed out and nothing waits on the network (see getAuthState).
 // It is also the shell: the sidebar beside the page from 768 px, one pane at a time below.
+// "Crear canal" loads the first time the "+" is pressed: nothing of it is in the first screen.
+const CreateChannel = lazy(() => import('@/features/channels/create-channel.tsx'))
+
 export const Route = createFileRoute('/_app')({
   beforeLoad: ({ location }) => {
     if (getAuthState() === 'signed-out') {
@@ -68,6 +71,10 @@ function AppShell() {
     if (locale && locale !== currentLocale()) void setLocale(locale)
   }, [locale])
 
+  // Opened once, kept mounted (its closing motion plays); a new key starts each opening empty.
+  const [create, setCreate] = useState({ open: false, key: 0, loaded: false })
+  const createButton = useRef<HTMLButtonElement>(null)
+
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   // On a phone, /channels is the list (the sidebar fills the screen); every other address is its page.
   const listOnly = pathname === '/channels'
@@ -87,11 +94,23 @@ function AppShell() {
           currentPage={currentPage}
           me={me && me.status === 'active' ? { name: me.display_name ?? '', avatarUrl: avatarUrl(me.avatar_path) } : null}
           avatarUrlOf={(personId) => avatarUrl(directory?.find((person) => person.id === personId)?.avatar_path ?? null)}
+          onCreateChannel={() => setCreate((state) => ({ open: true, key: state.key + 1, loaded: true }))}
+          createButtonRef={createButton}
         />
       </div>
       <div className={cx(listOnly ? 'hidden md:flex' : 'flex', 'min-w-0 flex-1 flex-col overflow-y-auto')}>
         <Outlet />
       </div>
+      {create.loaded ? (
+        <Suspense fallback={null}>
+          <CreateChannel
+            key={create.key}
+            open={create.open}
+            onOpenChange={(open) => setCreate((state) => ({ ...state, open }))}
+            returnFocus={createButton}
+          />
+        </Suspense>
+      ) : null}
     </div>
   )
 }

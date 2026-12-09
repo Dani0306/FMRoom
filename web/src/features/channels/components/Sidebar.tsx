@@ -1,7 +1,8 @@
 import { Link } from '@tanstack/react-router'
-import { Compass, Hash, ListTodo, Lock, Search } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Compass, Hash, ListTodo, Lock, Plus, Search } from 'lucide-react'
+import { useState, type ReactNode, type Ref } from 'react'
 import { Avatar } from '@/components/ui/Avatar.tsx'
+import { IconButton } from '@/components/ui/IconButton.tsx'
 import { Input } from '@/components/ui/Input.tsx'
 import { Mark } from '@/components/ui/Mark.tsx'
 import { NavItem } from '@/components/ui/NavItem.tsx'
@@ -20,13 +21,26 @@ type SidebarProps = {
   currentPage: SidebarPage
   me: { name: string; avatarUrl: string | null } | null
   avatarUrlOf: (personId: string) => string | null
+  /** Opens "Crear canal". */
+  onCreateChannel: () => void
+  createButtonRef?: Ref<HTMLButtonElement>
 }
 
 /**
  * My channels, then my direct messages, each by last activity; a field that filters them and
  * offers a message search; Browse, Tasks, and me (Settings). Forge black in both themes.
  */
-export function Sidebar({ channels, directMessages, loading, currentChannelId, currentPage, me, avatarUrlOf }: SidebarProps) {
+export function Sidebar({
+  channels,
+  directMessages,
+  loading,
+  currentChannelId,
+  currentPage,
+  me,
+  avatarUrlOf,
+  onCreateChannel,
+  createButtonRef,
+}: SidebarProps) {
   const t = useT()
   const [query, setQuery] = useState('')
   const typed = query.trim()
@@ -59,32 +73,38 @@ export function Sidebar({ channels, directMessages, loading, currentChannelId, c
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {loading ? (
           <SidebarSkeleton />
-        ) : nothingAtAll ? (
-          <div className="flex flex-col items-start gap-2 px-2 pt-6">
-            <p className="text-small text-muted">{t('nav.noChannels')}</p>
-            <Link to="/browse" className="text-small">
-              {t('page.browse')}
-            </Link>
-          </div>
         ) : (
           <>
-            {shownChannels.length > 0 ? (
-              <RowGroup id="sidebar-channels" title={t('nav.channels')}>
-                {shownChannels.map((row) => (
-                  <li key={row.id}>
-                    <NavItem
-                      icon={row.kind === 'private' ? Lock : Hash}
-                      label={row.name}
-                      description={row.kind === 'private' ? t('nav.private') : undefined}
-                      link={<Link to="/c/$channelId" params={{ channelId: row.id }} />}
-                      current={row.id === currentChannelId}
-                      unread={row.unread}
-                      mentions={row.mentions}
-                      muted={row.muted}
-                    />
-                  </li>
-                ))}
-              </RowGroup>
+            {/* The heading stays, with its "+", even with no channel to list. */}
+            <RowGroup
+              id="sidebar-channels"
+              title={t('nav.channels')}
+              action={
+                <IconButton ref={createButtonRef} icon={Plus} label={t('channel.create.open')} size="sm" onClick={onCreateChannel} />
+              }
+            >
+              {shownChannels.map((row) => (
+                <li key={row.id}>
+                  <NavItem
+                    icon={row.kind === 'private' ? Lock : Hash}
+                    label={row.name}
+                    description={row.kind === 'private' ? t('nav.private') : undefined}
+                    link={<Link to="/c/$channelId" params={{ channelId: row.id }} />}
+                    current={row.id === currentChannelId}
+                    unread={row.unread}
+                    mentions={row.mentions}
+                    muted={row.muted}
+                  />
+                </li>
+              ))}
+            </RowGroup>
+            {nothingAtAll ? (
+              <div className="flex flex-col items-start gap-2 px-2 pt-2">
+                <p className="text-small text-muted">{t('nav.noChannels')}</p>
+                <Link to="/browse" className="text-small">
+                  {t('page.browse')}
+                </Link>
+              </div>
             ) : null}
             {shownMessages.length > 0 ? (
               <RowGroup id="sidebar-direct" title={t('nav.directMessages')}>
@@ -130,12 +150,15 @@ export function Sidebar({ channels, directMessages, loading, currentChannelId, c
   )
 }
 
-function RowGroup({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function RowGroup({ id, title, action, children }: { id: string; title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="pt-4">
-      <h2 id={id} className="px-2 pb-1 text-caption font-semibold text-muted">
-        {title}
-      </h2>
+      <div className="flex items-center justify-between gap-2 pr-1">
+        <h2 id={id} className="px-2 pb-1 text-caption font-semibold text-muted">
+          {title}
+        </h2>
+        {action}
+      </div>
       <ul className="flex flex-col">{children}</ul>
     </section>
   )

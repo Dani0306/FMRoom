@@ -26,7 +26,9 @@ export function ChannelHeader({ name, kind, topic, personAvatarUrl = null }: Cha
         <Icon icon={kind === 'private' ? Lock : Hash} size="sm" className="text-muted" label={kind === 'private' ? t('nav.private') : undefined} />
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <h1 className="truncate text-body font-semibold">{name}</h1>
+        <h1 data-channel-heading tabIndex={-1} className="truncate text-body font-semibold outline-none">
+          {name}
+        </h1>
         {topic ? <p className="truncate text-small text-muted">{topic}</p> : null}
       </div>
     </header>

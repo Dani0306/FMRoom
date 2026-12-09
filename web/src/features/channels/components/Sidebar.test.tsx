@@ -2,7 +2,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { SidebarRow } from '../sidebar.ts'
 import { ChannelHeader } from './ChannelHeader.tsx'
 import { Sidebar } from './Sidebar.tsx'
@@ -36,6 +36,7 @@ const base = {
   currentPage: null,
   me: { name: 'Ana', avatarUrl: null },
   avatarUrlOf: () => null,
+  onCreateChannel: () => {},
 }
 
 describe('Sidebar', () => {
@@ -61,6 +62,13 @@ describe('Sidebar', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'zzz')
     expect(screen.getByText('Nada coincide.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Buscar «zzz» en los mensajes' })).toBeInTheDocument()
+  })
+
+  it('opens Crear canal from the + beside Canales, even with no channel', async () => {
+    const onCreateChannel = vi.fn()
+    await withRouter(<Sidebar {...base} channels={[]} directMessages={[]} onCreateChannel={onCreateChannel} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Crear canal' }))
+    expect(onCreateChannel).toHaveBeenCalledOnce()
   })
 
   it('shows a skeleton only while nothing is cached', async () => {

@@ -1,0 +1,52 @@
+import { supabase } from '@/lib/supabase.ts'
+import type { MyChannel } from './api.ts'
+
+// Channels writes: each happens after a press, so this file loads with what makes it (the
+// create dialog), never with the app shell.
+
+export type CreateChannelErrorKind = 'taken' | 'invalid' | 'network' | 'unknown'
+
+export class CreateChannelFailed extends Error {
+  readonly kind: CreateChannelErrorKind
+  constructor(kind: CreateChannelErrorKind) {
+    super(`Create channel failed: ${kind}`)
+    this.kind = kind
+  }
+}
+
+export type NewChannel = { id: string; kind: 'public' | 'private'; name: string; topic: string | null }
+
+/**
+ * Creates a channel with an id made here. No RETURNING: the new row would be checked against
+ * the read rule before the trigger makes me its member (C1). The trigger makes me its admin.
+ */
+export async function createChannel(channel: NewChannel): Promise<void> {
+  const { error } = await supabase.from('channels').insert(channel)
+  if (!error) return
+  if (error.code === '23505') throw new CreateChannelFailed('taken')
+  if (error.code === '23514' || error.code === '22001') throw new CreateChannelFailed('invalid')
+  if (error.message.includes('Failed to fetch')) throw new CreateChannelFailed('network')
+  throw new CreateChannelFailed('unknown')
+}
+
+/** The row my_channels() will return for a channel I just created: written into the cache at once. */
+export function createdRow(channel: NewChannel, now: Date): MyChannel {
+  const at = now.toISOString()
+  return {
+    id: channel.id,
+    kind: channel.kind,
+    name: channel.name,
+    topic: channel.topic,
+    archived_at: null,
+    last_message_at: null,
+    role: 'admin',
+    notify: 'mentions',
+    last_read_at: at,
+    joined_at: at,
+    dm_user_id: null,
+    last_message_preview: null,
+    last_message_author_id: null,
+    unread_count: 0,
+    mention_count: 0,
+  }
+}

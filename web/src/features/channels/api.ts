@@ -18,3 +18,10 @@ export async function getMyChannels(): Promise<MyChannel[]> {
   if (error) throw error
   return data
 }
+
+/** Whether a name is free for a public channel (private names may repeat, C3). */
+export async function isChannelNameAvailable(name: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('channel_name_available', { p_name: name })
+  if (error) throw error
+  return data
+}
