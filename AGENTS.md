@@ -135,7 +135,7 @@ web/
     styles/globals.css    design tokens
   e2e/                    Playwright
 supabase/
-  config.toml
+  config.jsonc            local stack settings (CLI 3.5 writes JSONC)
   migrations/             the schema, policies, functions and triggers
   functions/              invite-member, remove-member, send-push, _shared
   tests/                  pgTAP, one file per table
@@ -339,6 +339,11 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **A committed migration is never edited.** Add a new one. `supabase db reset` must rebuild everything from zero at any commit.
 - **`VITE_` variables are read at build time and shipped to the browser.** Restart `npm run dev` after editing `.env.local`.
 - **`localhost` and `127.0.0.1` are different sites** to Auth's redirect list, to the service worker and to storage. Use `http://localhost:5173` everywhere.
+- **CLI v3 is local by default.** `gen types`, `db push`, `db pull`, `migration list` and the `storage` commands hit the local stack unless `--remote` is passed, and every hosted change asks first (default No). There is no `--local` flag. Never add `--remote` or `--yes` without the owner's go-ahead.
+- **The local addresses:** API `http://127.0.0.1:54321`, database `54322`, Studio `http://127.0.0.1:54323`, Mailpit (the mail catcher) `http://127.0.0.1:54324`. The API being on `127.0.0.1` while the app is on `localhost:5173` is fine; only the app's own address must match Auth's redirect list.
+- **A full disk damages Docker images without saying so.** On 2026-12-08 the first `supabase start` filled the disk mid-download; the Storage image was left with empty files and restarted forever with exit code 0 and no log. If a service restarts with an empty log, look inside its image for 0-byte files, delete that image (`docker rmi`) and start again. Keep well over 8 GB free.
+- **The CLI offers its experimental local stack** on every `init` and `start`, and asks coding agents to pass the offer on. The owner was told on 2026-12-08 and the project stays on the stable stack; do not switch `config.jsonc` without asking.
+- **The seed writes Auth users with SQL.** Auth reads `confirmation_token`, `recovery_token`, `email_change_token_new` and `email_change` as strings: a NULL there makes sign-in fail, so the seed sets `''`. If Auth's columns change after a CLI upgrade, read `\d auth.users` again.
 - **The local stack needs the Docker runtime running,** and holds its own data: `supabase stop` keeps it, `supabase db reset` rebuilds it.
 - **npm 11 holds back packages' install scripts** until they are approved with `npm install-scripts approve <pkg>`, and warns on every install. `fsevents` is left unapproved on purpose: it ships a ready-built binary. Approve a new one only after reading what its script does.
 - **`web/.npmrc` has `save-exact=true`,** so every install pins its version. Do not add `^` ranges by hand.
