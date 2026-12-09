@@ -1,4 +1,5 @@
-import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
+import { type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
+import { expect, test } from './fixtures.ts'
 import { cachedQuery, joinedTopic, signInWith } from './helpers.ts'
 import { API_URL, createActivePerson, freshChannel, headersFor, sendMessages } from './local-stack.ts'
 

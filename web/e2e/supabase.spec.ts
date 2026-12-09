@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.ts'
 
 // Needs the local stack running (`supabase start`). The people are the seed's
 // invented ones (supabase/seed.sql); nothing here reaches a real project.

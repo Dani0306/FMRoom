@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.ts'
 import { signIn } from './helpers.ts'
 import { API_URL, freshEmail, invitationTo, PUBLISHABLE_KEY, tokenFor } from './local-stack.ts'
 

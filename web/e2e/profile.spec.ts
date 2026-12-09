@@ -1,5 +1,6 @@
 import { createClient, type RealtimeChannel } from '@supabase/supabase-js'
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './fixtures.ts'
 import { cachedQuery, signInWith } from './helpers.ts'
 import { API_URL, avatarAddress, clientFor, createActivePerson, invitedSession, PUBLISHABLE_KEY } from './local-stack.ts'
 

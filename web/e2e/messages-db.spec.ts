@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.ts'
 import { API_URL, clientFor, createActivePerson, PUBLISHABLE_KEY, tokenFor } from './local-stack.ts'
 
 // M1, with no screen: two signed-in clients and the database. Fresh people and a fresh channel,

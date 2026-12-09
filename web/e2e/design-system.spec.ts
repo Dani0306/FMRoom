@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.ts'
 import { signIn } from './helpers.ts'
 
 test('the theme choice applies at once, survives a reload, and paints first time', async ({ page }) => {

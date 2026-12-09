@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.ts'
 import { createActivePerson, emailLinkTo, emailsTo, freshEmail, refresh, sessionFor } from './local-stack.ts'
 
 const NEUTRAL = 'Si ese correo tiene cuenta en FMRoom, te enviamos un enlace. Vale 24 horas.'

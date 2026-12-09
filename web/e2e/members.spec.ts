@@ -1,4 +1,5 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { type Browser, type Page } from '@playwright/test'
+import { expect, test } from './fixtures.ts'
 import { joinedTopic, signInWith } from './helpers.ts'
 import { API_URL, createActivePerson, PUBLISHABLE_KEY, tokenFor } from './local-stack.ts'
 

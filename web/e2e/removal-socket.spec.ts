@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures.ts'
 import { API_URL, clientFor, createActivePerson, PUBLISHABLE_KEY, sessionFor, tokenFor } from './local-stack.ts'
 
 // A6's bound for a socket a removed person keeps open on purpose (an honest app leaves within

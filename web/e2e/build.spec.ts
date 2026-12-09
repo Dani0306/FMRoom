@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { type Page } from '@playwright/test'
+import { expect, test } from './fixtures.ts'
 import { cachedQuery, CHANNELS, signIn } from './helpers.ts'
 
 // Runs against the production build (`npm run preview`): the service worker exists only there.
