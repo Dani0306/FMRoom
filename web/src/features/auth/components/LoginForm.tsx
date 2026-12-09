@@ -1,8 +1,10 @@
+import { LockKeyhole, UserRound } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/Button.tsx'
 import { Field } from '@/components/ui/Field.tsx'
 import { InlineAlert } from '@/components/ui/InlineAlert.tsx'
 import { Input } from '@/components/ui/Input.tsx'
+import { Vinyl } from '@/components/ui/Vinyl.tsx'
 import { useT, type Key } from '@/lib/i18n/index.ts'
 import type { AuthErrorKind } from '../api.ts'
 
@@ -21,7 +23,10 @@ type LoginFormProps = {
   initialError?: AuthErrorKind | null
 }
 
-/** Email, password, one button. A wrong pair gets one message that never says which field. */
+/**
+ * FMR's record and the name, email, password, one button. The record turns while signing in
+ * (the one loading sign). A wrong pair gets one message that never says which field.
+ */
 export function LoginForm({ onSubmit, initialError = null }: LoginFormProps) {
   const t = useT()
   const [email, setEmail] = useState('')
@@ -57,11 +62,16 @@ export function LoginForm({ onSubmit, initialError = null }: LoginFormProps) {
 
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
+      <div className="mb-4 flex flex-col items-center gap-3">
+        <Vinyl size="lg" spinning={pending} label={t('common.loading')} />
+        <span className="text-heading font-semibold tracking-tight">{t('app.name')}</span>
+      </div>
       {error ? <InlineAlert>{t(errorMessage[error])}</InlineAlert> : null}
       <Field label={t('auth.email')} error={missing.email ? t('auth.emailMissing') : undefined}>
         <Input
           ref={emailRef}
           type="email"
+          icon={UserRound}
           name="email"
           autoComplete="email"
           inputMode="email"
@@ -75,13 +85,15 @@ export function LoginForm({ onSubmit, initialError = null }: LoginFormProps) {
         <Input
           ref={passwordRef}
           type="password"
+          icon={LockKeyhole}
           name="password"
           autoComplete="current-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
       </Field>
-      <Button type="submit" loading={pending} className="w-full">
+      {/* Busy without a spinner of its own: the turning record above is the loading sign. */}
+      <Button type="submit" disabled={pending} aria-busy={pending || undefined} className="mt-2 w-full">
         {t('auth.submit')}
       </Button>
     </form>

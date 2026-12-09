@@ -66,8 +66,14 @@ describe('LoginForm', () => {
 
     expect(button).toBeDisabled()
     expect(button).toHaveAttribute('aria-busy', 'true')
+    // FMR's record turns while signing in, and says so to screen readers.
+    expect(screen.getByRole('status')).toHaveTextContent('Cargando…')
+    expect(document.querySelector('img[data-spinning]')).not.toBeNull()
     await userEvent.click(button)
     expect(onSubmit).toHaveBeenCalledOnce()
+
     finish(null)
+    await vi.waitFor(() => expect(button).toBeEnabled())
+    expect(document.querySelector('img[data-spinning]')).toBeNull()
   })
 })

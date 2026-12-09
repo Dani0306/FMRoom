@@ -1,5 +1,4 @@
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router'
-import { Mark } from '@/components/ui/Mark.tsx'
 import { AuthFailed, getAuthState } from '@/features/auth/api.ts'
 import { LoginForm } from '@/features/auth/components/LoginForm.tsx'
 import { useSignIn } from '@/features/auth/queries.ts'
@@ -25,10 +24,10 @@ function LoginPage() {
   const signIn = useSignIn()
 
   return (
-    <main className="flex min-h-dvh justify-center px-4 py-12 md:items-center">
-      <div className="flex w-full max-w-sm flex-col gap-6">
-        <Mark />
-        <h1 className="text-heading font-semibold">{t('page.login')}</h1>
+    <main className="flex min-h-dvh justify-center px-4 pt-16 pb-10 md:pt-24">
+      <div className="flex w-full max-w-(--auth-width) flex-col gap-6">
+        {/* The page's name for screen readers; the record and FMRoom are what people see. */}
+        <h1 className="sr-only">{t('page.login')}</h1>
         <LoginForm
           onSubmit={async (values) => {
             try {
@@ -40,7 +39,7 @@ function LoginPage() {
             return null
           }}
         />
-        <Link to="/forgot-password" className="self-start text-small">
+        <Link to="/forgot-password" className="self-center text-small">
           {t('auth.forgot')}
         </Link>
       </div>
