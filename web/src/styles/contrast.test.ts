@@ -83,3 +83,30 @@ describe('the owner palette is kept as given', () => {
     expect(primitives[name]).toBe(hex)
   })
 })
+
+// The shell (the sidebar) is a dark island in both themes: only the dark theme's text ever
+// sits on it, and it must be the same forge black whichever theme the page is in.
+describe('the shell', () => {
+  const textOnShell: [string, number][] = [
+    ['text', 4.5],
+    ['text-muted', 4.5],
+    ['action', 4.5],
+    ['danger', 4.5],
+    ['attention-text', 4.5],
+    ['focus', 3],
+    ['border', 3],
+  ]
+  it.each(textOnShell)('dark %s on the shell is at least %s:1', (fg, min) => {
+    const ratio = contrast(resolve(themes.dark, fg), resolve(themes.dark, 'shell'))
+    expect(ratio).toBeGreaterThanOrEqual(min)
+  })
+
+  it('is forge black in both themes', () => {
+    expect(resolve(themes.light, 'shell')).toBe('#0b0b0d')
+    expect(resolve(themes.dark, 'shell')).toBe('#0b0b0d')
+  })
+
+  it('stands apart from the dark page ground', () => {
+    expect(resolve(themes.dark, 'surface')).not.toBe(resolve(themes.dark, 'shell'))
+  })
+})

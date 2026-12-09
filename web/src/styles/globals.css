@@ -60,6 +60,8 @@
 
   --surface: var(--paper);
   --surface-soft: var(--paper-soft);
+  /* The sidebar's ground: FMR's forge black in both themes (the signature). */
+  --shell: var(--forge);
   --surface-raised: var(--paper);
   --surface-hover: var(--paper-hover);
   --surface-pressed: var(--paper-pressed);
@@ -94,9 +96,11 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --surface: var(--forge);
-  --surface-soft: var(--forge-2);
+  /* The page sits one step above forge black, so the forge-black shell still reads as FMR's. */
+  --surface: var(--forge-2);
+  --surface-soft: var(--forge);
   --surface-raised: var(--forge-3);
+  --shell: var(--forge);
   --surface-hover: var(--forge-hover);
   --surface-pressed: var(--forge-pressed);
   --surface-selected: var(--forge-selected);
@@ -192,6 +196,7 @@
   --color-surface-hover: var(--surface-hover);
   --color-surface-pressed: var(--surface-pressed);
   --color-surface-selected: var(--surface-selected);
+  --color-shell: var(--shell);
   --color-text: var(--text);
   --color-muted: var(--text-muted);
   --color-border: var(--border);
