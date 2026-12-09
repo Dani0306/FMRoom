@@ -10,6 +10,7 @@ import type { PanelView } from '@/features/channels/channel-panel.tsx'
 import { ChannelHeader } from '@/features/channels/components/ChannelHeader.tsx'
 import { readThrough, useChannelMembers, useMyChannels } from '@/features/channels/queries.ts'
 import { avatarUrl, useDirectory, useMyProfile } from '@/features/members/queries.ts'
+import { useReportFocus } from '@/features/notifications/focus.ts'
 import { Composer } from '@/features/messages/components/Composer.tsx'
 import { MessageList } from '@/features/messages/components/MessageList.tsx'
 import type { Author } from '@/features/messages/components/MessageRow.tsx'
@@ -73,6 +74,8 @@ function ChannelPage() {
   // Mentions (O2): who a username is, for chips (one lookup per directory change, stable for rows).
   const idOfUsername = useMemo(() => new Map((directory ?? []).flatMap((person) => (person.username ? [[person.username, person.id] as const] : []))), [directory])
   const myId = me?.id ?? null
+  // While this conversation is in focus, no push about it reaches me (O4).
+  useReportFocus(channelId, myId, channel !== undefined && channel.archived_at === null)
   const mentionKind = useCallback(
     (username: string, mentions: string[]) => {
       const id = idOfUsername.get(username)

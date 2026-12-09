@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
+import { notificationFor, openFromNotification, readPush } from './sw-push.ts'
 
 declare let self: ServiceWorkerGlobalScope
 
@@ -16,4 +17,15 @@ registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html')))
 // presses Reload.
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') void self.skipWaiting()
+})
+
+// Push (O4): the server decided who is told and wrote the text; the worker always shows it.
+self.addEventListener('push', (event) => {
+  const { title, options } = notificationFor(readPush(event))
+  event.waitUntil(self.registration.showNotification(title, options))
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(openFromNotification(self.clients, event.notification.data))
 })

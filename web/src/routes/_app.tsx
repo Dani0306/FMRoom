@@ -9,6 +9,7 @@ import { sidebarRows, topicsToJoin } from '@/features/channels/sidebar.ts'
 import { resendFailed } from '@/features/messages/mutations.ts'
 import { startMessagesResync, useMessageTopics, useRestoreOutbox } from '@/features/messages/queries.ts'
 import { avatarUrl, startMembersLive, useDirectory, useMyProfile } from '@/features/members/queries.ts'
+import { useOpenFromWorker } from '@/features/notifications/open-from-worker.ts'
 import { setBadge } from '@/lib/badge.ts'
 import { cx } from '@/lib/cx.ts'
 import { currentLocale, setLocale } from '@/lib/i18n/index.ts'
@@ -47,6 +48,8 @@ function AppShell() {
   // reload are shown as not sent, and sent again when the connection comes back.
   useMessageTopics(client, channels ? topicsToJoin(channels) : [], active, myId)
   useRestoreOutbox(client)
+  // A pressed notification opens its conversation here; a device with notifications on keeps them (O4).
+  useOpenFromWorker(myId)
   // The app's icon shows what is unread, where the device allows it (O1).
   const total = unreadTotal(channels)
   useEffect(() => {

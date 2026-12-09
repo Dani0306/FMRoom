@@ -4,6 +4,7 @@ import type { AuthChangeEvent, SupabaseClient } from '@supabase/supabase-js'
 import { del, get, set } from 'idb-keyval'
 import { clearDrafts } from '@/lib/drafts.ts'
 import { clearLastChannel } from '@/lib/last-channel.ts'
+import { unsubscribeDevice } from './push-device.ts'
 
 const WEEK = 7 * 24 * 60 * 60 * 1000
 
@@ -62,8 +63,9 @@ export function afterRestore(): Promise<void> {
   return queryClient.invalidateQueries(undefined, { cancelRefetch: false })
 }
 
-/** Empties everything this device keeps about the signed-in person. */
+/** Empties everything this device keeps about the signed-in person, and ends its pushes (O4). */
 export async function clearLocalData(): Promise<void> {
+  void unsubscribeDevice()
   queryClient.clear()
   clearLastChannel()
   clearDrafts()

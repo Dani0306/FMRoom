@@ -16,6 +16,8 @@ import {
   useUpdateProfile,
 } from '@/features/members/mutations.ts'
 import { avatarUrl, useMyProfile } from '@/features/members/queries.ts'
+import { forgetThisDevice } from '@/features/notifications/device-push.ts'
+import { NotificationsSection } from '@/features/notifications/settings-section.tsx'
 import { type Locale, LOCALES, setLocale, useLocale, useT } from '@/lib/i18n/index.ts'
 import { setThemeChoice, THEME_CHOICES, type ThemeChoice, useThemeChoice } from '@/lib/theme.ts'
 
@@ -119,6 +121,8 @@ function SettingsPage() {
         />
       </section>
 
+      <NotificationsSection myId={me?.id ?? null} />
+
       <section aria-labelledby="account-heading" className="flex flex-col gap-3 border-t border-divider pt-6">
         <h2 id="account-heading" className="text-title font-semibold">
           {t('settings.account')}
@@ -135,7 +139,8 @@ function SettingsPage() {
           className="self-start"
           loading={signOut.isPending}
           // Where to go next is decided in __root.tsx, when the session ends.
-          onClick={() => signOut.mutate()}
+          // This device stops receiving this person's pushes first (O4), while the session can still say so.
+          onClick={() => void forgetThisDevice().finally(() => signOut.mutate())}
         >
           {t('settings.signOut')}
         </Button>
