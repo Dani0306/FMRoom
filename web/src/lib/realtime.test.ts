@@ -24,7 +24,7 @@ supabase.channel.mockImplementation((topic: string, options: unknown) => {
   return channel
 })
 vi.mock('./supabase.ts', () => ({ supabase }))
-const { listen, onResync, startRealtime, stopRealtime } = await import('./realtime.ts')
+const { joinedTopicCount, listen, onResync, startRealtime, stopRealtime } = await import('./realtime.ts')
 
 afterEach(() => {
   stopRealtime()
@@ -78,6 +78,22 @@ describe('realtime', () => {
     await tick()
     expect(resync).toHaveBeenCalledOnce()
     stops.forEach((stop) => stop())
+  })
+
+  it('leaves a topic once nothing listens to it, and keeps one something still listens to', () => {
+    supabase.removeChannel.mockClear()
+    const stopA = listen('channel:a', 'channel_changed', () => {})
+    const stopA2 = listen('channel:a', 'message_created', () => {})
+    const stopB = listen('channel:b', 'channel_changed', () => {})
+    startRealtime()
+    expect(joinedTopicCount()).toBe(2)
+    stopA()
+    expect(joinedTopicCount()).toBe(2)
+    stopA2()
+    expect(joinedTopicCount()).toBe(1)
+    expect(supabase.removeChannel).toHaveBeenCalledOnce()
+    stopB()
+    expect(joinedTopicCount()).toBe(0)
   })
 
   it('leaves every topic when stopped', () => {

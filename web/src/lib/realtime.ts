@@ -28,7 +28,18 @@ export function listen(topic: string, event: string, handler: Handler): () => vo
   if (running) join(topic)
   return () => {
     set.delete(handler)
+    if (set.size === 0) byEvent.delete(event)
+    // Nothing listens to this topic any more: leave it. A connection may join at most 100 topics.
+    if (byEvent.size === 0) {
+      handlers.delete(topic)
+      leave(topic)
+    }
   }
+}
+
+/** How many topics this socket has joined (Realtime allows 100 per connection). */
+export function joinedTopicCount(): number {
+  return channels.size
 }
 
 /** Calls `handler` whenever events may have been missed. Returns a function that stops it. */
@@ -72,6 +83,13 @@ function join(topic: string) {
     joinedBefore = true
   })
   channels.set(topic, channel)
+}
+
+function leave(topic: string) {
+  const channel = channels.get(topic)
+  if (!channel) return
+  channels.delete(topic)
+  void supabase.removeChannel(channel)
 }
 
 /** Several topics rejoining at once after one reconnect make one resync, not one each. */
