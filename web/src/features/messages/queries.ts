@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, useInfiniteQuery, useQuery, type QueryClient } from '@tanstack/react-query'
+import { infiniteQueryOptions, useInfiniteQuery, useIsRestoring, useQuery, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { noteMessage, refreshMyChannels } from '@/features/channels/queries.ts'
 import { listen, onResync } from '@/lib/realtime.ts'
@@ -37,26 +37,33 @@ export function writeOutbox(client: QueryClient, update: (outbox: OutboxEntry[])
   client.setQueryData<OutboxEntry[]>(OUTBOX_KEY, (outbox) => update(outbox ?? []))
 }
 
-/** The outbox as a query, so the list re-renders when it changes. It never asks the server. */
+/**
+ * The outbox as a query, so the list re-renders when it changes. It never asks the server. No
+ * `initialData`: an empty outbox made before the device's copy is read back would be newer than
+ * that copy, and restoring keeps the newer one, so a message waiting to be sent would be lost.
+ */
 export function useOutbox(client: QueryClient): OutboxEntry[] {
   const { data } = useQuery({
     queryKey: OUTBOX_KEY,
     queryFn: () => readOutbox(client),
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: Number.POSITIVE_INFINITY,
-    initialData: () => readOutbox(client),
   })
-  return data
+  return data ?? []
 }
 
-/** Once, at start: sends that were on their way when the page went away become "No enviado". */
+/**
+ * Once the device's copy is back: sends that were on their way when the page went away become
+ * "No enviado". Not before: writing the outbox first would make it newer than the copy (see above).
+ */
 export function useRestoreOutbox(client: QueryClient) {
+  const restoring = useIsRestoring()
   const done = useRef(false)
   useEffect(() => {
-    if (done.current) return
+    if (restoring || done.current) return
     done.current = true
     writeOutbox(client, restoredOutbox)
-  }, [client])
+  }, [client, restoring])
 }
 
 /** A message from the server (sent, received live, edited, deleted) into its conversation. */
