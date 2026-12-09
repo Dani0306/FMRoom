@@ -1,16 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
+import { createFileRoute, Outlet, redirect, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { getAuthState } from '@/features/auth/api.ts'
 import { signOutRevoked, watchAccess } from '@/features/auth/access.ts'
-import { startMembersLive, useDirectory, useMyProfile } from '@/features/members/queries.ts'
+import { Sidebar, type SidebarPage } from '@/features/channels/components/Sidebar.tsx'
+import { startChannelsLive, useChannelTopics, useMyChannels } from '@/features/channels/queries.ts'
+import { sidebarRows } from '@/features/channels/sidebar.ts'
+import { avatarUrl, startMembersLive, useDirectory, useMyProfile } from '@/features/members/queries.ts'
+import { cx } from '@/lib/cx.ts'
 import { currentLocale, setLocale } from '@/lib/i18n/index.ts'
 import { startRealtime, stopRealtime } from '@/lib/realtime.ts'
 
 // Guards every page but the four sign-in ones. It decides what to SHOW; what data anyone
 // gets is decided by the database's policies. Decided from the device at once, so offline
 // is not signed out and nothing waits on the network (see getAuthState).
-// C2 makes this layout the shell with the sidebar.
+// It is also the shell: the sidebar beside the page from 768 px, one pane at a time below.
 export const Route = createFileRoute('/_app')({
   beforeLoad: ({ location }) => {
     if (getAuthState() === 'signed-out') {
@@ -27,28 +31,36 @@ function AppShell() {
   const myId = active ? me.id : null
   const locale = me?.locale
 
-  // The directory: from the cache at once, then refreshed. Only active people can read it.
-  useDirectory({ enabled: active })
+  // The directory and my channels: from the cache at once, then refreshed. Only active people.
+  const { data: directory } = useDirectory({ enabled: active })
+  const { data: channels, isPending: channelsPending } = useMyChannels({ enabled: active })
+  useChannelTopics(client, channels, active)
 
   // The one socket, while an active person is in the app. Leaving the shell (sign-out) closes it.
   useEffect(() => {
     if (!myId) return
     const stopMembers = startMembersLive(client)
     const stopAccess = watchAccess(myId)
+    const stopChannels = startChannelsLive(client, myId)
     startRealtime()
     return () => {
       stopMembers()
       stopAccess()
+      stopChannels()
       stopRealtime()
     }
   }, [myId, client])
 
   // Removed while this tab was away from the `access_revoked` event (asleep, offline): my profile,
   // refetched on return, comes back unreadable, or the directory says "removed". Leave the same way.
+  // Only with a session still here: a sign-out in another tab also empties the profile, and
+  // that is a sign-out, not a removal.
   const wasActive = useRef(false)
   useEffect(() => {
     if (me?.status === 'active') wasActive.current = true
-    else if (wasActive.current && (me === null || me?.status === 'removed')) void signOutRevoked()
+    else if (wasActive.current && getAuthState() === 'signed-in' && (me === null || me?.status === 'removed')) {
+      void signOutRevoked()
+    }
   }, [me])
 
   // The language follows the person: the one in the profile wins on every device.
@@ -56,5 +68,30 @@ function AppShell() {
     if (locale && locale !== currentLocale()) void setLocale(locale)
   }, [locale])
 
-  return <Outlet />
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  // On a phone, /channels is the list (the sidebar fills the screen); every other address is its page.
+  const listOnly = pathname === '/channels'
+  const currentChannelId = pathname.startsWith('/c/') ? pathname.slice(3) : null
+  const currentPage: SidebarPage = pathname === '/browse' ? 'browse' : pathname === '/tasks' ? 'tasks' : pathname === '/settings' ? 'settings' : null
+  const nameOf = (personId: string) => directory?.find((person) => person.id === personId)?.display_name ?? ''
+  const rows = sidebarRows(channels ?? [], nameOf)
+
+  return (
+    <div className="flex h-dvh overflow-hidden">
+      <div className={cx(listOnly ? 'flex w-full' : 'hidden', 'md:flex md:w-(--sidebar-width) md:shrink-0')}>
+        <Sidebar
+          channels={rows.channels}
+          directMessages={rows.directMessages}
+          loading={channels === undefined && channelsPending}
+          currentChannelId={currentChannelId}
+          currentPage={currentPage}
+          me={me && me.status === 'active' ? { name: me.display_name ?? '', avatarUrl: avatarUrl(me.avatar_path) } : null}
+          avatarUrlOf={(personId) => avatarUrl(directory?.find((person) => person.id === personId)?.avatar_path ?? null)}
+        />
+      </div>
+      <div className={cx(listOnly ? 'hidden md:flex' : 'flex', 'min-w-0 flex-1 flex-col overflow-y-auto')}>
+        <Outlet />
+      </div>
+    </div>
+  )
 }

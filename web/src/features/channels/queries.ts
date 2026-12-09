@@ -1,0 +1,63 @@
+import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
+import { listen, onResync } from '@/lib/realtime.ts'
+import { getMyChannels, type MyChannel } from './api.ts'
+import { topicsToJoin } from './sidebar.ts'
+
+export type { MyChannel }
+
+// Painted from the device at once (the persisted cache), then refreshed by one request.
+// Fresh for 30 s: the focus event that comes with opening or reloading the page must not ask a
+// second time (budget 8). Live events and reconnects invalidate it whatever its age.
+export const myChannelsQuery = queryOptions({ queryKey: ['channels', 'mine'], queryFn: getMyChannels, staleTime: 30_000 })
+
+export function useMyChannels(options: { enabled?: boolean } = {}) {
+  return useQuery({ ...myChannelsQuery, enabled: options.enabled ?? true })
+}
+
+// A burst of events asks once: a refetch already on its way is joined, not restarted.
+const refresh = (client: QueryClient) =>
+  void client.invalidateQueries({ queryKey: myChannelsQuery.queryKey }, { cancelRefetch: false })
+
+/** My own topic says I was added, removed or given a role; a reconnect may have missed it. */
+export function startChannelsLive(client: QueryClient, myId: string): () => void {
+  const stopMembership = listen(`user:${myId}`, 'membership_changed', () => refresh(client))
+  const stopResync = onResync(() => refresh(client))
+  return () => {
+    stopMembership()
+    stopResync()
+  }
+}
+
+/**
+ * Joins the topics of my most recently active channels (at most 90: Realtime allows 100 per
+ * connection) for `channel_changed`. Only the difference is joined or left: a new message that
+ * reorders the list must not make the socket leave and rejoin every topic. M2 adds messages here.
+ */
+export function useChannelTopics(client: QueryClient, channels: MyChannel[] | undefined, enabled: boolean) {
+  const joined = useRef(new Map<string, () => void>())
+  // Sorted, so a new order with the same channels is the same key and changes nothing.
+  const key = enabled && channels ? topicsToJoin(channels).sort().join(',') : ''
+
+  useEffect(() => {
+    const wanted = new Set(key ? key.split(',') : [])
+    for (const [id, stop] of joined.current) {
+      if (!wanted.has(id)) {
+        stop()
+        joined.current.delete(id)
+      }
+    }
+    for (const id of wanted) {
+      if (!joined.current.has(id)) joined.current.set(id, listen(`channel:${id}`, 'channel_changed', () => refresh(client)))
+    }
+  }, [key, client])
+
+  // Leaving the shell (sign-out) stops them all.
+  useEffect(() => {
+    const current = joined.current
+    return () => {
+      for (const stop of current.values()) stop()
+      current.clear()
+    }
+  }, [])
+}

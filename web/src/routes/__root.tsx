@@ -44,7 +44,7 @@ function Root() {
 function NotFound() {
   const t = useT()
   return (
-    <PagePlaceholder title={t('page.notFound')}>
+    <PagePlaceholder title={t('page.notFound')} back={false}>
       <Link to="/" className="mt-4 inline-block">
         {t('page.goHome')}
       </Link>

@@ -1,3 +1,4 @@
+import { PageHeader } from '@/components/PageHeader.tsx'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Button } from '@/components/ui/Button.tsx'
 import { RadioGroup } from '@/components/ui/RadioGroup.tsx'
@@ -44,8 +45,8 @@ function SettingsPage() {
   const avatarBusy = changeAvatar.isPending || removeAvatar.isPending
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-6 md:px-6 md:py-10">
-      <h1 className="text-heading font-semibold">{t('page.settings')}</h1>
+    <main className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-6 md:px-6 md:py-10">
+      <PageHeader title={t('page.settings')} />
 
       {me ? (
         <section aria-labelledby="profile-heading" className="flex flex-col gap-5">

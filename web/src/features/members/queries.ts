@@ -14,11 +14,12 @@ import {
 export type { DirectoryProfile, MyProfile, Person, ProfileLocale }
 export { avatarUrl }
 
-export const myProfileQuery = queryOptions({ queryKey: ['members', 'me'], queryFn: getMyProfile })
+// Fresh for 30 s, like the sidebar: the focus event of an open must not ask twice.
+export const myProfileQuery = queryOptions({ queryKey: ['members', 'me'], queryFn: getMyProfile, staleTime: 30_000 })
 
 // Painted from the cache, refreshed quietly when the app opens and when the tab returns; the
 // `directory` topic and the refetch after a reconnect keep it current in between.
-export const directoryQuery = queryOptions({ queryKey: ['members', 'directory'], queryFn: getDirectory })
+export const directoryQuery = queryOptions({ queryKey: ['members', 'directory'], queryFn: getDirectory, staleTime: 30_000 })
 
 /** Everyone with their email, for /admin only. */
 export const peopleQuery = queryOptions({ queryKey: ['members', 'people'], queryFn: getPeople })

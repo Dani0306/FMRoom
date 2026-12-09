@@ -1,0 +1,87 @@
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
+import { describe, expect, it } from 'vitest'
+import type { SidebarRow } from '../sidebar.ts'
+import { ChannelHeader } from './ChannelHeader.tsx'
+import { Sidebar } from './Sidebar.tsx'
+
+/** Links need a router: render inside a one-route memory router. */
+async function withRouter(ui: ReactNode) {
+  const rootRoute = createRootRoute({ component: () => ui })
+  const router = createRouter({ routeTree: rootRoute, history: createMemoryHistory({ initialEntries: ['/'] }) })
+  render(<RouterProvider router={router} />)
+  await router.load()
+}
+
+const row = (over: Partial<SidebarRow>): SidebarRow => ({
+  id: 'x',
+  name: 'x',
+  kind: 'public',
+  personId: null,
+  unread: 0,
+  mentions: 0,
+  muted: false,
+  ...over,
+})
+
+const channels = [row({ id: 'g', name: 'general' }), row({ id: 'p', name: 'producción' }), row({ id: 'd', name: 'direccion', kind: 'private' })]
+const directMessages = [row({ id: 'dm', name: 'Beto Gómez', kind: 'dm', personId: 'beto' })]
+const base = {
+  channels,
+  directMessages,
+  loading: false,
+  currentChannelId: 'p',
+  currentPage: null,
+  me: { name: 'Ana', avatarUrl: null },
+  avatarUrlOf: () => null,
+}
+
+describe('Sidebar', () => {
+  it('lists channels, then direct messages, marks the current one and the private one', async () => {
+    await withRouter(<Sidebar {...base} />)
+    const channelList = screen.getByRole('region', { name: 'Canales' })
+    expect(within(channelList).getAllByRole('link').map((link) => link.textContent)).toEqual(['general', 'producción', 'direccion, Privado'])
+    expect(within(channelList).getByRole('link', { name: 'producción' })).toHaveAttribute('aria-current', 'page')
+    expect(within(screen.getByRole('region', { name: 'Mensajes directos' })).getByRole('link', { name: 'Beto Gómez' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ana, Ajustes' })).toBeInTheDocument()
+  })
+
+  it('filters as you type, ignoring accents, and offers a message search', async () => {
+    await withRouter(<Sidebar {...base} />)
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'PRODUCC')
+    expect(screen.getByRole('link', { name: 'producción' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'general' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Buscar «PRODUCC» en los mensajes' })).toHaveAttribute('href', '/search?q=PRODUCC')
+  })
+
+  it('says when nothing matches, and still offers the message search', async () => {
+    await withRouter(<Sidebar {...base} />)
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'zzz')
+    expect(screen.getByText('Nada coincide.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Buscar «zzz» en los mensajes' })).toBeInTheDocument()
+  })
+
+  it('shows a skeleton only while nothing is cached', async () => {
+    await withRouter(<Sidebar {...base} channels={[]} directMessages={[]} loading />)
+    expect(screen.queryByRole('region', { name: 'Canales' })).not.toBeInTheDocument()
+    expect(screen.queryByText('No estás en ningún canal.')).not.toBeInTheDocument()
+  })
+
+  it('with no channel at all: one line and one action', async () => {
+    await withRouter(<Sidebar {...base} channels={[]} directMessages={[]} />)
+    expect(screen.getByText('No estás en ningún canal.')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Explorar canales' })).toHaveLength(2)
+  })
+})
+
+describe('ChannelHeader', () => {
+  it('has a way back to the list, and reads a private channel as private', async () => {
+    await withRouter(<ChannelHeader name="direccion" kind="private" topic="Solo dirección" />)
+    expect(screen.getByRole('link', { name: 'Volver a tus canales' })).toHaveAttribute('href', '/channels')
+    expect(screen.getByRole('heading', { level: 1, name: 'direccion' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Privado' })).toBeInTheDocument()
+    expect(screen.getByText('Solo dirección')).toBeInTheDocument()
+  })
+})
