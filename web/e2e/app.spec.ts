@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { signIn } from './helpers.ts'
+import { signIn, signInWith } from './helpers.ts'
+import { createActivePerson } from './local-stack.ts'
 
 test('/ goes to Browse while there is no last channel, with a clean console', async ({ page }) => {
   await signIn(page)
@@ -30,8 +31,9 @@ test('/ goes back to the last channel opened', async ({ page }) => {
 })
 
 test('the language switch changes a label and is remembered', async ({ page }) => {
-  await signIn(page)
-  await page.goto('/settings')
+  // The language is saved in the profile (A5): a fresh person, so the seeded ones stay in Spanish.
+  const person = await createActivePerson('language')
+  await signInWith(page, { email: person.email, password: person.password, next: '/settings' })
   await expect(page.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'es')
 

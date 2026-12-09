@@ -122,3 +122,37 @@ export async function refresh(refreshToken: string) {
   })
   return response.status
 }
+
+/** A signed-in supabase-js client for a test, holding its session in memory only. */
+export async function clientFor(email: string, password: string) {
+  const { createClient } = await import('@supabase/supabase-js')
+  const client = createClient(API_URL, PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
+  const { data, error } = await client.auth.signInWithPassword({ email, password })
+  if (error || !data.user) throw new Error(`could not sign in ${email}`)
+  return { client, id: data.user.id }
+}
+
+/** An invited person who opened their link but has not accepted: signed in, not active. */
+export async function invitedSession() {
+  const email = freshEmail('invited')
+  const ana = await tokenFor('ana@fmroom.test')
+  const invite = await fetch(`${API_URL}/functions/v1/invite-member`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${ana}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, role: 'member' }),
+  })
+  if (!invite.ok) throw new Error(`invite failed: ${invite.status}`)
+  const tokenHash = new URL((await invitationTo(email)).link).searchParams.get('token_hash')
+  const verified = (await (
+    await fetch(`${API_URL}/auth/v1/verify`, {
+      method: 'POST',
+      headers: { apikey: PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'invite', token_hash: tokenHash }),
+    })
+  ).json()) as { access_token?: string; refresh_token?: string }
+  if (!verified.access_token || !verified.refresh_token) throw new Error('the invitation link did not verify')
+  return { email, accessToken: verified.access_token, refreshToken: verified.refresh_token }
+}
+
+/** The public address of a stored picture. */
+export const avatarAddress = (path: string) => `${API_URL}/storage/v1/object/public/avatars/${path}`
