@@ -325,6 +325,9 @@ Plain and certain: a solid block with a near-square corner.
 - **Focus:** the border turns purple and the 2 px focus ring appears.
 - **Error / Disabled:** a cherry border and a cherry line under the field that names the problem and the way out; disabled at 45%.
 - **Field:** label above (14 px, medium), control, then a hint or the error, wired for screen readers.
+- **Leading icon:** a field may carry a 16 px muted lucide icon inside its left edge (a person for an email, a lock for a password); the text starts past it. Decorative.
+- **Autofill:** a field the browser fills takes the selected tint with the text colour kept, in both themes, never the browser's own blue or yellow.
+- **A message about the whole form** is an InlineAlert above it: an icon and one sentence on the soft danger tint, announced at once.
 - **Checkbox** (20 px, purple when checked), **radio**, **switch** (40 by 24 px track, purple when on) and **select** share the same border, corner and 44 px row.
 
 ### Navigation
@@ -338,6 +341,12 @@ Dialog, sheet, menu, popover, tooltip and toast wrap Base UI's unstyled parts an
 
 ### Mark
 FMR's chrome monogram on its forge-black tile (24 or 32 px, 3 px corners) beside the word FMRoom in semibold. The tile is decorative; the name is read.
+
+### FMR's record
+FMR's official vinyl logo, at 96 px (the sign-in page, centered above "FMRoom" in heading weight) or 48 px. It is also the app's loading sign: while something loads it turns at 33⅓ rpm (1.8 s a turn, a real record's speed), the one motion allowed to loop, and it stops under reduced motion. While it turns it tells screen readers "Cargando…". Never under 32 px: on black the record vanishes, so small marks use the monogram tile and small loading signs (inside a button) the icon spinner. One loading sign at a time: a button under a turning record is busy without its own spinner.
+
+### Sign-in page
+One centered column (22 rem) starting in the upper third: the record and FMRoom, the page's heading for screen readers only, email and password fields with leading icons, one full-width purple button, and "¿Olvidaste tu contraseña?" small and centered under it. Nothing else.
 
 ### Skeleton and empty state
 A skeleton is a softly pulsing block shaped like what replaces it, for a first load only; cached content never waits behind one. An empty list is one muted line and at most one action, with no illustration.
