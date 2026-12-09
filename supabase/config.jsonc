@@ -217,7 +217,8 @@
     // Allow/disallow testing manual linking of accounts
     "enable_manual_linking": false,
     // Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
-    "minimum_password_length": 6,
+    // FMRoom: at least 8 characters (A3).
+    "minimum_password_length": 8,
     // Passwords that do not meet the following requirements will be rejected as weak. Supported values
     // are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
     "password_requirements": "",
@@ -277,7 +278,9 @@
       // Number of characters used in the email OTP.
       "otp_length": 6,
       // Number of seconds before the email OTP expires (defaults to 1 hour).
-      "otp_expiry": 3600,
+      // FMRoom: 24 h (the maximum), so an invitation opened the next day works. Also governs
+      // recovery links (A4). Confirmed by the owner on 2026-12-09.
+      "otp_expiry": 86400,
 
       // Use a production-ready SMTP server
       // "smtp": {
@@ -290,13 +293,14 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // FMRoom: the invitation, in Spanish then English (A3). Its link opens /accept-invite,
+      // which verifies it only on a button press, so email scanners cannot use it up.
+      "template": {
+        "invite": {
+          "subject": "Te invitaron a FMRoom · You're invited to FMRoom",
+          "content_path": "./supabase/templates/invite.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {
