@@ -81,3 +81,16 @@ from dm, unnest(array[
   '11111111-1111-4111-8111-111111111111',
   '22222222-2222-4222-8222-222222222222'
 ]::uuid[]) as person;
+
+-- Messages (M1), invented, spaced in time. A trigger keeps each channel's last activity.
+insert into public.messages (id, channel_id, author_id, body, created_at) values
+  ('d0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111',
+   'Bienvenidos a FMRoom. Este es el canal de todo el equipo.', now() - interval '2 days'),
+  ('d0000000-0000-4000-8000-000000000002', 'c0000000-0000-4000-8000-000000000001', '22222222-2222-4222-8222-222222222222',
+   'Gracias, Ana. ¿Dónde subimos los masters?', now() - interval '47 hours'),
+  ('d0000000-0000-4000-8000-000000000003', 'c0000000-0000-4000-8000-000000000001', '33333333-3333-4333-8333-333333333333',
+   'En produccion, con el nombre de la canción y la fecha.', now() - interval '46 hours'),
+  ('d0000000-0000-4000-8000-000000000004', 'c0000000-0000-4000-8000-000000000002', '22222222-2222-4222-8222-222222222222',
+   'Master de «Noche» listo para revisar.', now() - interval '3 hours'),
+  ('d0000000-0000-4000-8000-000000000005', 'c0000000-0000-4000-8000-000000000002', '11111111-1111-4111-8111-111111111111',
+   'Lo escucho esta tarde.', now() - interval '2 hours');
