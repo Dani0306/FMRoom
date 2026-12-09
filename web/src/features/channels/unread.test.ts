@@ -41,6 +41,14 @@ describe('live unread counts', () => {
     noteMessage(query, message({ created_at: '2026-12-09T09:00:00.000Z' }), 'ana')
     expect(read(query).unread_count).toBe(1)
   })
+  it('one that mentions me raises the mention count too; reading clears both (O2)', () => {
+    const query = client([row({ last_message_at: '2026-12-09T10:01:00.000Z' })])
+    noteMessage(query, { ...message(), mentions: ['ana'] }, 'ana')
+    noteMessage(query, { ...message(), mentions: ['caro'] }, 'ana')
+    expect(read(query)).toMatchObject({ unread_count: 2, mention_count: 1 })
+    applyRead(query, 'g', '2026-12-09T10:01:00.000Z')
+    expect(read(query)).toMatchObject({ unread_count: 0, mention_count: 0 })
+  })
   it('stops at 100, as the sidebar says 99+', () => {
     const query = client([row({ unread_count: 100 })])
     noteMessage(query, message(), 'ana')
