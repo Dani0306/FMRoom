@@ -46,6 +46,7 @@
   --paper-line: #e3e0d9;
   --paper-selected: #ede6fb;
   --paper-danger: #fcebe9;
+  --forge-soft: #17171b; /* between forge-2 and forge-3: the dark soft panel */
   --forge-hover: #26282d;
   --forge-pressed: #303338;
   --forge-selected: #271c42;
@@ -98,7 +99,8 @@
 
   /* The page sits one step above forge black, so the forge-black shell still reads as FMR's. */
   --surface: var(--forge-2);
-  --surface-soft: var(--forge);
+  /* A step above the page, never forge black: a soft panel must not merge with the shell. */
+  --surface-soft: var(--forge-soft);
   --surface-raised: var(--forge-3);
   --shell: var(--forge);
   --surface-hover: var(--forge-hover);

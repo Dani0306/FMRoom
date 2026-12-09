@@ -106,7 +106,9 @@ describe('the shell', () => {
     expect(resolve(themes.dark, 'shell')).toBe('#0b0b0d')
   })
 
-  it('stands apart from the dark page ground', () => {
-    expect(resolve(themes.dark, 'surface')).not.toBe(resolve(themes.dark, 'shell'))
+  it('stands apart from every dark ground a panel can use', () => {
+    for (const ground of ['surface', 'surface-soft', 'surface-raised']) {
+      expect(resolve(themes.dark, ground), ground).not.toBe(resolve(themes.dark, 'shell'))
+    }
   })
 })
