@@ -54,6 +54,10 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
   },
+  build: {
+    // dist/.vite/manifest.json lists each chunk's imports; the size check reads it.
+    manifest: true,
+  },
   preview: {
     // The production build, for speed measurements and the offline test.
     port: 4173,
