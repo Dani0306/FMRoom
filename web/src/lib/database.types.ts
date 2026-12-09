@@ -51,6 +51,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"messages": {
+                  Row: {
+                    "author_id": string | null,"body": string,"channel_id": string,"created_at": string,"deleted_at": string | null,"edited_at": string | null,"id": string,"reply_to_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id"?: string | null,"body": string,"channel_id": string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id": string,"reply_to_id"?: string | null
+                  }
+                  Update: {
+                    "author_id"?: string | null,"body"?: string,"channel_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id"?: string,"reply_to_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "messages_author_id_fkey"
+      columns: ["author_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "messages_channel_id_fkey"
+      columns: ["channel_id"]
+isOneToOne: false
+      referencedRelation: "channels"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "messages_reply_to_id_fkey"
+      columns: ["reply_to_id"]
+isOneToOne: false
+      referencedRelation: "messages"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profiles": {
                   Row: {
                     "avatar_path": string | null,"created_at": string,"display_name": string | null,"email": string,"id": string,"locale": Database["public"]['Enums']["profile_locale"],"role": Database["public"]['Enums']["company_role"],"status": Database["public"]['Enums']["profile_status"],"username": string | null
@@ -89,6 +121,9 @@ isOneToOne: false
                            },
 "remove_person":
 { Args: { "p_user_id": string }; Returns: undefined
+                           },
+"send_message":
+{ Args: { "p_attachments"?: Json,"p_body": string,"p_channel_id": string,"p_id": string,"p_reply_to_id"?: string }; Returns: Json
                            },
 "set_company_role":
 { Args: { "p_role": Database["public"]['Enums']["company_role"],"p_user_id": string }; Returns: undefined
