@@ -101,3 +101,8 @@ insert into public.messages (id, channel_id, author_id, body, created_at) values
 -- The project's address as the database reaches it (M6): pg_net calls cleanup-attachments through
 -- the local gateway's address on the containers' network. Not a secret; P1 sets the cloud's.
 select vault.create_secret('http://kong:8000', 'project_url');
+
+-- The end-to-end tests' own push service (O4), on this Mac, reached from the containers: local
+-- data only, never in a migration, so no deployed project accepts it as a subscription's endpoint.
+insert into private.push_services (pattern, note)
+values ('^http://host\.docker\.internal:[0-9]+/', 'The end-to-end tests'' push service (local seed only)');

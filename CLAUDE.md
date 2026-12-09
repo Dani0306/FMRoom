@@ -67,7 +67,7 @@ Measured on a production build (`npm run build` served with `npm run preview`), 
 | 5 | Switching to a channel seen before | its cached messages painted in under 100 ms; no spinner ever covers cached content | Performance panel |
 | 6 | Sending a message | on screen in the next frame; confirmed by the server in about 300 ms on a normal connection | Performance panel, network tab |
 | 7 | Layout shift in the message list | none when pictures, voice notes or older messages load | Layout Shift regions |
-| 8 | Requests | the sidebar is one request; opening a channel is one request plus one for file addresses | network tab |
+| 8 | Requests | the sidebar is one request; opening a channel is one request plus one for file addresses (the reads that bring it to the screen; writes made after it is shown, such as `mark_read()` and the focus note of O4, are not counted: decided 2026-12-09) | network tab |
 | 9 | Scrolling back 500 messages | no task longer than 50 ms | Performance panel |
 
 Budget 1 was confirmed at 220 kB on 2026-12-08, after S3 measured the shell at 162 kB (React 67, supabase-js 56, the router 29, the query cache 10). It only changes with my approval.
@@ -161,7 +161,8 @@ The database schema is the meeting point of the app. Change this section first, 
 | `attachments` | Files, pictures and voice notes of a message, written only with it by `send_message()`; deleted with it when the message is deleted (M6) | `id`, `message_id`, `channel_id`, `position` (its order in the message), `kind`, `storage_path`, `thumb_path`, `file_name`, `mime_type`, `size_bytes` (read from the stored file, never trusted from the browser), `width`, `height`, `duration_ms`, `waveform` (a voice note has both, measured while recording: its length, and at most 200 peaks, M7) |
 | `mentions` | Who a message mentions; written by the database from the body, never by the browser, and rewritten on an edit (none once deleted). A mention is `@username` (not inside an email address; a trailing `.` read as punctuation) of an active member of the conversation who is not the author; anything else stays plain text. Read by the conversation's active members; nobody signed in may insert, change or delete one (O2) | `message_id`, `channel_id`, `user_id`, `created_at` (the message's time, so my unread mentions are one index range) |
 | `tasks` | Tasks of a channel | `id`, `channel_id`, `title`, `owner_id`, `due_date` (a date with no time), `status`, `source_message_id`, `created_by`, `created_at`, `updated_at`, `completed_at` |
-| `push_subscriptions` | One row per device that accepted notifications | `id`, `user_id`, `endpoint` (unique), `p256dh`, `auth`, `user_agent`, `created_at` |
+| `push_subscriptions` | One row per device that accepted notifications. Read, added and deleted only by the person while active, never changed; `endpoint` must be a known push service's (Chrome's, Firefox's, Apple's, Windows'); deleted by `remove_person()` and by `send-push` when the push service answers that it is gone (O4) | `id`, `user_id`, `endpoint` (unique), `p256dh`, `auth`, `user_agent`, `created_at` |
+| `channel_focus` | The conversation a person has open and in focus, for 45 seconds after the app last said so; `send-push` skips them there. Only the person reads and writes theirs, as an active member of that conversation (O4) | `user_id`, `channel_id`, `until` (the database's clock plus 45 s, whatever the browser sends) |
 
 **Fixed sets.** Postgres enums in the database, unions generated into TypeScript. Never plain strings.
 
@@ -252,13 +253,14 @@ Nobody changes a profile's `role`, `status`, `email` or `id` through the API, a 
 | `channel_messages_through(channel_id, before_created_at, before_id, through_id)` | Run as the caller, one request: every message before the given `(created_at, id)` down to and including a quoted original, rounded up to whole pages of 50, at most 1,000; nothing for a message I cannot read in that channel (M5: pressing a quote) |
 | `mark_read(channel_id, through)` | Run as the caller: moves my `last_read_at` to `through`, the time of the newest message I have seen (the server's time on it), never backwards and never past the database's clock, so a message stored a moment before the call is never taken as read. Only the person changes their `last_read_at`; their other sessions hear `read_changed` (O1) |
 | `open_dm(user_id)` | Run as the caller: returns the direct message with that person, creating it with both members if there is none (two insert policies allow its rows; C1's commit check allows nothing but its two people). Refused for myself, and, when there is none yet, for a person who is not active; an existing one with a removed person is returned. Two people opening it at once get the same one (M3) |
+| `claim_push(request)` | Secret key only (called by `send-push`, never by a browser): claims a one-time request written at a message's commit (honoured for 10 minutes) and returns who is told and the text's parts: the conversation's active members but the author, at `all`, or at `mentions` when mentioned, never `none`, never with the conversation in focus; one entry per subscription, with its owner's language (O4) |
 | `search(query, channel_id, kind)` | Messages and files I can read that match; `channel_id` and `kind` are optional filters |
 | `browse_channels()` | Run as the caller, one request: the public, non-archived channels I am not in, with name, topic and member count, by name (C4) |
 | `channel_name_available(name)` | Run as the caller: whether a name has the right form and is free among public channels (C3) |
 | `username_available(username)` | Whether a username has the right form and is free; for any signed-in person, an invited one included (A3) |
 | `accept_invitation(username, display_name)` | For the caller only, while invited and after setting a password: sets the username and display name and makes them `active` (A3) |
 | `set_company_role(user_id, role)` | For an active company admin: sets an active or invited person's company role; refused for a removed person and when it would leave no active admin (A6) |
-| `remove_person(user_id)` | Secret key only (called by `remove-member`, never by a browser): marks the person removed, deletes their sessions, deletes their channel memberships (not their direct messages; where they were a channel's last admin, the member who joined first becomes admin) and sends `access_revoked`, in one transaction; safe to repeat. O4 adds their push subscriptions (A6, C1) |
+| `remove_person(user_id)` | Secret key only (called by `remove-member`, never by a browser): marks the person removed, deletes their sessions, deletes their channel memberships (not their direct messages; where they were a channel's last admin, the member who joined first becomes admin) deletes their push subscriptions (O4) and sends `access_revoked`, in one transaction; safe to repeat (A6, C1) |
 
 **Live topics.** One WebSocket per tab. Every topic is private and is authorized by policies on `realtime.messages`. The app joins `directory`, `user:<my id>` and the topic of every channel it is in. Events are sent by database triggers through functions in `private`; no browser sends on any topic.
 
@@ -281,13 +283,13 @@ Live events are a speed-up, never the source of truth. After every reconnect and
 
 Pictures get their small copy in the browser before upload, and their width and height are stored, so the list reserves the space.
 
-**Edge Functions.** Four, because each needs the secret key. Each checks its caller: the three a person calls check the caller's token, then read the caller's role from `profiles`, never from the token's user metadata; `cleanup-attachments` is called only by the database, with a one-time request it confirms with the database before doing anything (M6).
+**Edge Functions.** Four, because each needs the secret key. Each checks its caller: the three a person calls check the caller's token, then read the caller's role from `profiles`, never from the token's user metadata; `cleanup-attachments` (M6) and `send-push` (O4) are called only by the database, with a one-time request each confirms with the database before doing anything.
 
 | Function | Called by | Does |
 | --- | --- | --- |
 | `invite-member` | An active company admin | Creates the invited person with the chosen role and sends the bilingual invitation email (its link opens `/accept-invite`, which verifies it only on a button press). Called again for someone still invited, it sends the email again. An active email gets "already a member"; a removed one is refused (A6 decides) |
 | `remove-member` | A company admin | Refuses removing yourself. Calls `remove_person()` (status `removed`, sessions deleted, channel memberships and push subscriptions deleted once they exist, `access_revoked` sent), then bans the person in Auth so they cannot sign in again. Called again for someone removed, it does both again. A removed email cannot be invited again in version 1 |
-| `send-push` | The database, when a message is stored or a task is given to someone | Works out who should be notified and sends each device a push in its owner's language |
+| `send-push` | The database (`pg_net`), at the commit of a message that might notify someone, and from O6 when a task is given to someone | Claims its one-time request through `claim_push()`, which decides who is told; sends each of their devices a Web Push (VAPID, encrypted to the device, no vendor) in its owner's language: who, where, the first line; deletes a subscription the push service answers is gone (404, 410). Logs no person, address or text (O4) |
 | `cleanup-attachments` | The database (`pg_net`): when a message with files is deleted, and daily at 04:00 UTC (`pg_cron`) | Claims its one-time request through `claim_cleanup()` (secret key only), then removes the files it names through the Storage API: a deleted message's folder, or uploads over 24 hours old that no message carries. No secret key is ever stored in the database (M6) |
 
 ### Setup
@@ -484,6 +486,7 @@ Pictures get their small copy in the browser before upload, and their width and 
   - Realtime's "Allow public access" turned off in the cloud project, so only private topics exist (every topic the app uses is private).
   - Auth's access token lifetime set to 300 seconds in the cloud project, as locally (A6).
   - The Vault secret `project_url` set to the project's address and `cleanup-attachments` deployed, so a deleted message's files and uploads never sent are removed (M6).
+  - The cloud's own VAPID key pair: `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY` and `VAPID_SUBJECT` (the app's `https://` address) as function secrets, `VITE_VAPID_PUBLIC_KEY` in the build, and `send-push` deployed (O4).
   - Security and performance advisors run clean against the cloud project.
   - `README.md`: what it is, the installs, how to run it locally, how to deploy, how to create the first admin.
   - **Done when:** I sign in at the public address as the first admin, invite a second real address, and that person gets the email and completes the invitation.

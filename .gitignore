@@ -3,3 +3,6 @@ node_modules/
 .env*.local
 .playwright-mcp/
 .impeccable/review/
+
+# Edge Function secrets for the local stack (O4: the VAPID private key). Never committed.
+supabase/functions/.env
