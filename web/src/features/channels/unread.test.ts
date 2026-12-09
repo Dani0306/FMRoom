@@ -25,8 +25,9 @@ const row = (over: object = {}) => ({
   ...over,
 })
 const client = (rows: object[]) => {
+  // Rows shaped like my_channels(), loosely typed for brevity.
   const query = new QueryClient()
-  query.setQueryData(myChannelsQuery.queryKey, rows)
+  query.setQueryData(myChannelsQuery.queryKey, rows as never)
   return query
 }
 const read = (query: QueryClient) => (query.getQueryData(myChannelsQuery.queryKey) as ReturnType<typeof row>[])[0]!

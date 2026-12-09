@@ -28,7 +28,7 @@ describe('toListItems', () => {
       message({ id: '4', author_id: 'beto', created_at: at('2026-12-08T10:11:00') }),
       message({ id: '5', author_id: 'beto', created_at: at('2026-12-09T09:00:00') }),
     ])
-    expect(items.map((item) => (item.kind === 'day' ? 'day' : `${item.message.id}${item.startsRun ? '*' : ''}`))).toEqual([
+    expect(items.map((item) => (item.kind === 'message' ? `${item.message.id}${item.startsRun ? '*' : ''}` : item.kind))).toEqual([
       'day',
       '1*',
       '2',
