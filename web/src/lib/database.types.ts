@@ -5,7 +5,53 @@ export type Database = {
   
   "public": {
           Tables: {
-            "profiles": {
+            "channel_members": {
+                  Row: {
+                    "channel_id": string,"joined_at": string,"last_read_at": string,"notify": Database["public"]['Enums']["notify_level"],"role": Database["public"]['Enums']["channel_role"],"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "channel_id": string,"joined_at"?: string,"last_read_at"?: string,"notify"?: Database["public"]['Enums']["notify_level"],"role"?: Database["public"]['Enums']["channel_role"],"user_id": string
+                  }
+                  Update: {
+                    "channel_id"?: string,"joined_at"?: string,"last_read_at"?: string,"notify"?: Database["public"]['Enums']["notify_level"],"role"?: Database["public"]['Enums']["channel_role"],"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "channel_members_channel_id_fkey"
+      columns: ["channel_id"]
+isOneToOne: false
+      referencedRelation: "channels"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "channel_members_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"channels": {
+                  Row: {
+                    "archived_at": string | null,"created_at": string,"created_by": string | null,"dm_key": string | null,"id": string,"kind": Database["public"]['Enums']["channel_kind"],"last_message_at": string | null,"name": string | null,"topic": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"dm_key"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["channel_kind"],"last_message_at"?: string | null,"name"?: string | null,"topic"?: string | null
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"dm_key"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["channel_kind"],"last_message_at"?: string | null,"name"?: string | null,"topic"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "channels_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"profiles": {
                   Row: {
                     "avatar_path": string | null,"created_at": string,"display_name": string | null,"email": string,"id": string,"locale": Database["public"]['Enums']["profile_locale"],"role": Database["public"]['Enums']["company_role"],"status": Database["public"]['Enums']["profile_status"],"username": string | null
                   }
@@ -39,7 +85,7 @@ export type Database = {
                            }
           }
           Enums: {
-            "company_role": "admin"|"member","profile_locale": "es"|"en","profile_status": "invited"|"active"|"removed"
+            "channel_kind": "public"|"private"|"dm","channel_role": "admin"|"member","company_role": "admin"|"member","notify_level": "all"|"mentions"|"none","profile_locale": "es"|"en","profile_status": "invited"|"active"|"removed"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -155,7 +201,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "company_role": ["admin", "member"],"profile_locale": ["es", "en"],"profile_status": ["invited", "active", "removed"]
+            "channel_kind": ["public", "private", "dm"],"channel_role": ["admin", "member"],"company_role": ["admin", "member"],"notify_level": ["all", "mentions", "none"],"profile_locale": ["es", "en"],"profile_status": ["invited", "active", "removed"]
           }
         }
 } as const
