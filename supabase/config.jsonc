@@ -299,6 +299,11 @@
         "invite": {
           "subject": "Te invitaron a FMRoom · You're invited to FMRoom",
           "content_path": "./supabase/templates/invite.html"
+        },
+        // A4: the recovery link, verified on a button press on /reset-password.
+        "recovery": {
+          "subject": "Restablece tu contraseña de FMRoom · Reset your FMRoom password",
+          "content_path": "./supabase/templates/recovery.html"
         }
       },
 
