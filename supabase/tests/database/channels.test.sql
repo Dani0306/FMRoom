@@ -4,7 +4,7 @@
 -- person, then returns to the owner role.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(89);
+select plan(99);
 
 insert into auth.users (id, aud, role, email) values
   ('ffffffff-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'ch-ca@test.test'),
@@ -275,6 +275,24 @@ select is((select role::text from public.channel_members where channel_id = 'ccc
 select is((select count(*)::int from public.channel_members m join public.channels c on c.id = m.channel_id where m.user_id = 'ffffffff-0000-4000-8000-000000000007' and c.kind <> 'dm'), 0, 'they are out of every channel');
 select is((select count(*)::int from public.channel_members where channel_id = 'ccccdddd-0000-4000-8000-000000000006'), 2, 'their direct message keeps its two people');
 select lives_ok($$set constraints all immediate$$, 'and stays valid');
+
+-- ---------------------------------------------------------------- Names: unique among public channels only (C3)
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"ffffffff-0000-4000-8000-000000000003","role":"authenticated"}', true);
+select lives_ok($$insert into public.channels (id, kind, name) values ('eeee0000-0000-4000-8000-000000000001', 'private', 'Mismo nombre')$$, 'a private channel takes a name');
+select lives_ok($$insert into public.channels (id, kind, name) values ('eeee0000-0000-4000-8000-000000000002', 'private', 'mismo NOMBRE')$$, 'a second private channel may repeat it (nothing reveals a private name)');
+select lives_ok($$insert into public.channels (id, kind, name) values ('eeee0000-0000-4000-8000-000000000003', 'public', 'Mismo Nombre')$$, 'a public channel may share a private channel''s name');
+select throws_ok($$update public.channels set kind = 'public' where id = 'eeee0000-0000-4000-8000-000000000001'$$, '23505', null, 'a private channel cannot become public under a taken public name');
+select ok(public.channel_name_available('  Nombre libre  '), 'a free name is available (trimmed)');
+select ok(not public.channel_name_available('MISMO nombre'), 'a public name is taken in any case');
+select ok(not public.channel_name_available('   '), 'an empty name is not available');
+select ok(not public.channel_name_available(repeat('a', 51)), 'a name over 50 characters is not available');
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"ffffffff-0000-4000-8000-000000000005","role":"authenticated"}', true);
+select ok(not public.channel_name_available('Nombre libre'), 'an invited person gets no for every name');
+reset role;
+select function_privs_are('public', 'channel_name_available', array['text'], 'anon', array[]::text[], 'anon cannot call channel_name_available');
 
 select * from finish();
 rollback;
