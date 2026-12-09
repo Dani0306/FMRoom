@@ -1,4 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
+import type { Key } from '@/lib/i18n/index.ts'
 import {
   addToChannel,
   archiveChannel,
@@ -6,21 +8,26 @@ import {
   createChannel,
   createdRow,
   CreateChannelFailed,
+  dmRow,
   joinChannel,
   joinedRow,
   JoinFailed,
+  openDm,
+  OpenDmFailed,
   removeFromChannel,
   setChannelRole,
   updateChannel,
   type ChannelChanges,
   type NewChannel,
+  type OpenDmErrorKind,
 } from './api-writes.ts'
 import type { BrowseChannel, MyChannel } from './api.ts'
 import { browseQuery, myChannelsQuery } from './queries.ts'
 
 // The channels mutations, loaded with what uses them, not with the app shell.
 
-export { ChannelActionFailed, CreateChannelFailed, JoinFailed }
+export { ChannelActionFailed, CreateChannelFailed, JoinFailed, OpenDmFailed }
+export type { OpenDmErrorKind }
 export type { ChannelActionErrorKind, ChannelChanges } from './api-writes.ts'
 export type { CreateChannelErrorKind, NewChannel } from './api-writes.ts'
 
@@ -71,4 +78,54 @@ export function useChannelActions(channelId: string) {
     update: useMutation({ mutationFn: (changes: ChannelChanges) => updateChannel(channelId, changes), ...done }),
     archive: useMutation({ mutationFn: () => archiveChannel(channelId), ...done }),
   }
+}
+
+/** What a failed start says. */
+export const openDmError: Record<OpenDmErrorKind, Key> = {
+  not_active: 'dm.error.not_active',
+  network: 'auth.error.network',
+  unknown: 'admin.error.unknown',
+}
+
+/** The direct message with this person, if my sidebar's cache already holds it. */
+export function knownDm(list: MyChannel[] | undefined, personId: string): string | null {
+  return list?.find((channel) => channel.kind === 'dm' && channel.dm_user_id === personId)?.id ?? null
+}
+
+/**
+ * Opens the direct message with a person: at once from the cache when it is known (no request),
+ * else through open_dm(), written into the sidebar's cache. Then the conversation, its heading
+ * focused. Resolves with the kind of failure, or null once there.
+ */
+export function useOpenDm() {
+  const client = useQueryClient()
+  const navigate = useNavigate()
+  const mutation = useMutation({
+    mutationFn: (personId: string) => openDm(personId),
+    // Run or fail now, like every press that changes something.
+    networkMode: 'always',
+    onSuccess: (id, personId) => {
+      client.setQueryData<MyChannel[]>(myChannelsQuery.queryKey, (list) =>
+        list?.some((channel) => channel.id === id) ? list : [dmRow(id, personId, new Date()), ...(list ?? [])],
+      )
+    },
+  })
+
+  /** `leaving` runs once the conversation is known, just before going there (close what opened it). */
+  async function open(personId: string, leaving?: () => void): Promise<OpenDmErrorKind | null> {
+    let id = knownDm(client.getQueryData<MyChannel[]>(myChannelsQuery.queryKey), personId)
+    if (!id) {
+      try {
+        id = await mutation.mutateAsync(personId)
+      } catch (error) {
+        return error instanceof OpenDmFailed ? error.kind : 'unknown'
+      }
+    }
+    leaving?.()
+    await navigate({ to: '/c/$channelId', params: { channelId: id } })
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-channel-heading]')?.focus())
+    return null
+  }
+
+  return { open, pendingId: mutation.isPending ? (mutation.variables ?? null) : null }
 }

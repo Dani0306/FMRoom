@@ -24,6 +24,9 @@ type SidebarProps = {
   /** Opens "Crear canal". */
   onCreateChannel: () => void
   createButtonRef?: Ref<HTMLButtonElement>
+  /** Opens "Nuevo mensaje directo". */
+  onStartDm: () => void
+  startDmButtonRef?: Ref<HTMLButtonElement>
 }
 
 /**
@@ -40,6 +43,8 @@ export function Sidebar({
   avatarUrlOf,
   onCreateChannel,
   createButtonRef,
+  onStartDm,
+  startDmButtonRef,
 }: SidebarProps) {
   const t = useT()
   const [query, setQuery] = useState('')
@@ -106,23 +111,26 @@ export function Sidebar({
                 </Link>
               </div>
             ) : null}
-            {shownMessages.length > 0 ? (
-              <RowGroup id="sidebar-direct" title={t('nav.directMessages')}>
-                {shownMessages.map((row) => (
-                  <li key={row.id}>
-                    <NavItem
-                      leading={<Avatar name={row.name} src={row.personId ? avatarUrlOf(row.personId) : null} size="xs" decorative />}
-                      label={row.name}
-                      link={<Link to="/c/$channelId" params={{ channelId: row.id }} />}
-                      current={row.id === currentChannelId}
-                      unread={row.unread}
-                      mentions={row.mentions}
-                      muted={row.muted}
-                    />
-                  </li>
-                ))}
-              </RowGroup>
-            ) : null}
+            {/* Always there, with its "+": the way to start a conversation with someone. */}
+            <RowGroup
+              id="sidebar-direct"
+              title={t('nav.directMessages')}
+              action={<IconButton ref={startDmButtonRef} icon={Plus} label={t('dm.start')} size="sm" onClick={onStartDm} />}
+            >
+              {shownMessages.map((row) => (
+                <li key={row.id}>
+                  <NavItem
+                    leading={<Avatar name={row.name} src={row.personId ? avatarUrlOf(row.personId) : null} size="xs" decorative />}
+                    label={row.name}
+                    link={<Link to="/c/$channelId" params={{ channelId: row.id }} />}
+                    current={row.id === currentChannelId}
+                    unread={row.unread}
+                    mentions={row.mentions}
+                    muted={row.muted}
+                  />
+                </li>
+              ))}
+            </RowGroup>
             {typed && shownChannels.length === 0 && shownMessages.length === 0 ? (
               <p className="px-2 pt-4 pb-1 text-small text-muted">{t('nav.noMatch')}</p>
             ) : null}

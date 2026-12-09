@@ -148,6 +148,7 @@
   /* Six lines of body text: the composer grows to this, then scrolls. */
   --composer-max-height: 9rem;
   --dialog-width: 28rem;
+  --dialog-list-max-height: min(24rem, 55dvh);
   --sheet-width: 24rem;
   --sheet-max-height: 85dvh;
   --menu-min-width: 12rem;

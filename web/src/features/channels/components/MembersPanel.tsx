@@ -17,13 +17,15 @@ type MembersPanelProps = {
   rights: ChannelRights
   busy: boolean
   onAddPeople: () => void
+  /** "Enviar mensaje": a direct message with this member (M3). */
+  onMessage: (member: MemberRow) => void
   onSetRole: (member: MemberRow, role: 'admin' | 'member') => void
   onRemove: (member: MemberRow) => void
   onLeave: () => void
 }
 
 /** Who is in the channel and what I may do about it. The database decides; this only offers. */
-export function MembersPanel({ members, loading, rights, busy, onAddPeople, onSetRole, onRemove, onLeave }: MembersPanelProps) {
+export function MembersPanel({ members, loading, rights, busy, onAddPeople, onMessage, onSetRole, onRemove, onLeave }: MembersPanelProps) {
   const t = useT()
   return (
     <div className="flex flex-col gap-4">
@@ -45,16 +47,22 @@ export function MembersPanel({ members, loading, rights, busy, onAddPeople, onSe
       ) : (
         <ul className="flex flex-col">
           {members.map((member) => {
-            const items: MenuItem[] =
-              rights.canManage && !member.isMe
-                ? [
-                    member.role === 'admin'
-                      ? { label: t('admin.makeMember'), onSelect: () => onSetRole(member, 'member') }
-                      : { label: t('admin.makeAdmin'), onSelect: () => onSetRole(member, 'admin') },
-                    'separator',
-                    { label: t('members.remove'), tone: 'danger', onSelect: () => onRemove(member) },
-                  ]
-                : []
+            // Everyone may write to another member; only those who manage change roles or remove.
+            const items: MenuItem[] = member.isMe
+              ? []
+              : [
+                  { label: t('dm.message'), onSelect: () => onMessage(member) },
+                  ...(rights.canManage
+                    ? ([
+                        'separator',
+                        member.role === 'admin'
+                          ? { label: t('admin.makeMember'), onSelect: () => onSetRole(member, 'member') }
+                          : { label: t('admin.makeAdmin'), onSelect: () => onSetRole(member, 'admin') },
+                        'separator',
+                        { label: t('members.remove'), tone: 'danger', onSelect: () => onRemove(member) },
+                      ] satisfies MenuItem[])
+                    : []),
+                ]
             return (
               <li key={member.id} className="flex min-h-12 items-center gap-3 py-1">
                 <Avatar name={member.name} src={member.avatarUrl} size="sm" decorative />

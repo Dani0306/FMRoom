@@ -20,19 +20,32 @@ type MessageRowProps = {
   time: string
   onRetry: (id: string) => void
   onDiscard: (id: string) => void
+  /** Pressing the author's name opens their card; absent on my own messages. */
+  onOpenPerson?: (personId: string, trigger: HTMLElement) => void
 }
 
 /** One message. Memoized by its props: a new message re-renders one row, not the list (budget 9). */
-export const MessageRow = memo(function MessageRow({ message, startsRun, author, time, onRetry, onDiscard }: MessageRowProps) {
+export const MessageRow = memo(function MessageRow({ message, startsRun, author, time, onRetry, onDiscard, onOpenPerson }: MessageRowProps) {
   const t = useT()
   const deleted = message.deleted_at !== null
+  const authorId = message.author_id
   return (
     <li className={cx('flex gap-3 px-4', startsRun ? 'pt-3' : 'pt-0.5', message.state === 'sending' && 'opacity-60')}>
       <div className="w-(--avatar-sm) shrink-0">{startsRun ? <Avatar name={author.name} src={author.avatarUrl} size="sm" decorative /> : null}</div>
       <div className="flex min-w-0 flex-1 flex-col">
         {startsRun ? (
           <p className="flex flex-wrap items-baseline gap-x-2 text-small">
-            <span className="font-semibold text-text">{author.name}</span>
+            {onOpenPerson && authorId ? (
+              <button
+                type="button"
+                className="rounded-control font-semibold text-text hover:underline"
+                onClick={(event) => onOpenPerson(authorId, event.currentTarget)}
+              >
+                {author.name}
+              </button>
+            ) : (
+              <span className="font-semibold text-text">{author.name}</span>
+            )}
             {author.former ? <Badge>{t('messages.former')}</Badge> : null}
             <span className="text-caption text-muted tabular-nums">{time}</span>
           </p>

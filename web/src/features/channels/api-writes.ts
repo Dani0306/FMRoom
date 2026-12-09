@@ -138,3 +138,48 @@ export async function archiveChannel(channelId: string): Promise<void> {
   const { error } = await supabase.from('channels').update({ archived_at: new Date().toISOString() }).eq('id', channelId)
   if (error) fail(error)
 }
+
+export type OpenDmErrorKind = 'not_active' | 'network' | 'unknown'
+
+export class OpenDmFailed extends Error {
+  readonly kind: OpenDmErrorKind
+  constructor(kind: OpenDmErrorKind) {
+    super(`Open direct message failed: ${kind}`)
+    this.kind = kind
+  }
+}
+
+/**
+ * The direct message with a person: theirs and mine if it exists, else made with both of us (M3).
+ * Run as the caller; two people opening it at once get the same one.
+ */
+export async function openDm(personId: string): Promise<string> {
+  const { data, error } = await supabase.rpc('open_dm', { p_user_id: personId })
+  if (!error) return data
+  if (error.code === '22023') throw new OpenDmFailed('not_active')
+  if (error.message.includes('Failed to fetch')) throw new OpenDmFailed('network')
+  throw new OpenDmFailed('unknown')
+}
+
+/** The row my_channels() will return for a direct message I just started: written into the cache at once. */
+export function dmRow(id: string, personId: string, now: Date): MyChannel {
+  const at = now.toISOString()
+  return {
+    id,
+    kind: 'dm',
+    name: null,
+    topic: null,
+    archived_at: null,
+    last_message_at: null,
+    role: 'member',
+    notify: 'all',
+    last_read_at: at,
+    joined_at: at,
+    dm_user_id: personId,
+    member_count: 2,
+    last_message_preview: null,
+    last_message_author_id: null,
+    unread_count: 0,
+    mention_count: 0,
+  }
+}

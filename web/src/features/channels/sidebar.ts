@@ -32,11 +32,21 @@ export type SidebarRow = {
 }
 
 /**
- * The sidebar's two lists: channels, then direct messages, each by last activity. Archived
- * channels are left out (their address still opens them). `nameOf` gives a person's name.
+ * Listed in the sidebar: not archived (its address still opens it); a direct message only once it
+ * has a message, or while it is the open one. So the other person sees it arrive with the first
+ * message, and one started and left empty goes away (M3).
  */
-export function sidebarRows(channels: MyChannel[], nameOf: (personId: string) => string) {
-  const rows = byActivity(channels.filter((channel) => !channel.archived_at)).map(
+export function listed(channel: MyChannel, currentChannelId: string | null): boolean {
+  if (channel.archived_at) return false
+  return channel.kind !== 'dm' || channel.last_message_at !== null || channel.id === currentChannelId
+}
+
+/**
+ * The sidebar's two lists: channels, then direct messages, each by last activity. `nameOf` gives
+ * a person's name; `currentChannelId` is the open conversation.
+ */
+export function sidebarRows(channels: MyChannel[], nameOf: (personId: string) => string, currentChannelId: string | null = null) {
+  const rows = byActivity(channels.filter((channel) => listed(channel, currentChannelId))).map(
     (channel): SidebarRow => ({
       id: channel.id,
       name: channel.kind === 'dm' ? (channel.dm_user_id ? nameOf(channel.dm_user_id) : '') : (channel.name ?? ''),

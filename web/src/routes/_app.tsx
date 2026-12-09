@@ -19,6 +19,8 @@ import { startRealtime, stopRealtime } from '@/lib/realtime.ts'
 // It is also the shell: the sidebar beside the page from 768 px, one pane at a time below.
 // "Crear canal" loads the first time the "+" is pressed: nothing of it is in the first screen.
 const CreateChannel = lazy(() => import('@/features/channels/create-channel.tsx'))
+// "Nuevo mensaje directo" likewise, on the first press of its "+" (M3).
+const StartDm = lazy(() => import('@/features/channels/start-dm.tsx'))
 
 export const Route = createFileRoute('/_app')({
   beforeLoad: ({ location }) => {
@@ -87,6 +89,8 @@ function AppShell() {
   // Opened once, kept mounted (its closing motion plays); a new key starts each opening empty.
   const [create, setCreate] = useState({ open: false, key: 0, loaded: false })
   const createButton = useRef<HTMLButtonElement>(null)
+  const [startDm, setStartDm] = useState({ open: false, key: 0, loaded: false })
+  const startDmButton = useRef<HTMLButtonElement>(null)
 
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   // On a phone, /channels is the list (the sidebar fills the screen); every other address is its page.
@@ -94,7 +98,7 @@ function AppShell() {
   const currentChannelId = pathname.startsWith('/c/') ? pathname.slice(3) : null
   const currentPage: SidebarPage = pathname === '/browse' ? 'browse' : pathname === '/tasks' ? 'tasks' : pathname === '/settings' ? 'settings' : null
   const nameOf = (personId: string) => directory?.find((person) => person.id === personId)?.display_name ?? ''
-  const rows = sidebarRows(channels ?? [], nameOf)
+  const rows = sidebarRows(channels ?? [], nameOf, currentChannelId)
 
   return (
     <div className="flex h-dvh overflow-hidden">
@@ -109,6 +113,8 @@ function AppShell() {
           avatarUrlOf={(personId) => avatarUrl(directory?.find((person) => person.id === personId)?.avatar_path ?? null)}
           onCreateChannel={() => setCreate((state) => ({ open: true, key: state.key + 1, loaded: true }))}
           createButtonRef={createButton}
+          onStartDm={() => setStartDm((state) => ({ open: true, key: state.key + 1, loaded: true }))}
+          startDmButtonRef={startDmButton}
         />
       </div>
       <div className={cx(listOnly ? 'hidden md:flex' : 'flex', 'min-w-0 flex-1 flex-col overflow-y-auto')}>
@@ -121,6 +127,16 @@ function AppShell() {
             open={create.open}
             onOpenChange={(open) => setCreate((state) => ({ ...state, open }))}
             returnFocus={createButton}
+          />
+        </Suspense>
+      ) : null}
+      {startDm.loaded ? (
+        <Suspense fallback={null}>
+          <StartDm
+            key={startDm.key}
+            open={startDm.open}
+            onOpenChange={(open) => setStartDm((state) => ({ ...state, open }))}
+            returnFocus={startDmButton}
           />
         </Suspense>
       ) : null}

@@ -25,6 +25,8 @@ export const Route = createFileRoute('/_app/c/$channelId')({ component: ChannelP
 
 // The member panel and channel settings load the first time a header button is pressed.
 const ChannelPanel = lazy(() => import('@/features/channels/channel-panel.tsx'))
+// A person's card (their name on a message), likewise on the first press (M3).
+const PersonCardOpener = lazy(() => import('@/features/channels/person-card.tsx'))
 
 // The conversation pane: its header now, its messages in M2. Saves itself as the last channel
 // once it is known to be mine, here and not in `beforeLoad` (a hover preload runs that too).
@@ -57,6 +59,13 @@ function ChannelPage() {
   const [panel, setPanel] = useState<{ open: boolean; view: PanelView; loaded: boolean }>({ open: false, view: 'members', loaded: false })
   const membersButton = useRef<HTMLButtonElement>(null)
   const settingsButton = useRef<HTMLButtonElement>(null)
+  // One callback for every row (memoized rows, budget 9); the name pressed gets the focus back.
+  const [card, setCard] = useState<{ open: boolean; personId: string | null; key: number }>({ open: false, personId: null, key: 0 })
+  const cardTrigger = useRef<HTMLElement | null>(null)
+  const openPerson = useCallback((personId: string, trigger: HTMLElement) => {
+    cardTrigger.current = trigger
+    setCard((state) => ({ open: true, personId, key: state.key + 1 }))
+  }, [])
 
   // Was this channel mine while I was looking at it? Then losing it means I was taken out.
   const [seen, setSeen] = useState<string | null>(null)
@@ -102,6 +111,8 @@ function ChannelPage() {
         kind={channel.kind}
         topic={channel.topic}
         personAvatarUrl={avatarUrl(person?.avatar_path ?? null)}
+        personUsername={person?.username ?? null}
+        personRemoved={person?.status === 'removed'}
         memberCount={channel.member_count}
         onOpenMembers={() => openPanel('members')}
         onOpenSettings={canEdit ? () => openPanel('settings') : undefined}
@@ -129,6 +140,7 @@ function ChannelPage() {
         onLoadOlder={loadOlder}
         onRetry={sending.retry}
         onDiscard={sending.discard}
+        onOpenPerson={openPerson}
       />
       {channel.archived_at ? (
         <p className="flex items-center gap-2 border-t border-divider px-4 py-3 text-small text-muted">
@@ -141,6 +153,7 @@ function ChannelPage() {
         <Composer
           key={`composer-${channel.id}`}
           channelName={channelName}
+          toPerson={channel.kind === 'dm'}
           initialDraft={getDraft(channel.id)}
           onDraftChange={(text) => setDraft(channel.id, text)}
           onSend={(body) => sending.send(channel.id, body)}
@@ -156,6 +169,17 @@ function ChannelPage() {
             onOpenChange={(open) => setPanel((state) => ({ ...state, open }))}
             onViewChange={(view) => setPanel((state) => ({ ...state, view }))}
             returnFocus={panel.view === 'settings' ? settingsButton : membersButton}
+          />
+        </Suspense>
+      ) : null}
+      {card.personId ? (
+        <Suspense fallback={null}>
+          <PersonCardOpener
+            key={`card-${card.key}`}
+            personId={card.personId}
+            open={card.open}
+            onOpenChange={(open) => setCard((state) => ({ ...state, open }))}
+            returnFocus={cardTrigger}
           />
         </Suspense>
       ) : null}

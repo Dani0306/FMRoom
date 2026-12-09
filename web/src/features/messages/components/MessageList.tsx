@@ -20,6 +20,8 @@ type MessageListProps = {
   onLoadOlder: () => void
   onRetry: (id: string) => void
   onDiscard: (id: string) => void
+  /** Another person's name was pressed (M3: their card). Stable, so the rows stay memoized. */
+  onOpenPerson?: (personId: string, trigger: HTMLElement) => void
 }
 
 const NEAR_BOTTOM_PX = 48
@@ -28,7 +30,19 @@ const NEAR_BOTTOM_PX = 48
  * The conversation, newest at the bottom. Older pages load at the top without moving what is
  * being read; a new message keeps the view at the bottom only if it was there.
  */
-export function MessageList({ items, channelName, loading, myId, authorOf, hasOlder, loadingOlder, onLoadOlder, onRetry, onDiscard }: MessageListProps) {
+export function MessageList({
+  items,
+  channelName,
+  loading,
+  myId,
+  authorOf,
+  hasOlder,
+  loadingOlder,
+  onLoadOlder,
+  onRetry,
+  onDiscard,
+  onOpenPerson,
+}: MessageListProps) {
   const t = useT()
   const locale = useLocale()
   const scroller = useRef<HTMLDivElement>(null)
@@ -141,6 +155,8 @@ export function MessageList({ items, channelName, loading, myId, authorOf, hasOl
                     time={formatTime(item.message.created_at, locale)}
                     onRetry={onRetry}
                     onDiscard={onDiscard}
+                    // My own name opens nothing; nor a name the directory does not know.
+                    onOpenPerson={item.message.author_id && item.message.author_id !== myId ? onOpenPerson : undefined}
                   />
                 )
               })}

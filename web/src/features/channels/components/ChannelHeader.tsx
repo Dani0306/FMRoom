@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, Hash, Lock, Settings, Users } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar.tsx'
+import { Badge } from '@/components/ui/Badge.tsx'
 import { Button } from '@/components/ui/Button.tsx'
 import { Icon } from '@/components/ui/Icon.tsx'
 import { IconButton } from '@/components/ui/IconButton.tsx'
@@ -16,6 +17,9 @@ type ChannelHeaderProps = {
   topic: string | null
   /** A direct message's other person, for their picture. */
   personAvatarUrl?: string | null
+  /** A direct message's other person: their username under the name, and whether they left FMRoom. */
+  personUsername?: string | null
+  personRemoved?: boolean
   /** How many are in it (channels only): the button that opens the member panel. */
   memberCount?: number
   onOpenMembers?: () => void
@@ -31,6 +35,8 @@ export function ChannelHeader({
   kind,
   topic,
   personAvatarUrl = null,
+  personUsername = null,
+  personRemoved = false,
   memberCount,
   onOpenMembers,
   onOpenSettings,
@@ -51,7 +57,16 @@ export function ChannelHeader({
         <h1 data-channel-heading tabIndex={-1} className="truncate text-body font-semibold outline-none">
           {name}
         </h1>
-        {topic ? <p className="truncate text-small text-muted">{topic}</p> : null}
+        {kind === 'dm' ? (
+          personUsername || personRemoved ? (
+            <p className="flex min-w-0 items-center gap-2 text-small text-muted">
+              {personUsername ? <span className="truncate">@{personUsername}</span> : null}
+              {personRemoved ? <Badge>{t('messages.former')}</Badge> : null}
+            </p>
+          ) : null
+        ) : topic ? (
+          <p className="truncate text-small text-muted">{topic}</p>
+        ) : null}
       </div>
       {kind !== 'dm' && memberCount !== undefined ? (
         <Button

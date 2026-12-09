@@ -8,6 +8,8 @@ import { useMediaQuery } from '@/lib/use-media-query.ts'
 
 type ComposerProps = {
   channelName: string
+  /** A direct message: "Escribe a Beto", not "Escribe en Beto". */
+  toPerson?: boolean
   /** What was typed here before and not sent (the parent keys this by channel). */
   initialDraft: string
   onDraftChange: (text: string) => void
@@ -18,7 +20,7 @@ type ComposerProps = {
  * Where a message is written. Grows to six lines, then scrolls. With a keyboard, Enter sends and
  * Shift+Enter breaks the line; on a phone Enter breaks the line and the button sends.
  */
-export function Composer({ channelName, initialDraft, onDraftChange, onSend }: ComposerProps) {
+export function Composer({ channelName, toPerson = false, initialDraft, onDraftChange, onSend }: ComposerProps) {
   const t = useT()
   const [text, setText] = useState(initialDraft)
   const field = useRef<HTMLTextAreaElement>(null)
@@ -66,7 +68,7 @@ export function Composer({ channelName, initialDraft, onDraftChange, onSend }: C
         ref={field}
         rows={1}
         aria-label={t('composer.label')}
-        placeholder={t('composer.placeholder', { name: channelName })}
+        placeholder={t(toPerson ? 'composer.placeholderDm' : 'composer.placeholder', { name: channelName })}
         value={text}
         onChange={(event) => change(event.target.value)}
         onKeyDown={onKeyDown}

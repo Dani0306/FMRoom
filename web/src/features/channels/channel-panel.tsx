@@ -12,7 +12,7 @@ import { ArchiveDialog } from './components/ArchiveDialog.tsx'
 import { ChannelSettingsForm } from './components/ChannelSettingsForm.tsx'
 import { MembersPanel } from './components/MembersPanel.tsx'
 import { channelRights, countAdmins, sortMembers, type MemberRow } from './members.ts'
-import { ChannelActionFailed, useChannelActions, type ChannelActionErrorKind } from './mutations.ts'
+import { ChannelActionFailed, openDmError, useChannelActions, useOpenDm, type ChannelActionErrorKind } from './mutations.ts'
 import { useChannelMembers } from './queries.ts'
 
 export type PanelView = 'members' | 'settings'
@@ -54,6 +54,7 @@ export default function ChannelPanel({
   const { data: directory } = useDirectory()
   const { data: me } = useMyProfile()
   const actions = useChannelActions(channel.id)
+  const dm = useOpenDm()
 
   const kind = channel.kind
   const rights = channelRights({
@@ -99,6 +100,11 @@ export default function ChannelPanel({
       rights={rights}
       busy={busy}
       onAddPeople={() => setAdding(true)}
+      onMessage={async (member) => {
+        // The panel closes as the conversation opens; its heading takes the focus.
+        const error = await dm.open(member.id, () => onOpenChange(false))
+        if (error) showToast({ title: t(openDmError[error]), tone: 'danger' })
+      }}
       onSetRole={(member, role) => actions.setRole.mutate({ userId: member.id, role }, { onError })}
       onRemove={(member) =>
         actions.remove.mutate(member.id, { onSuccess: () => showToast({ title: t('members.removed', { name: member.name }) }), onError })
