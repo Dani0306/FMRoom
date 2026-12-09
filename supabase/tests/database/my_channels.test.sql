@@ -1,7 +1,7 @@
 -- C2: my_channels() returns exactly my channels and direct messages, with what the sidebar needs.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(13);
 
 insert into auth.users (id, aud, role, email) values
   ('99999999-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'mc-a@test.test'),
@@ -48,6 +48,7 @@ select is((select dm_user_id from public.my_channels() where kind = 'public' lim
 select is((select id from public.my_channels() limit 1), '99999999-1111-4000-8000-000000000002'::uuid,
   'ordered by last activity (here, the latest join)');
 select is((select sum(unread_count + mention_count)::int from public.my_channels()), 0, 'no counts before there are messages');
+select is((select member_count from public.my_channels() where kind = 'dm'), 2, 'a direct message counts its two people');
 
 select set_config('request.jwt.claims', '{"sub":"99999999-0000-4000-8000-000000000004","role":"authenticated"}', true);
 select is((select count(*)::int from public.my_channels()), 0, 'an invited person has no channels');

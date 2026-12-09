@@ -74,12 +74,17 @@ isOneToOne: false
             "accept_invitation":
 { Args: { "p_display_name": string,"p_username": string }; Returns: undefined
                            },
+"browse_channels":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "id": string,"member_count": number,"name": string,"topic": string
+            }[]
+                           },
 "channel_name_available":
 { Args: { "p_name": string }; Returns: boolean
                            },
 "my_channels":
 { Args: Record<PropertyKey, never>; Returns: {
-              "archived_at": string,"dm_user_id": string,"id": string,"joined_at": string,"kind": Database["public"]['Enums']["channel_kind"],"last_message_at": string,"last_message_author_id": string,"last_message_preview": string,"last_read_at": string,"mention_count": number,"name": string,"notify": Database["public"]['Enums']["notify_level"],"role": Database["public"]['Enums']["channel_role"],"topic": string,"unread_count": number
+              "archived_at": string,"dm_user_id": string,"id": string,"joined_at": string,"kind": Database["public"]['Enums']["channel_kind"],"last_message_at": string,"last_message_author_id": string,"last_message_preview": string,"last_read_at": string,"member_count": number,"mention_count": number,"name": string,"notify": Database["public"]['Enums']["notify_level"],"role": Database["public"]['Enums']["channel_role"],"topic": string,"unread_count": number
             }[]
                            },
 "remove_person":
