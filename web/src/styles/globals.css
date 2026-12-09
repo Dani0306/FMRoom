@@ -1,1 +1,280 @@
 @import 'tailwindcss';
+
+/*
+ * FMRoom design tokens, in three layers:
+ *   1. Primitives: every color value in the product, named for what it is.
+ *   2. Semantic roles: what a color is for, filled in per theme. Components use only these.
+ *   3. Component tokens: sizes a component owns.
+ * A restyle is an edit here and in components/ui/, nowhere else.
+ * The contrast of every text and control pair is checked by src/styles/contrast.test.ts.
+ */
+
+/* --- 1. Primitives ------------------------------------------------------- */
+:root {
+  /* The owner's palette (2026-12-08). */
+  --paper: #ffffff;
+  --paper-soft: #f7f6f3;
+  --purple: #6a2fd6;
+  /* FMR's own (forestmr/DESIGN.md). */
+  --forge: #0b0b0d;
+  --forge-2: #131316;
+  --forge-3: #1b1c20;
+  --anvil: #2a2d31;
+  --steel: #9a9ea5;
+  --iron: #ece6da;
+  --ember: #ff5a11;
+  --cherry: #c21e0e;
+
+  /* Derived in OKLCH (same hue, lightness moved) where a given color fails contrast. */
+  --purple-light: #9878ff; /* the purple on black: 5.86:1 (the given one is 2.80:1); >= 4.5:1 on every dark tint */
+  --purple-dark: #5a22c2; /* pressed and hovered purple on light */
+  --purple-darker: #4c1aa8;
+  --purple-lighter: #ab90ff; /* hovered purple on black */
+  --purple-lightest: #c0abff;
+  --cherry-light: #f85843; /* cherry on black: 5.85:1 (the given one is 3.26:1); >= 4.5:1 on every dark tint */
+  --cherry-dark: #a3180b;
+  --cherry-lighter: #fb7765;
+  --ember-ink: #bc3e01; /* ember as text on light grounds: >= 4.5:1 on every light tint */
+  --steel-ink: #656970; /* secondary text on light grounds: >= 4.5:1 on every light tint */
+  --steel-line: #8b8f96; /* control borders on light grounds: 3.0:1 on soft */
+  --steel-line-dark: #65686d; /* control borders on black: 3.04:1 on forge-3 */
+
+  /* Quiet tints for hover, pressed, selected and placeholders. Each stays visibly apart from
+     its ground, and every colored text keeps 4.5:1 on it (contrast.test.ts). */
+  --paper-hover: #efede8;
+  --paper-pressed: #e6e3dc;
+  --paper-line: #e3e0d9;
+  --paper-selected: #ede6fb;
+  --paper-danger: #fcebe9;
+  --forge-hover: #26282d;
+  --forge-pressed: #303338;
+  --forge-selected: #271c42;
+  --forge-danger: #2b1512;
+}
+
+/* --- 2. Semantic roles ---------------------------------------------------- */
+/* Light is the default; `data-theme` is set before the first paint by index.html. */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --surface: var(--paper);
+  --surface-soft: var(--paper-soft);
+  --surface-raised: var(--paper);
+  --surface-hover: var(--paper-hover);
+  --surface-pressed: var(--paper-pressed);
+  --surface-selected: var(--paper-selected);
+
+  --text: var(--forge);
+  --text-muted: var(--steel-ink);
+
+  --border: var(--steel-line);
+  --divider: var(--paper-line);
+  --focus: var(--purple);
+
+  --action: var(--purple);
+  --action-hover: var(--purple-dark);
+  --action-pressed: var(--purple-darker);
+  --on-action: var(--paper);
+
+  --attention: var(--ember);
+  --attention-text: var(--ember-ink);
+  --on-attention: var(--forge);
+
+  --danger: var(--cherry);
+  --danger-hover: var(--cherry-dark);
+  --danger-soft: var(--paper-danger);
+  --on-danger: var(--paper);
+
+  --skeleton: var(--paper-pressed);
+  --scrim: rgb(11 11 13 / 0.45);
+  --shadow-overlay-value: 0 10px 28px -8px rgb(11 11 13 / 0.22), 0 2px 6px -1px rgb(11 11 13 / 0.1);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --surface: var(--forge);
+  --surface-soft: var(--forge-2);
+  --surface-raised: var(--forge-3);
+  --surface-hover: var(--forge-hover);
+  --surface-pressed: var(--forge-pressed);
+  --surface-selected: var(--forge-selected);
+
+  --text: var(--iron);
+  --text-muted: var(--steel);
+
+  --border: var(--steel-line-dark);
+  --divider: var(--anvil);
+  --focus: var(--purple-light);
+
+  --action: var(--purple-light);
+  --action-hover: var(--purple-lighter);
+  --action-pressed: var(--purple-lightest);
+  --on-action: var(--forge);
+
+  --attention: var(--ember);
+  --attention-text: var(--ember);
+  --on-attention: var(--forge);
+
+  --danger: var(--cherry-light);
+  --danger-hover: var(--cherry-lighter);
+  --danger-soft: var(--forge-danger);
+  --on-danger: var(--forge);
+
+  --skeleton: var(--forge-hover);
+  --scrim: rgb(0 0 0 / 0.6);
+  --shadow-overlay-value: 0 12px 32px -8px rgb(0 0 0 / 0.7), 0 2px 6px -1px rgb(0 0 0 / 0.5);
+}
+
+/* --- 3. Component tokens -------------------------------------------------- */
+:root {
+  --control-height: 2.75rem; /* 44 px: the touch target */
+  --control-height-sm: 2.25rem; /* 36 px drawn; its hit area is still 44 px */
+  --avatar-xs: 1.5rem;
+  --avatar-sm: 2rem;
+  --avatar-md: 2.5rem;
+  --avatar-lg: 4rem;
+  --icon-sm: 1rem;
+  --icon-md: 1.25rem;
+  --icon-lg: 1.5rem;
+  --sidebar-width: 18rem;
+  --dialog-width: 28rem;
+  --sheet-width: 24rem;
+  --sheet-max-height: 85dvh;
+  --menu-min-width: 12rem;
+  --duration-fast: 120ms;
+  --duration: 200ms;
+}
+
+/* --- Tailwind theme: only the system's names exist ------------------------ */
+@theme {
+  --color-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-*: initial;
+  --font-*: initial;
+  --ease-*: initial;
+
+  /* The device's own typeface: San Francisco, Roboto or Segoe. Nothing to download. */
+  --font-sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif,
+    'Apple Color Emoji', 'Segoe UI Emoji';
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Type scale: size, line height, and the weight it is drawn at. */
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.25rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-title: 1.125rem;
+  --text-title--line-height: 1.5rem;
+  --text-heading: 1.375rem;
+  --text-heading--line-height: 1.75rem;
+
+  /* FMR's near-square corners. */
+  --radius-control: 3px;
+  --radius-overlay: 6px;
+  --radius-full: 9999px;
+
+  /* Exponential ease-out: fast start, gentle stop. */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-surface-soft: var(--surface-soft);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-pressed: var(--surface-pressed);
+  --color-surface-selected: var(--surface-selected);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-border: var(--border);
+  --color-divider: var(--divider);
+  --color-focus: var(--focus);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-action-pressed: var(--action-pressed);
+  --color-on-action: var(--on-action);
+  --color-attention: var(--attention);
+  --color-attention-text: var(--attention-text);
+  --color-on-attention: var(--on-attention);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-soft: var(--danger-soft);
+  --color-on-danger: var(--on-danger);
+  --color-skeleton: var(--skeleton);
+  --color-scrim: var(--scrim);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --shadow-overlay: var(--shadow-overlay-value);
+}
+
+/* --- Base: the parts of the page nobody draws ----------------------------- */
+@layer base {
+  html {
+    background-color: var(--surface);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 100%;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scrollbar-color: var(--border) transparent;
+    caret-color: var(--action);
+    accent-color: var(--action);
+  }
+
+  body {
+    min-height: 100dvh;
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--action) 28%, transparent);
+    color: inherit;
+  }
+
+  /* One focus ring everywhere: purple, 2 px, offset from the control. */
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  a {
+    color: var(--action);
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
+  a:hover {
+    color: var(--action-hover);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
