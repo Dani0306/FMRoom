@@ -486,8 +486,12 @@
 
   // M6: cleanup-attachments is called by the database (pg_net), never by a person, so no user token
   // comes with it; it confirms its one-time request with the database instead.
+  // O4: send-push likewise, with its own one-time request (claim_push).
   "functions": {
     "cleanup-attachments": {
+      "verify_jwt": false
+    },
+    "send-push": {
       "verify_jwt": false
     }
   },
