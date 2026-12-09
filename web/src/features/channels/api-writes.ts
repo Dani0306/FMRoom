@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase.ts'
-import type { MyChannel } from './api.ts'
+import type { BrowseChannel, MyChannel } from './api.ts'
 
 // Channels writes: each happens after a press, so this file loads with what makes it (the
 // create dialog), never with the app shell.
@@ -44,6 +44,45 @@ export function createdRow(channel: NewChannel, now: Date): MyChannel {
     last_read_at: at,
     joined_at: at,
     dm_user_id: null,
+    member_count: 1,
+    last_message_preview: null,
+    last_message_author_id: null,
+    unread_count: 0,
+    mention_count: 0,
+  }
+}
+
+export class JoinFailed extends Error {
+  readonly kind: 'network' | 'refused'
+  constructor(kind: 'network' | 'refused') {
+    super(`Join failed: ${kind}`)
+    this.kind = kind
+  }
+}
+
+/** Joins a public channel myself (C1's policy: public, not archived, me, active). */
+export async function joinChannel(channelId: string, myId: string): Promise<void> {
+  const { error } = await supabase.from('channel_members').insert({ channel_id: channelId, user_id: myId })
+  if (!error) return
+  throw new JoinFailed(error.message.includes('Failed to fetch') ? 'network' : 'refused')
+}
+
+/** The row my_channels() will return for a channel I just joined. */
+export function joinedRow(channel: BrowseChannel, now: Date): MyChannel {
+  const at = now.toISOString()
+  return {
+    id: channel.id,
+    kind: 'public',
+    name: channel.name,
+    topic: channel.topic,
+    archived_at: null,
+    last_message_at: null,
+    role: 'member',
+    notify: 'mentions',
+    last_read_at: at,
+    joined_at: at,
+    dm_user_id: null,
+    member_count: channel.member_count + 1,
     last_message_preview: null,
     last_message_author_id: null,
     unread_count: 0,

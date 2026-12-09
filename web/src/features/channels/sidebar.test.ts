@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MyChannel } from './api.ts'
-import { byActivity, CHANNEL_TOPIC_LIMIT, filterRows, fold, sidebarRows, topicsToJoin } from './sidebar.ts'
+import { byActivity, CHANNEL_TOPIC_LIMIT, filterBrowse, filterRows, fold, sidebarRows, topicsToJoin } from './sidebar.ts'
 
 function channel(over: Partial<MyChannel>): MyChannel {
   return {
@@ -15,6 +15,7 @@ function channel(over: Partial<MyChannel>): MyChannel {
     last_read_at: '2026-12-01T00:00:00Z',
     joined_at: '2026-12-01T00:00:00Z',
     dm_user_id: null,
+    member_count: 2,
     last_message_preview: null,
     last_message_author_id: null,
     unread_count: 0,
@@ -83,5 +84,17 @@ describe('topicsToJoin', () => {
     expect(topics[0]).toBe('c119')
     expect(topics).not.toContain('archived')
     expect(topics).not.toContain('c0')
+  })
+})
+
+describe('filterBrowse', () => {
+  const rows = [
+    { id: 'p', name: 'produccion', topic: 'Mezclas y másters' },
+    { id: 'e', name: 'eventos', topic: null },
+  ]
+  it('matches the name or the topic, without accents or capitals', () => {
+    expect(filterBrowse(rows, 'PRODUCCIÓN').map((r) => r.id)).toEqual(['p'])
+    expect(filterBrowse(rows, 'masters').map((r) => r.id)).toEqual(['p'])
+    expect(filterBrowse(rows, '')).toHaveLength(2)
   })
 })

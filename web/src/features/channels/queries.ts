@@ -1,15 +1,22 @@
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { listen, onResync } from '@/lib/realtime.ts'
-import { getMyChannels, type MyChannel } from './api.ts'
+import { getBrowse, getMyChannels, type BrowseChannel, type MyChannel } from './api.ts'
 import { topicsToJoin } from './sidebar.ts'
 
-export type { MyChannel }
+export type { BrowseChannel, MyChannel }
 
 // Painted from the device at once (the persisted cache), then refreshed by one request.
 // Fresh for 30 s: the focus event that comes with opening or reloading the page must not ask a
 // second time (budget 8). Live events and reconnects invalidate it whatever its age.
 export const myChannelsQuery = queryOptions({ queryKey: ['channels', 'mine'], queryFn: getMyChannels, staleTime: 30_000 })
+
+// Browse: asked again each time it opens and on return to the tab; not live.
+export const browseQuery = queryOptions({ queryKey: ['channels', 'browse'], queryFn: getBrowse })
+
+export function useBrowse() {
+  return useQuery(browseQuery)
+}
 
 export function useMyChannels(options: { enabled?: boolean } = {}) {
   return useQuery({ ...myChannelsQuery, enabled: options.enabled ?? true })

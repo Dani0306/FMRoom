@@ -25,3 +25,15 @@ export async function isChannelNameAvailable(name: string): Promise<boolean> {
   if (error) throw error
   return data
 }
+
+type BrowseReturned = Database['public']['Functions']['browse_channels']['Returns'][number]
+
+/** A public channel I can join: name, topic (can be empty) and member count. */
+export type BrowseChannel = Omit<BrowseReturned, 'topic'> & { topic: string | null }
+
+/** Browse in one request: the public, non-archived channels I am not in. */
+export async function getBrowse(): Promise<BrowseChannel[]> {
+  const { data, error } = await supabase.rpc('browse_channels')
+  if (error) throw error
+  return data
+}

@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { createChannel, createdRow, CreateChannelFailed, type NewChannel } from './api-writes.ts'
-import type { MyChannel } from './api.ts'
-import { myChannelsQuery } from './queries.ts'
+import { createChannel, createdRow, CreateChannelFailed, joinChannel, joinedRow, JoinFailed, type NewChannel } from './api-writes.ts'
+import type { BrowseChannel, MyChannel } from './api.ts'
+import { browseQuery, myChannelsQuery } from './queries.ts'
 
 // The channels mutations, loaded with what uses them, not with the app shell.
 
-export { CreateChannelFailed }
+export { CreateChannelFailed, JoinFailed }
 export type { CreateChannelErrorKind, NewChannel } from './api-writes.ts'
 
 export function useCreateChannel() {
@@ -18,5 +18,20 @@ export function useCreateChannel() {
     onSuccess: (_result, channel) => {
       client.setQueryData<MyChannel[]>(myChannelsQuery.queryKey, (list) => [createdRow(channel, new Date()), ...(list ?? [])])
     },
+  })
+}
+
+export function useJoinChannel() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ channel, myId }: { channel: BrowseChannel; myId: string }) => joinChannel(channel.id, myId),
+    networkMode: 'always',
+    // Into my sidebar at once, out of Browse; the live event's refetch confirms both.
+    onSuccess: (_result, { channel }) => {
+      client.setQueryData<MyChannel[]>(myChannelsQuery.queryKey, (list) => [joinedRow(channel, new Date()), ...(list ?? [])])
+      client.setQueryData<BrowseChannel[]>(browseQuery.queryKey, (list) => list?.filter((row) => row.id !== channel.id))
+    },
+    // Archived or made private meanwhile: the list was wrong, ask again.
+    onError: () => client.invalidateQueries({ queryKey: browseQuery.queryKey }),
   })
 }

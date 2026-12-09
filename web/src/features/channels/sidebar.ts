@@ -62,3 +62,9 @@ export function topicsToJoin(channels: MyChannel[], limit = CHANNEL_TOPIC_LIMIT)
     .slice(0, limit)
     .map((channel) => channel.id)
 }
+
+/** Browse rows whose name or topic contains what was typed, ignoring accents and capitals. */
+export function filterBrowse<T extends { name: string; topic: string | null }>(rows: T[], query: string): T[] {
+  const wanted = fold(query.trim())
+  return wanted ? rows.filter((row) => fold(`${row.name} ${row.topic ?? ''}`).includes(wanted)) : rows
+}

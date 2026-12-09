@@ -55,6 +55,7 @@ function ChannelPage() {
         kind={channel.kind}
         topic={channel.topic}
         personAvatarUrl={avatarUrl(person?.avatar_path ?? null)}
+        memberCount={channel.member_count}
       />
       {/* M2: the messages and the composer. */}
       <div className="flex-1" />

@@ -92,4 +92,14 @@ describe('ChannelHeader', () => {
     expect(screen.getByRole('img', { name: 'Privado' })).toBeInTheDocument()
     expect(screen.getByText('Solo dirección')).toBeInTheDocument()
   })
+
+  it('says how many are in a channel, and not for a direct message', async () => {
+    await withRouter(<ChannelHeader name="general" kind="public" topic={null} memberCount={3} />)
+    expect(screen.getByText('3 miembros')).toBeInTheDocument()
+  })
+
+  it('has no member count for a direct message', async () => {
+    await withRouter(<ChannelHeader name="Beto" kind="dm" topic={null} memberCount={2} />)
+    expect(screen.queryByText('2 miembros')).not.toBeInTheDocument()
+  })
 })
