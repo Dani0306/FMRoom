@@ -93,6 +93,7 @@ Versions were looked up on npm on 2026-12-08. Install the current stable of each
 | Languages | Two typed dictionaries, `es` and `en`, a `t()` function, the browser's `Intl` for dates, numbers and plurals | No i18n library; the second language loads only when chosen |
 | Validation | Zod 4 | Forms and Edge Function bodies |
 | Tests | Vitest 5 with React Testing Library; Playwright; pgTAP through `supabase test db` | The access rules live in the database, so they are tested there |
+| Lint | oxlint, with the `react`, `typescript`, `oxc` and `jsx-a11y` plugins; warnings fail | The linter Vite's React template ships; runs in milliseconds |
 | Size guard | `size-limit` | The budget fails a check instead of waiting for a review |
 | Hosting | Static files on Cloudflare; the Supabase project in the region with the lowest latency measured from Medellín | Free and allowed for company use |
 | Package manager | npm | Comes with Node |
@@ -273,8 +274,8 @@ Pictures get their small copy in the browser before upload, and their width and 
 
 ### Setup
 
-- [ ] **S1 — Repo and tooling** (`web/`, `prompts/`, `docs/references/`, `.gitignore`)
-  - `git init`. `web/` from `npm create vite@latest` with the React and TypeScript template; keep the versions it picks. Tailwind 4 through its Vite plugin, ESLint, Vitest with React Testing Library and jsdom.
+- [x] **S1 — Repo and tooling** (`web/`, `prompts/`, `docs/references/`, `.gitignore`)
+  - `git init`. `web/` from `npm create vite@latest` with the React and TypeScript template; keep the versions it picks. Tailwind 4 through its Vite plugin, oxlint (the template's linter) with warnings failing the check, Vitest with React Testing Library and jsdom, Playwright on the installed Google Chrome, size-limit set to budgets 1 and 2.
   - Scripts in `web/package.json`: `dev`, `build`, `preview`, `typecheck`, `lint`, `test`, `size`, `e2e`.
   - `src/` laid out as in `AGENTS.md` section 5. The starter page replaced by one heading.
   - `web/.env.example` with `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`; `.env.local` git-ignored.
@@ -292,7 +293,7 @@ Pictures get their small copy in the browser before upload, and their width and 
   - TanStack Query with its cache persisted to IndexedDB. The cache is emptied on sign-out and when a different person signs in.
   - `lib/i18n/`: `es.ts` is the source of the key type and `en.ts` must satisfy it, so a missing translation is a type error. `t()` and a language switch.
   - `vite-plugin-pwa`: the manifest (name FMRoom, icons, standalone) and a service worker that precaches the shell. A new version is offered with "Update available", never applied in the middle of typing.
-  - `size-limit` set to budgets 1 and 2.
+  - `size-limit` (set up in S1) pointed at the shell's entry chunks once routes are lazy.
   - **Done when:** the production build opens a second time with the network off; the language switch changes a label and is remembered; `npm run size` passes and its numbers are in the project log; I have confirmed budget 1.
 
 ### Design system
@@ -685,3 +686,4 @@ npm run types        # regenerate src/lib/database.types.ts
 Keep this current. Append one line per working session: date, what shipped, what was checked, what is next.
 
 - **2026-12-08** — Project context, stack and feature list written. Nothing built yet: the folder holds only `CLAUDE.md` and `AGENTS.md`, and it is not a git repository. Decided with me: an installable web app, Supabase, Spanish and English, the name FMRoom. Package names and majors were looked up on npm (Vite 8, React 19, TypeScript 7, Tailwind 4, TanStack Router 1, TanStack Query 5, supabase-js 2, vite-plugin-pwa 2, `@base-ui/react` 1, Zod 4, Vitest 5). On this Mac: Node 24.22.0; no Supabase CLI and no Docker runtime yet. Not verified against the docs yet: anything about Supabase's current behavior; each feature checks its own. Next: I install the two programs, then S1 (repo and tooling).
+- **2026-12-08** — S1 shipped: git repository (first commit on `main` with the two documents; the work on `feat/s1-repo-setup`), `web/` from `create-vite` 9.4.0, and the folders from `AGENTS.md` section 5. Versions, all pinned exactly (`web/.npmrc` has `save-exact=true`): React 19.3.1, Vite 8.4.2, TypeScript 7.0.2, `@vitejs/plugin-react` 6.3.1, Tailwind 4.3.5, oxlint 1.97.0, Vitest 5.1.2, jsdom 31.0.1, Testing Library (React 16.3.3, DOM 10.4.2, jest-dom 8.0.0, user-event 14.6.14), size-limit 14.3.0, Playwright 1.65.2. Two changes from the spec, made because the template changed: the linter is oxlint, not ESLint (the spec now says so), and `strict` is set by hand, because the template no longer sets it; `noUncheckedIndexedAccess` is on too. Lint fails on warnings, and `jsx-a11y` and `react/exhaustive-deps` are on. The size check moved here from S3. Checked: `npm run typecheck`, `npm run lint`, `npm test` (1 test), `npm run build` and `npm run size` pass; `npm run e2e` (3 tests, on the installed Chrome, no browser downloaded) shows the heading at `http://localhost:5173` with no console error, no failed request and no sideways scroll at 360 px or 1280 px. Each check was also seen failing on purpose (a bad file for lint, a 50 kB limit for size). The starter's numbers: entry JavaScript 67.66 kB gzip of 180 kB, CSS 1.64 kB of 20 kB. Found during the check: Chrome asks for `/favicon.ico` by itself, and the 404 failed the clean-console test; an empty inline icon stands in until S3 adds the real ones. `fsevents` is the one package whose install script npm 11 holds back; it is left unapproved. Not pushed: there is no remote. Next: S2 (local Supabase), which needs the Supabase CLI and a Docker runtime installed.

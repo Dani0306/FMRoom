@@ -167,7 +167,7 @@ Unit and component tests sit beside the file they test (`composer.test.tsx`). Cr
 
 **Backend:** Supabase: Postgres with row-level security, Auth (email and password, sign-up off), Realtime Broadcast, Storage, Edge Functions on Deno. `@supabase/supabase-js` in the app.
 
-**Tests and checks:** Vitest with React Testing Library, Playwright, pgTAP through `supabase test db`, `size-limit`, ESLint.
+**Tests and checks:** Vitest with React Testing Library, Playwright, pgTAP through `supabase test db`, `size-limit`, oxlint (warnings fail the check).
 
 Do not use: Next.js or any server rendering; a Node server of our own; Redux, Zustand or another state library; a styled component kit; an i18n library; Firebase or a push vendor; analytics, error tracking or any third-party script; a sync engine; a virtual-list library before budget 9 fails without one; Postgres Changes for chat traffic; any hosted or paid service the owner has not approved. Do not add a dependency that is not in this list without saying why it is needed, what it weighs in the entry bundle, and what the browser or Postgres would do instead.
 
@@ -340,6 +340,8 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **`VITE_` variables are read at build time and shipped to the browser.** Restart `npm run dev` after editing `.env.local`.
 - **`localhost` and `127.0.0.1` are different sites** to Auth's redirect list, to the service worker and to storage. Use `http://localhost:5173` everywhere.
 - **The local stack needs the Docker runtime running,** and holds its own data: `supabase stop` keeps it, `supabase db reset` rebuilds it.
+- **npm 11 holds back packages' install scripts** until they are approved with `npm install-scripts approve <pkg>`, and warns on every install. `fsevents` is left unapproved on purpose: it ships a ready-built binary. Approve a new one only after reading what its script does.
+- **`web/.npmrc` has `save-exact=true`,** so every install pins its version. Do not add `^` ranges by hand.
 - **Edge Functions run on Deno, not Node.** Imports, environment variables and available packages differ; check that a package runs there before depending on it.
 
 ---
