@@ -159,3 +159,48 @@ export async function invitedSession() {
 
 /** The public address of a stored picture. */
 export const avatarAddress = (path: string) => `${API_URL}/storage/v1/object/public/avatars/${path}`
+
+/** Auth headers for the REST API as one person. */
+export async function headersFor(person: { email: string; password: string }) {
+  const token = await tokenFor(person.email, person.password)
+  return { apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+}
+
+/** A fresh channel made as the app makes it (its own id, no RETURNING), with people added. */
+export async function freshChannel(creator: { email: string; password: string }, kind: 'public' | 'private', add: { id: string }[] = []) {
+  const headers = await headersFor(creator)
+  const id = crypto.randomUUID()
+  const name = `Prueba ${id.slice(0, 6)}`
+  const made = await fetch(`${API_URL}/rest/v1/channels`, { method: 'POST', headers, body: JSON.stringify({ id, kind, name }) })
+  if (made.status !== 201) throw new Error(`channel not made: ${made.status}`)
+  for (const person of add) {
+    const added = await fetch(`${API_URL}/rest/v1/channel_members`, { method: 'POST', headers, body: JSON.stringify({ channel_id: id, user_id: person.id }) })
+    if (added.status !== 201) throw new Error(`member not added: ${added.status}`)
+  }
+  return { id, name }
+}
+
+/** Sends messages as one person through send_message(), a few at a time. */
+export async function sendMessages(person: { email: string; password: string }, channelId: string, bodies: string[]) {
+  const headers = await headersFor(person)
+  for (let start = 0; start < bodies.length; start += 20) {
+    // One batch at a time, each awaited in order, so their times keep the order of `bodies`.
+    for (const body of bodies.slice(start, start + 20)) {
+      const sent = await fetch(`${API_URL}/rest/v1/rpc/send_message`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ p_id: crypto.randomUUID(), p_channel_id: channelId, p_body: body }),
+      })
+      if (!sent.ok) throw new Error(`not sent: ${sent.status}`)
+    }
+  }
+}
+
+/** How many stored messages of a channel have exactly this body, read as a member. */
+export async function countMessages(person: { email: string; password: string }, channelId: string, body: string) {
+  const headers = await headersFor(person)
+  const rows = (await (
+    await fetch(`${API_URL}/rest/v1/messages?select=id&channel_id=eq.${channelId}&body=eq.${encodeURIComponent(body)}`, { headers })
+  ).json()) as unknown[]
+  return rows.length
+}

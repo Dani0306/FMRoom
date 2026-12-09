@@ -64,7 +64,7 @@ test('Browse offers public channels I am not in, and nothing private', async ({ 
   await expect(list.getByRole('listitem').filter({ hasText: /^direccion/ })).toHaveCount(0)
 })
 
-test('opening a channel asks the server nothing (budget 8: no member request)', async ({ page }) => {
+test('opening a channel is one request, its newest page (budget 8: no member request)', async ({ page }) => {
   await signIn(page, { who: 'ana', next: `/c/${CHANNELS.general}` })
   await expect(page.getByRole('banner').getByText(/miembros/)).toBeVisible()
   const asked: string[] = []
@@ -75,7 +75,8 @@ test('opening a channel asks the server nothing (budget 8: no member request)', 
   await expect(page.getByRole('heading', { level: 1, name: 'produccion' })).toBeVisible()
   await expect(page.getByRole('banner').getByText('2 miembros')).toBeVisible()
   await page.waitForTimeout(1000)
-  expect(asked).toEqual([])
+  expect(asked).toHaveLength(1)
+  expect(asked[0]).toContain('/rest/v1/rpc/channel_messages')
 })
 
 for (const width of [360, 1280]) {
