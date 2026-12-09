@@ -21,7 +21,6 @@
     "strict": true
   },
   "include": [
-    "vite.config.ts",
-    "scripts"
+    "vite.config.ts"
   ]
 }

@@ -1,28 +1,39 @@
-// Draws the app icons from scripts/icon.svg with the installed Chrome (Playwright), so no
-// image tool is needed. Run after changing the SVG:  node scripts/render-icons.ts
+// Draws the app icons from scripts/monogram.png (FMR's monogram, cut from the center of the
+// vinyl logo by brightness) on forge black, with the installed Chrome (Playwright), so no
+// image tool is needed. Run after changing the source:  node scripts/render-icons.ts
 import { chromium } from '@playwright/test'
-import { copyFileSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 
-const svg = readFileSync(new URL('./icon.svg', import.meta.url), 'utf8')
+const FORGE = '#0B0B0D'
+const monogram = `data:image/png;base64,${readFileSync(new URL('./monogram.png', import.meta.url)).toString('base64')}`
+
+// `mark` is the monogram's share of the icon's width.
 const outputs = [
-  { file: 'pwa-192x192.png', size: 192, inset: 0 },
-  { file: 'pwa-512x512.png', size: 512, inset: 0 },
-  { file: 'apple-touch-icon-180x180.png', size: 180, inset: 0 },
-  // Maskable: launchers crop to a circle, so the mark sits inside the middle 80 %.
-  { file: 'maskable-512x512.png', size: 512, inset: 0.1 },
+  { file: 'pwa-192x192.png', size: 192, mark: 0.84 },
+  { file: 'pwa-512x512.png', size: 512, mark: 0.84 },
+  { file: 'apple-touch-icon-180x180.png', size: 180, mark: 0.8 },
+  // Maskable: launchers crop to a circle or squircle, so the mark sits inside the middle 60 %.
+  { file: 'maskable-512x512.png', size: 512, mark: 0.62 },
+  { file: 'favicon-64x64.png', size: 64, mark: 0.92 },
+  // The Mark component's tile: the monogram on forge black, like the app icon, so it reads on
+  // any ground (shown at up to 32 px, so 96 px for sharp screens).
+  { file: 'brand/mark-96.png', size: 96, mark: 0.86 },
 ]
 
 const browser = await chromium.launch({ channel: 'chrome' })
 const page = await browser.newPage()
-for (const { file, size, inset } of outputs) {
+for (const { file, size, mark } of outputs) {
   await page.setViewportSize({ width: size, height: size })
-  const pad = Math.round(size * inset)
-  await page.setContent(
-    `<body style="margin:0;background:#111111"><div style="padding:${pad}px;width:${size - 2 * pad}px;height:${size - 2 * pad}px">${svg.replace('<svg ', `<svg width="${size - 2 * pad}" height="${size - 2 * pad}" `)}</div></body>`,
-  )
-  await page.screenshot({ path: `public/${file}`, omitBackground: false })
+  const markSize = Math.round(size * mark)
+  await page.setContent(`
+    <body style="margin:0;width:${size}px;height:${size}px;display:grid;place-items:center;background:${FORGE}">
+      <img src="${monogram}" width="${markSize}" height="${markSize}" style="display:block">
+    </body>`)
+  // Wait for the monogram to decode: a screenshot taken before that is a blank black square.
+  await page.locator('img').evaluate((img) => (img as HTMLImageElement).decode())
+  // …and for two frames, so the decoded image has been painted before the shot.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  await page.screenshot({ path: `public/${file}` })
   console.log('wrote public/' + file)
 }
 await browser.close()
-copyFileSync(new URL('./icon.svg', import.meta.url), 'public/favicon.svg')
-console.log('wrote public/favicon.svg')

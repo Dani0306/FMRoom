@@ -23,7 +23,8 @@ export default defineConfig({
       // Off in `npm run dev`: a worker there would serve yesterday's files.
       devOptions: { enabled: false },
       // The manifest is read before any code runs, so it cannot use the dictionaries:
-      // it is in Spanish, the default language. Colors and icons are placeholders until D1.
+      // it is in Spanish, the default language. Forge black: the status bar and the splash
+      // screen match the black sidebar and the monogram icon in both themes.
       manifest: {
         name: 'FMRoom',
         short_name: 'FMRoom',
@@ -32,8 +33,8 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        theme_color: '#ffffff',
-        background_color: '#ffffff',
+        theme_color: '#0b0b0d',
+        background_color: '#0b0b0d',
         icons: [
           { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
@@ -41,7 +42,7 @@ export default defineConfig({
         ],
       },
       injectManifest: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,webmanifest}'],
       },
     }),
   ],
