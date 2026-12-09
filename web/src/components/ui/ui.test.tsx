@@ -71,6 +71,13 @@ describe('Avatar', () => {
     expect(initials(name)).toBe(expected)
   })
 
+  it('says nothing when decorative, beside a printed name', () => {
+    const { container } = render(<Avatar name="Ana Restrepo" decorative />)
+    expect(container).not.toHaveTextContent('Ana Restrepo')
+    const { container: withPicture } = render(<Avatar name="Ana Restrepo" src="https://example.test/a.webp" decorative />)
+    expect(withPicture.querySelector('img')).toHaveAttribute('alt', '')
+  })
+
   it('reads the name, not the letters', () => {
     render(<Avatar name="Ana Restrepo" />)
     expect(screen.getByText('Ana Restrepo')).toBeInTheDocument()

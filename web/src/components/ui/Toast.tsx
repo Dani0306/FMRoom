@@ -1,16 +1,19 @@
 import { Toast as BaseToast } from '@base-ui/react/toast'
 import { X } from 'lucide-react'
+import { useEffect } from 'react'
 import { cx } from '@/lib/cx.ts'
 import { useT } from '@/lib/i18n/index.ts'
 import { IconButton } from './IconButton.tsx'
 import { floatingSurface } from './overlay.ts'
-import { toastManager } from './toast-manager.ts'
+import { toasterReady, toastManager } from './toast-manager.ts'
 
 /**
  * Draws the toasts. Mounted once beside the page, loaded lazily (see __root.tsx); anything
  * shows a toast with `showToast()` from toast-manager.ts.
  */
 export default function Toaster() {
+  // A parent's effect runs after its children's: by now the Provider below listens.
+  useEffect(() => toasterReady(), [])
   return (
     <BaseToast.Provider toastManager={toastManager} limit={3} timeout={5000}>
       <BaseToast.Portal>

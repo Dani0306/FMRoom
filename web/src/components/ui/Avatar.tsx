@@ -14,11 +14,13 @@ type AvatarProps = {
   name: string
   src?: string | null
   size?: AvatarSize
+  /** The name is printed right beside it: the picture adds nothing for a screen reader. */
+  decorative?: boolean
   className?: string
 }
 
 /** A face or initials. Its space is fixed, so nothing moves when the picture loads. */
-export function Avatar({ name, src, size = 'md', className }: AvatarProps) {
+export function Avatar({ name, src, size = 'md', decorative = false, className }: AvatarProps) {
   return (
     <span
       className={cx(
@@ -28,11 +30,11 @@ export function Avatar({ name, src, size = 'md', className }: AvatarProps) {
       )}
     >
       {src ? (
-        <img src={src} alt={name} loading="lazy" decoding="async" className="size-full object-cover" />
+        <img src={src} alt={decorative ? '' : name} loading="lazy" decoding="async" className="size-full object-cover" />
       ) : (
         <>
           <span aria-hidden="true">{initials(name)}</span>
-          <span className="sr-only">{name}</span>
+          {decorative ? null : <span className="sr-only">{name}</span>}
         </>
       )}
     </span>
