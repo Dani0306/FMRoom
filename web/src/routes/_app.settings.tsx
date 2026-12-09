@@ -1,8 +1,20 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { PagePlaceholder } from '@/components/PagePlaceholder.tsx'
 import { Button } from '@/components/ui/Button.tsx'
 import { RadioGroup } from '@/components/ui/RadioGroup.tsx'
+import { showToast } from '@/components/ui/toast-manager.ts'
+import { isUsernameAvailable } from '@/features/auth/api.ts'
 import { useSignedInEmail, useSignOut } from '@/features/auth/queries.ts'
+import { AvatarPicker, type AvatarError } from '@/features/members/components/AvatarPicker.tsx'
+import { ProfileForm } from '@/features/members/components/ProfileForm.tsx'
+import {
+  AvatarFailed,
+  ProfileFailed,
+  useChangeAvatar,
+  useRemoveAvatar,
+  useSaveLocale,
+  useUpdateProfile,
+} from '@/features/members/mutations.ts'
+import { avatarUrl, useMyProfile } from '@/features/members/queries.ts'
 import { type Locale, LOCALES, setLocale, useLocale, useT } from '@/lib/i18n/index.ts'
 import { setThemeChoice, THEME_CHOICES, type ThemeChoice, useThemeChoice } from '@/lib/theme.ts'
 
@@ -10,32 +22,102 @@ export const Route = createFileRoute('/_app/settings')({ component: SettingsPage
 
 const themeKey = { device: 'theme.device', light: 'theme.light', dark: 'theme.dark' } as const
 
-// Language, theme and the account for now; A5 builds the rest of Settings.
+function avatarError(error: unknown): AvatarError | null {
+  if (!error) return null
+  if (error instanceof AvatarFailed) return error.kind === 'unreadable' ? 'unreadable' : error.kind === 'network' ? 'network' : 'failed'
+  return 'failed'
+}
+
 function SettingsPage() {
   const t = useT()
   const locale = useLocale()
   const themeChoice = useThemeChoice()
   const email = useSignedInEmail()
   const signOut = useSignOut()
+  const { data: me } = useMyProfile()
+  const updateProfile = useUpdateProfile()
+  const saveLocale = useSaveLocale()
+  const changeAvatar = useChangeAvatar()
+  const removeAvatar = useRemoveAvatar()
+
+  const name = me?.display_name ?? ''
+  const avatarBusy = changeAvatar.isPending || removeAvatar.isPending
 
   return (
-    <PagePlaceholder title={t('page.settings')}>
-      <RadioGroup
-        label={t('settings.language')}
-        value={locale}
-        onValueChange={(next) => void setLocale(next as Locale)}
-        options={LOCALES.map((option) => ({
-          value: option,
-          label: t(option === 'es' ? 'language.es' : 'language.en'),
-          lang: option,
-        }))}
-      />
-      <RadioGroup
-        label={t('settings.theme')}
-        value={themeChoice}
-        onValueChange={(next) => setThemeChoice(next as ThemeChoice)}
-        options={THEME_CHOICES.map((option) => ({ value: option, label: t(themeKey[option]) }))}
-      />
+    <main className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-6 md:px-6 md:py-10">
+      <h1 className="text-heading font-semibold">{t('page.settings')}</h1>
+
+      {me ? (
+        <section aria-labelledby="profile-heading" className="flex flex-col gap-5">
+          <h2 id="profile-heading" className="text-title font-semibold">
+            {t('settings.profile')}
+          </h2>
+          <AvatarPicker
+            name={name}
+            src={avatarUrl(me.avatar_path)}
+            busy={avatarBusy}
+            error={avatarError(changeAvatar.error ?? removeAvatar.error)}
+            onPick={(file) => {
+              removeAvatar.reset()
+              changeAvatar.mutate({ id: me.id, file, previousPath: me.avatar_path })
+            }}
+            onRemove={() => {
+              changeAvatar.reset()
+              if (me.avatar_path) removeAvatar.mutate({ id: me.id, path: me.avatar_path })
+            }}
+          />
+          <ProfileForm
+            displayName={name}
+            username={me.username ?? ''}
+            checkUsername={isUsernameAvailable}
+            onSubmit={async (values) => {
+              try {
+                await updateProfile.mutateAsync({ id: me.id, ...values })
+                return null
+              } catch (error) {
+                return error instanceof ProfileFailed ? error.kind : 'unknown'
+              }
+            }}
+          />
+        </section>
+      ) : null}
+
+      <section aria-labelledby="language-heading" className="flex flex-col gap-3 border-t border-divider pt-6">
+        <h2 id="language-heading" className="sr-only">
+          {t('settings.language')}
+        </h2>
+        <RadioGroup
+          label={t('settings.language')}
+          value={locale}
+          onValueChange={(next) => {
+            void setLocale(next as Locale)
+            if (me) {
+              saveLocale.mutate(
+                { id: me.id, locale: next as Locale },
+                { onError: () => showToast({ title: t('settings.languageNotSaved'), tone: 'danger' }) },
+              )
+            }
+          }}
+          options={LOCALES.map((option) => ({
+            value: option,
+            label: t(option === 'es' ? 'language.es' : 'language.en'),
+            lang: option,
+          }))}
+        />
+      </section>
+
+      <section aria-labelledby="theme-heading" className="flex flex-col gap-3 border-t border-divider pt-6">
+        <h2 id="theme-heading" className="sr-only">
+          {t('settings.theme')}
+        </h2>
+        <RadioGroup
+          label={t('settings.theme')}
+          value={themeChoice}
+          onValueChange={(next) => setThemeChoice(next as ThemeChoice)}
+          options={THEME_CHOICES.map((option) => ({ value: option, label: t(themeKey[option]) }))}
+        />
+      </section>
+
       <section aria-labelledby="account-heading" className="flex flex-col gap-3 border-t border-divider pt-6">
         <h2 id="account-heading" className="text-title font-semibold">
           {t('settings.account')}
@@ -51,6 +133,6 @@ function SettingsPage() {
           {t('settings.signOut')}
         </Button>
       </section>
-    </PagePlaceholder>
+    </main>
   )
 }
