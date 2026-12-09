@@ -2,7 +2,7 @@ import { AuthApiError, AuthRetryableFetchError } from '@supabase/supabase-js'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/supabase.ts', () => ({ supabase: {}, AUTH_STORAGE_KEY: 'fmroom-auth' }))
-const { authErrorKind, stateFromStorage } = await import('./api.ts')
+const { acceptErrorKind, authErrorKind, stateFromStorage } = await import('./api.ts')
 
 const stored = (fields: Record<string, unknown>) => JSON.stringify(fields)
 
@@ -39,5 +39,18 @@ describe('stateFromStorage: who gets into the app, decided on the device', () =>
     expect(stateFromStorage(stored({ access_token: 'a' }))).toBe('signed-out')
     expect(stateFromStorage('not json')).toBe('signed-out')
     expect(stateFromStorage('null')).toBe('signed-out')
+  })
+})
+
+describe('acceptErrorKind', () => {
+  it.each([
+    ['a taken username (unique violation)', { code: '23505' }, 'taken'],
+    ['a malformed username or name (check violation)', { code: '23514' }, 'invalid'],
+    ['no pending invitation', { code: 'P0001', hint: 'not_invited' }, 'notInvited'],
+    ['a weak password', new AuthApiError('weak', 422, 'weak_password'), 'weakPassword'],
+    ['no network', new AuthRetryableFetchError('Failed to fetch', 0), 'network'],
+    ['anything else', { code: 'XX000' }, 'unknown'],
+  ])('%s', (_name, error, kind) => {
+    expect(acceptErrorKind(error)).toBe(kind)
   })
 })

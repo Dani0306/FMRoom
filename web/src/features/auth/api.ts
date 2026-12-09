@@ -96,3 +96,55 @@ export function onAuthEvent(listener: (event: AuthChangeEvent, email: string | n
   const { data } = supabase.auth.onAuthStateChange((event, session) => listener(event, session?.user.email ?? null))
   return () => data.subscription.unsubscribe()
 }
+
+// --- Accepting an invitation (A3) ---
+
+export type InviteLinkResult = 'ok' | 'invalid' | 'network'
+
+/** Verifies the emailed link and signs the person in. Only on a press: scanners must not use it up. */
+export async function verifyInvite(tokenHash: string): Promise<InviteLinkResult> {
+  const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'invite' })
+  if (!error) return 'ok'
+  return isAuthRetryableFetchError(error) ? 'network' : 'invalid'
+}
+
+export async function isUsernameAvailable(username: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('username_available', { p_username: username })
+  if (error) throw error
+  return data
+}
+
+export type AcceptErrorKind = 'taken' | 'invalid' | 'weakPassword' | 'notInvited' | 'network' | 'unknown'
+
+export class AcceptFailed extends Error {
+  readonly kind: AcceptErrorKind
+  constructor(kind: AcceptErrorKind) {
+    super(`Accept failed: ${kind}`)
+    this.kind = kind
+  }
+}
+
+export function acceptErrorKind(error: { code?: string; hint?: string | null; message?: string } | unknown): AcceptErrorKind {
+  if (isAuthRetryableFetchError(error)) return 'network'
+  if (isAuthApiError(error)) return error.code === 'weak_password' ? 'weakPassword' : 'unknown'
+  const e = error as { code?: string; hint?: string | null; message?: string }
+  if (e.code === '23505') return 'taken'
+  if (e.code === '23514') return 'invalid'
+  if (e.code === 'P0001' && e.hint === 'not_invited') return 'notInvited'
+  if (e.message?.includes('Failed to fetch')) return 'network'
+  return 'unknown'
+}
+
+/**
+ * Sets the password first, then activates the person with their username and name. If the
+ * username was taken in between, they pick another; the password is already set.
+ */
+export async function acceptInvitation(values: { password: string; username: string; displayName: string }): Promise<void> {
+  const { error: passwordError } = await supabase.auth.updateUser({ password: values.password })
+  if (passwordError) throw new AcceptFailed(acceptErrorKind(passwordError))
+  const { error } = await supabase.rpc('accept_invitation', {
+    p_username: values.username,
+    p_display_name: values.displayName,
+  })
+  if (error) throw new AcceptFailed(acceptErrorKind(error))
+}

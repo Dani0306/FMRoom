@@ -25,7 +25,12 @@ export type Database = {
             [_ in never]: never
           }
           Functions: {
-            [_ in never]: never
+            "accept_invitation":
+{ Args: { "p_display_name": string,"p_username": string }; Returns: undefined
+                           },
+"username_available":
+{ Args: { "p_username": string }; Returns: boolean
+                           }
           }
           Enums: {
             "company_role": "admin"|"member","profile_locale": "es"|"en","profile_status": "invited"|"active"|"removed"
