@@ -1,24 +1,35 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/Button.tsx'
 import { InlineAlert } from '@/components/ui/InlineAlert.tsx'
 import { Vinyl } from '@/components/ui/Vinyl.tsx'
 import { Wordmark } from '@/components/ui/Wordmark.tsx'
 import { useT } from '@/lib/i18n/index.ts'
-import type { InviteLinkResult } from '../api.ts'
+import type { EmailLinkResult } from '../api.ts'
+
+type EmailLinkStartProps = {
+  title: string
+  intro: string
+  button: string
+  /** Said when the link was used, expired or made up. */
+  invalid: string
+  /** Shown under the invalid-link message, such as a way to ask for a new link. */
+  invalidAction?: ReactNode
+  onPress: () => Promise<EmailLinkResult>
+}
 
 /**
- * Step 1: the link is verified only when this button is pressed, so an email scanner that
- * opens every link cannot use the invitation up.
+ * The first step of an emailed link (invitation, password recovery): the link is verified
+ * only when this button is pressed, so an email scanner that opens every link cannot use it up.
  */
-export function AcceptInviteStart({ onAccept }: { onAccept: () => Promise<InviteLinkResult> }) {
+export function EmailLinkStart({ title, intro, button, invalid, invalidAction, onPress }: EmailLinkStartProps) {
   const t = useT()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<'invalid' | 'network' | null>(null)
 
-  async function accept() {
+  async function press() {
     setPending(true)
     setError(null)
-    const result = await onAccept()
+    const result = await onPress()
     setPending(false)
     if (result !== 'ok') setError(result)
   }
@@ -30,12 +41,13 @@ export function AcceptInviteStart({ onAccept }: { onAccept: () => Promise<Invite
         <Wordmark />
       </div>
       <div className="flex flex-col gap-2 text-center">
-        <h1 className="text-heading font-semibold">{t('invite.title')}</h1>
-        <p className="text-body text-muted">{t('invite.intro')}</p>
+        <h1 className="text-heading font-semibold">{title}</h1>
+        <p className="text-body text-muted">{intro}</p>
       </div>
-      {error ? <InlineAlert>{t(error === 'network' ? 'auth.error.network' : 'invite.linkInvalid')}</InlineAlert> : null}
-      <Button className="w-full" onClick={() => void accept()} disabled={pending} aria-busy={pending || undefined}>
-        {t('invite.accept')}
+      {error ? <InlineAlert>{error === 'network' ? t('auth.error.network') : invalid}</InlineAlert> : null}
+      {error === 'invalid' && invalidAction ? <div className="self-center">{invalidAction}</div> : null}
+      <Button className="w-full" onClick={() => void press()} disabled={pending} aria-busy={pending || undefined}>
+        {button}
       </Button>
     </div>
   )

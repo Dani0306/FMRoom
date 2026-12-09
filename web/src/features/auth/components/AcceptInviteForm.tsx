@@ -1,4 +1,4 @@
-import { AtSign, LockKeyhole, UserRound } from 'lucide-react'
+import { AtSign, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/Button.tsx'
 import { Field } from '@/components/ui/Field.tsx'
@@ -6,6 +6,7 @@ import { InlineAlert } from '@/components/ui/InlineAlert.tsx'
 import { Input } from '@/components/ui/Input.tsx'
 import { useT, type Key } from '@/lib/i18n/index.ts'
 import type { AcceptErrorKind } from '../api.ts'
+import { NewPasswordField } from './NewPasswordField.tsx'
 import { DISPLAY_NAME_MAX, PASSWORD_MIN, USERNAME_RULE } from '../rules.ts'
 
 export type UsernameState = 'empty' | 'rule' | 'checking' | 'available' | 'taken' | 'unknown'
@@ -60,7 +61,6 @@ export function AcceptInviteForm({ checkUsername, onSubmit }: AcceptInviteFormPr
   }, [username, followsRule, checkUsername])
 
   const nameMissing = submitted && displayName.trim() === ''
-  const passwordShort = submitted && password.length < PASSWORD_MIN
   const usernameBad = usernameState === 'rule' || usernameState === 'taken' || (submitted && usernameState === 'empty')
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -127,20 +127,7 @@ export function AcceptInviteForm({ checkUsername, onSubmit }: AcceptInviteFormPr
           onChange={(event) => setUsername(event.target.value.toLowerCase())}
         />
       </Field>
-      <Field
-        label={t('invite.password')}
-        hint={passwordShort ? undefined : t('invite.passwordHint', { min: PASSWORD_MIN })}
-        error={passwordShort ? t('invite.passwordShort', { min: PASSWORD_MIN }) : undefined}
-      >
-        <Input
-          icon={LockKeyhole}
-          type="password"
-          name="new-password"
-          autoComplete="new-password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-      </Field>
+      <NewPasswordField value={password} onChange={setPassword} showError={submitted} />
       <Button type="submit" loading={pending} className="mt-2 w-full">
         {t('invite.submit')}
       </Button>

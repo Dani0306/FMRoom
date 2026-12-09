@@ -1,8 +1,14 @@
 import { AuthApiError, AuthRetryableFetchError } from '@supabase/supabase-js'
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/supabase.ts', () => ({ supabase: {}, AUTH_STORAGE_KEY: 'fmroom-auth' }))
-const { acceptErrorKind, authErrorKind, stateFromStorage } = await import('./api.ts')
+const auth = vi.hoisted(() => ({
+  resetPasswordForEmail: vi.fn(),
+  updateUser: vi.fn(),
+  signOut: vi.fn(),
+}))
+vi.mock('@/lib/supabase.ts', () => ({ supabase: { auth }, AUTH_STORAGE_KEY: 'fmroom-auth' }))
+const { acceptErrorKind, authErrorKind, newPasswordErrorKind, NewPasswordFailed, requestPasswordReset, setNewPassword, stateFromStorage } =
+  await import('./api.ts')
 
 const stored = (fields: Record<string, unknown>) => JSON.stringify(fields)
 
@@ -52,5 +58,45 @@ describe('acceptErrorKind', () => {
     ['anything else', { code: 'XX000' }, 'unknown'],
   ])('%s', (_name, error, kind) => {
     expect(acceptErrorKind(error)).toBe(kind)
+  })
+})
+
+describe('requestPasswordReset: one answer whether or not the email has an account', () => {
+  it.each([
+    ['sent', { error: null }, 'sent'],
+    ['refused for another reason, still answered as sent', { error: new AuthApiError('nope', 400, 'validation_failed') }, 'sent'],
+    ['too many requests', { error: new AuthApiError('slow down', 429, 'over_email_send_rate_limit') }, 'rateLimit'],
+    ['no network', { error: new AuthRetryableFetchError('Failed to fetch', 0) }, 'network'],
+  ])('%s', async (_name, answer, result) => {
+    auth.resetPasswordForEmail.mockResolvedValueOnce({ data: {}, ...answer })
+    expect(await requestPasswordReset('someone@fmroom.test')).toBe(result)
+  })
+})
+
+describe('newPasswordErrorKind', () => {
+  it.each([
+    ['the same password', new AuthApiError('same', 422, 'same_password'), 'same'],
+    ['a weak password', new AuthApiError('weak', 422, 'weak_password'), 'weak'],
+    ['no network', new AuthRetryableFetchError('Failed to fetch', 0), 'network'],
+    ['anything else', new Error('boom'), 'unknown'],
+  ])('%s', (_name, error, kind) => {
+    expect(newPasswordErrorKind(error)).toBe(kind)
+  })
+})
+
+describe('setNewPassword', () => {
+  it('saves the password, then signs out the other devices only', async () => {
+    auth.updateUser.mockResolvedValueOnce({ data: {}, error: null })
+    auth.signOut.mockResolvedValueOnce({ error: null })
+    await setNewPassword('a-new-password')
+    expect(auth.updateUser).toHaveBeenCalledWith({ password: 'a-new-password' })
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'others' })
+  })
+
+  it('signs nobody out when the password is refused', async () => {
+    auth.signOut.mockClear()
+    auth.updateUser.mockResolvedValueOnce({ data: {}, error: new AuthApiError('same', 422, 'same_password') })
+    await expect(setNewPassword('the-old-one')).rejects.toEqual(new NewPasswordFailed('same'))
+    expect(auth.signOut).not.toHaveBeenCalled()
   })
 })

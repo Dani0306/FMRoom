@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { AcceptInviteForm } from './AcceptInviteForm.tsx'
-import { AcceptInviteStart } from './AcceptInviteStart.tsx'
+import { EmailLinkStart } from './EmailLinkStart.tsx'
 
 type FormProps = ComponentProps<typeof AcceptInviteForm>
 
@@ -76,13 +76,39 @@ describe('AcceptInviteForm', () => {
   })
 })
 
-describe('AcceptInviteStart', () => {
+describe('EmailLinkStart', () => {
   it('verifies only on a press, and says when the link no longer works', async () => {
     const onAccept = vi.fn(async () => 'invalid' as const)
-    render(<AcceptInviteStart onAccept={onAccept} />)
+    render(
+      <EmailLinkStart
+        title="Te invitaron a FMRoom"
+        intro="Acepta."
+        button="Aceptar invitación"
+        invalid="Este enlace ya no es válido."
+        invalidAction={<a href="/forgot-password">Pedir un enlace nuevo</a>}
+        onPress={onAccept}
+      />,
+    )
     expect(onAccept).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Aceptar invitación' }))
     expect(onAccept).toHaveBeenCalledOnce()
     expect(await screen.findByRole('alert')).toHaveTextContent('Este enlace ya no es válido.')
+    expect(screen.getByRole('link', { name: 'Pedir un enlace nuevo' })).toBeInTheDocument()
+  })
+
+  it('says no connection without the invalid-link action', async () => {
+    render(
+      <EmailLinkStart
+        title="t"
+        intro="i"
+        button="Continuar"
+        invalid="Este enlace ya no es válido."
+        invalidAction={<a href="/forgot-password">Pedir un enlace nuevo</a>}
+        onPress={async () => 'network'}
+      />,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No hay conexión.')
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 })

@@ -5,7 +5,7 @@ import { Vinyl } from '@/components/ui/Vinyl.tsx'
 import { Wordmark } from '@/components/ui/Wordmark.tsx'
 import { acceptInvitation, AcceptFailed, getAuthState, isUsernameAvailable, verifyInvite } from '@/features/auth/api.ts'
 import { AcceptInviteForm } from '@/features/auth/components/AcceptInviteForm.tsx'
-import { AcceptInviteStart } from '@/features/auth/components/AcceptInviteStart.tsx'
+import { EmailLinkStart } from '@/features/auth/components/EmailLinkStart.tsx'
 import { useT } from '@/lib/i18n/index.ts'
 
 type AcceptSearch = { token_hash?: string; type?: string }
@@ -33,8 +33,12 @@ function AcceptInvitePage() {
     <main className="flex min-h-dvh justify-center px-4 pt-16 pb-10 md:pt-24">
       <div className="flex w-full max-w-(--auth-width) flex-col gap-6">
         {step === 'start' && tokenHash ? (
-          <AcceptInviteStart
-            onAccept={async () => {
+          <EmailLinkStart
+            title={t('invite.title')}
+            intro={t('invite.intro')}
+            button={t('invite.accept')}
+            invalid={t('invite.linkInvalid')}
+            onPress={async () => {
               const result = await verifyInvite(tokenHash)
               if (result === 'ok') {
                 setStep('form')

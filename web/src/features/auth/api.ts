@@ -99,14 +99,17 @@ export function onAuthEvent(listener: (event: AuthChangeEvent, email: string | n
 
 // --- Accepting an invitation (A3) ---
 
-export type InviteLinkResult = 'ok' | 'invalid' | 'network'
+export type EmailLinkResult = 'ok' | 'invalid' | 'network'
 
-/** Verifies the emailed link and signs the person in. Only on a press: scanners must not use it up. */
-export async function verifyInvite(tokenHash: string): Promise<InviteLinkResult> {
-  const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'invite' })
+/** Verifies an emailed link and signs the person in. Only on a press: scanners must not use it up. */
+async function verifyEmailLink(tokenHash: string, type: 'invite' | 'recovery'): Promise<EmailLinkResult> {
+  const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type })
   if (!error) return 'ok'
   return isAuthRetryableFetchError(error) ? 'network' : 'invalid'
 }
+
+export const verifyInvite = (tokenHash: string) => verifyEmailLink(tokenHash, 'invite')
+export const verifyRecovery = (tokenHash: string) => verifyEmailLink(tokenHash, 'recovery')
 
 export async function isUsernameAvailable(username: string): Promise<boolean> {
   const { data, error } = await supabase.rpc('username_available', { p_username: username })
@@ -147,4 +150,50 @@ export async function acceptInvitation(values: { password: string; username: str
     p_display_name: values.displayName,
   })
   if (error) throw new AcceptFailed(acceptErrorKind(error))
+}
+
+// --- Password recovery (A4) ---
+
+export type RecoveryRequestResult = 'sent' | 'network' | 'rateLimit'
+
+/**
+ * Asks Auth to email a recovery link. Auth answers the same for a known and an unknown email,
+ * so 'sent' says nothing about whether the account exists.
+ */
+export async function requestPasswordReset(email: string): Promise<RecoveryRequestResult> {
+  const { error } = await supabase.auth.resetPasswordForEmail(email)
+  if (!error) return 'sent'
+  if (isAuthRetryableFetchError(error)) return 'network'
+  if (isAuthApiError(error) && (error.status === 429 || error.code === 'over_email_send_rate_limit')) return 'rateLimit'
+  // Any other refusal still answers like a success: the page never tells who has an account.
+  return 'sent'
+}
+
+export type NewPasswordErrorKind = 'same' | 'weak' | 'network' | 'unknown'
+
+export class NewPasswordFailed extends Error {
+  readonly kind: NewPasswordErrorKind
+  constructor(kind: NewPasswordErrorKind) {
+    super(`New password failed: ${kind}`)
+    this.kind = kind
+  }
+}
+
+export function newPasswordErrorKind(error: unknown): NewPasswordErrorKind {
+  if (isAuthRetryableFetchError(error)) return 'network'
+  if (isAuthApiError(error)) {
+    if (error.code === 'same_password') return 'same'
+    if (error.code === 'weak_password') return 'weak'
+  }
+  return 'unknown'
+}
+
+/**
+ * Sets the new password, then signs out every OTHER device: their refresh tokens are revoked,
+ * so they cannot renew. (An access token already issued stays valid until it expires.)
+ */
+export async function setNewPassword(password: string): Promise<void> {
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) throw new NewPasswordFailed(newPasswordErrorKind(error))
+  await supabase.auth.signOut({ scope: 'others' })
 }
