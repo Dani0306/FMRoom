@@ -122,7 +122,7 @@ web/
       messages/           list, composer, edit, delete, replies, attachments, voice
       tasks/
       search/
-      notifications/      unread, levels, push subscription
+      notifications/      this device's push (Settings), the focus note, the worker's open message
         api.ts            in each feature: the only file that talks to Supabase (reads)
         api-writes.ts     where needed: the writes made only after a press, kept out of the shell
         queries.ts        in each feature: query keys, read hooks, live updates, cache updates
@@ -141,7 +141,7 @@ web/
 supabase/
   config.jsonc            local stack settings (CLI 3.5 writes JSONC)
   migrations/             the schema, policies, functions and triggers
-  functions/              invite-member, remove-member, send-push, _shared
+  functions/              invite-member, remove-member, send-push, cleanup-attachments, _shared (web-push.ts)
   tests/                  pgTAP, one file per table
   seed.sql                local people and channels only
 docs/references/          the owner's design reference images
@@ -152,7 +152,7 @@ Unit and component tests sit beside the file they test (`composer.test.tsx`). Cr
 
 - **Access rules** (`supabase/migrations/`). Who can read and write what is decided by policies in the database, and only there. The app hiding a control is a courtesy.
 - **Database functions** (`supabase/migrations/`). The five in `CLAUDE.md`: several writes that must happen together, or a screen's data in one request.
-- **Edge Functions** (`supabase/functions/`). Only what needs the secret key: inviting, removing, sending pushes. Each checks the caller and reads the role from `profiles`.
+- **Edge Functions** (`supabase/functions/`). Only what needs the secret key: inviting, removing, sending pushes, removing files. The two a person calls check the caller and read the role from `profiles`; the two the database calls (`send-push`, `cleanup-attachments`) confirm a one-time request with the database instead.
 - **The client** (`web/src/lib/supabase.ts`). Created once. The only file that reads the address and the key.
 - **Feature API** (`features/*/api.ts`, and `api-writes.ts` where a feature's writes happen only after a press). Plain async functions: arguments in, typed rows out, errors thrown as one `AppError` shape. No React, no cache. A module lands whole in one chunk, so what the app shell imports (`api.ts`, `queries.ts`) holds only what every page needs; writes and their mutation hooks (`api-writes.ts`, `mutations.ts`) load with the pages that make them.
 - **Feature queries** (`features/*/queries.ts`). Query keys, `useQuery` and `useMutation` hooks, optimistic updates. The only place that writes to the query cache, together with `lib/realtime.ts`.
@@ -216,11 +216,12 @@ Build to these unless the user changes them.
 - **Attachment** — `id`, `message_id`, `channel_id`, `kind` (`image`, `file`, `voice`), `storage_path`, `thumb_path`, `file_name`, `mime_type`, `size_bytes`, `width`, `height`, `duration_ms`, `waveform`.
 - **Mention** — `message_id`, `channel_id`, `user_id`, `created_at` (the message's). Written by the database from the body.
 - **Task** — `id`, `channel_id`, `title`, `owner_id`, `due_date`, `status` (`todo`, `doing`, `done`), `source_message_id`, `created_by`, `created_at`, `updated_at`, `completed_at`.
-- **Push subscription** — `id`, `user_id`, `endpoint`, `p256dh`, `auth`, `user_agent`, `created_at`.
-- **Functions** — `my_channels()`, `send_message()`, `mark_read()`, `open_dm()`, `search()`.
+- **Push subscription** — `id`, `user_id`, `endpoint` (a known push service's only), `p256dh`, `auth`, `user_agent`, `created_at`.
+- **Channel focus** — `user_id`, `channel_id`, `until` (the database's clock plus 45 s): the conversation a person has open and in focus, written by the app (O4).
+- **Functions** — `my_channels()`, `send_message()`, `mark_read()`, `open_dm()`, `search()`; for the secret key only: `remove_person()`, `claim_cleanup()`, `claim_push()`.
 - **Topics** — `channel:<channel_id>` (`message_created`, `message_updated`, `task_changed`) and `user:<user_id>` (`membership_changed`, `access_revoked`, `read_changed`, `notify_changed`).
 - **Buckets** — `attachments` (private) and `avatars` (public).
-- **Edge Functions** — `invite-member`, `remove-member`, `send-push`.
+- **Edge Functions** — `invite-member`, `remove-member`, `send-push`, `cleanup-attachments`.
 
 One definition: the database. Fixed sets are Postgres enums, and the TypeScript unions are generated from them into `database.types.ts`. Never retype a row shape by hand, and never widen a fixed set to `string`.
 
@@ -407,6 +408,23 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **Small buttons are drawn at 36 px and touched at 44** (D1: an invisible `::before` with a negative inset). A test of touch targets measures the box plus that inset, never the drawn box alone.
 - **An archived channel's topic is not joined** (`topicsToJoin` leaves it out): a test that opens one must not wait for `joinedTopic('channel:…')`.
 - **The choice group in `Menu`** (`choices`) is Base UI's `RadioGroup` with `GroupLabel` and `RadioItem closeOnClick` (its default is to stay open), the current one marked with a check and `aria-checked`.
+
+**Push (O4)**
+
+- **Who is told is SQL, not function code:** `private.push_audience(message, focus)` (the conversation's active members but the author, at `all` or at `mentions` when mentioned, never `none`, never with a current `channel_focus` row; one row per device), read by `claim_push()` and by the queue's check. pgTAP proves every case; `send-push` only writes the text, encrypts, sends and deletes what is gone.
+- **The queue asks only when someone might be told:** `messages_queue_push` (deferred, at commit) writes a one-time row in `private.push_requests` and calls `pg_net` only if the audience without the focus check is not empty, so the many messages nobody subscribed would hear cost nothing. The claim is honoured 10 minutes; a daily job (`push-requests-sweep`, 04:15 UTC) drops unclaimed rows.
+- **`send-push` reads its VAPID pair from `supabase/functions/.env`** (git-ignored; `web/scripts/vapid-keys.ts` writes it and `VITE_VAPID_PUBLIC_KEY` in `web/.env.local`, never printing the private key). The local stack reads that file only at `supabase start`: after changing it, `supabase stop` then `supabase start`. It answers 500 `not_configured` before claiming anything when a key is missing, so no request is used up.
+- **Web Push is our own WebCrypto code** (`supabase/functions/_shared/web-push.ts`, RFC 8291 and 8292). `web-push.test.ts` checks it against the RFC's own worked example, byte for byte. Its header is 86 octets, which does not end on a base64 boundary: compare the header and the ciphertext apart, never two base64 strings joined.
+- **A subscription's endpoint must be a known push service's** (`private.push_services`, a trigger, `23514`): the browser sends it, and our function POSTs to it, so anything else would be a request to an address someone chose. The local seed alone adds `http://host.docker.internal:<port>/`, the tests' push service.
+- **The tests' own push service** (`e2e/push-service.ts`) listens on this Mac; the function reaches it at `host.docker.internal` (Docker Desktop). It decrypts each push as a browser would and verifies the VAPID token, so no test needs the internet. A test subscribes a person with keys it holds (`browserKeys()`).
+- **`channel_focus` is written by the open conversation** (`useReportFocus`): noted when the tab is visible and the window focused, renewed every 30 s, cleared on blur, hide or leaving. A full reload or a closed tab skips the cleanup, so the note lapses after 45 s (by the database's clock): a test that leaves a conversation moves within the app, never with `page.goto`. Every Playwright page reports `document.hasFocus()` as true.
+- **Budget 8 counts reads** (decided 2026-12-09): `isApiRead()` in `e2e/helpers.ts` (a GET, or a reading function); `mark_read()` and the focus note are writes after the conversation is on screen.
+- **Playwright's windows are incognito, and Chrome has no Push API there** (`pushManager.subscribe` fails; the app shows "No se pudieron activar las notificaciones."). Even a persistent profile under automation gets an endpoint Google's push service answers 410 at once. So tests replace `getRegistration()`'s `pushManager` and `Notification` in an init script (`stubPush()` in `e2e/push.spec.ts`, kept across reloads in `sessionStorage`), and a real delivery through Google is checked by hand.
+- **`ServiceWorker.deliverPushMessage`** (the browser's debugging protocol) delivers a push to the built worker with no push service. Registration ids are "0" in every context: take the version whose `controlledClients` holds this page's target (`Target.getTargetInfo`), after a reload so the worker controls the page. Headless Chrome's `getNotifications()` came back empty in about half the runs although every `showNotification` resolved: the test records what the worker shows (`push.build.spec.ts`), and Chrome showing it is by hand.
+- **The permission is asked inside the press,** before anything awaits (`settings-section.tsx`): an iPhone and some browsers refuse a request made later. The switch is disabled until the profile is known, or an early press would do nothing.
+- **Signing out ends this device's pushes:** Settings deletes the row, then signs out; `clearLocalData()` (every `SIGNED_OUT`, or a different person) unsubscribes the browser, so a previous person's pushes can never reach the next one. A row left behind dies at its first 410.
+- **The worker's TypeScript has its own config** (`tsconfig.sw.json`): it needs `allowImportingTsExtensions` to import `sw-push.ts`, whose functions are plain so Vitest tests them.
+- **`pg_net` keeps a queued request's body as `bytea`:** read it with `convert_from(body, 'utf8')`. And in SQL, `-` binds tighter than `->`: write `(c -> 'message') - 'channel_id'`.
 - **Memoized rows need stable props.** An `author` object built per row per render re-rendered every message on every new one: build them once per directory change (`useMemo`).
 - **Sibling keys must differ.** The list, the composer and the panel were all keyed by the channel id: React kept a stale second list on screen. Key siblings `list-…`, `composer-…`.
 - **Long tasks are measured from the page's own work.** Code run by Playwright's `evaluate` is not a task of the page, so a "proof" busy loop must run from a `setTimeout`; the budget test proves the observer sees one before counting.
@@ -505,6 +523,7 @@ Run them and report the real output. Never claim a check passed without running 
 
 - `supabase db reset` — whenever a migration is added: the schema must build from zero.
 - `supabase test db` — always when the database changed.
+- `deno check` on the functions, and `deno test supabase/functions/_shared/web-push.test.ts` — whenever a function or `_shared/` changes.
 - `supabase db advisors` — whenever a table, policy, function or view changed; nothing may stay open.
 - `npm run types` and then `npm run typecheck` — whenever the schema changed.
 - `explain analyze` as an ordinary seeded person — for any new query on `messages` or a query a policy joins into.
