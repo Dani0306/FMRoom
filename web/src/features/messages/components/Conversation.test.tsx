@@ -235,6 +235,22 @@ describe('MessageList', () => {
     expect(onOpenPerson).toHaveBeenCalledWith('beto', name)
   })
 
+  it('tells the page its newest stored message is on screen (O1); "Nuevos" reads as a line', () => {
+    const onSeenNewest = vi.fn()
+    render(
+      <MessageList
+        {...base}
+        onSeenNewest={onSeenNewest}
+        items={[
+          ...toListItems([message({ id: '1', author_id: 'beto' }), message({ id: '2', author_id: 'beto' })], new Set(), { after: '2000-01-01T00:00:00.000Z', myId: 'ana' }),
+          ...toListItems([message({ id: '3', state: 'sending' })]).filter((item) => item.kind === 'message'),
+        ]}
+      />,
+    )
+    expect(onSeenNewest).toHaveBeenCalledWith(expect.objectContaining({ id: '2' }))
+    expect(screen.getByText('Nuevos')).toBeInTheDocument()
+  })
+
   it('says there is nothing yet, in one line', () => {
     render(<MessageList {...base} items={[]} />)
     expect(screen.getByText('Aún no hay mensajes. Escribe algo.')).toBeInTheDocument()

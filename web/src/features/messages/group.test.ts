@@ -96,3 +96,18 @@ describe('the outbox', () => {
     expect(restoredOutbox([entry({ state: 'sending' }), entry({ id: 'f', state: 'failed' })]).map((e) => e.state)).toEqual(['failed', 'failed'])
   })
 })
+
+describe('the unread line', () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 9, 10, minute)).toISOString()
+  const msg = (id: string, minute: number, author = 'beto') => ({ id, channel_id: 'c', author_id: author, body: id, reply_to_id: null, created_at: at(minute), edited_at: null, deleted_at: null, attachments: [], mentions: [] })
+  it('goes above the first message after my read marker that is not mine, which starts its run', () => {
+    const items = toListItems([msg('a', 1), msg('b', 2, 'ana'), msg('c', 3), msg('d', 4)], new Set(), { after: at(1), myId: 'ana' })
+    const kinds = items.filter((item) => item.kind !== 'day').map((item) => (item.kind === 'message' ? item.message.id : item.kind))
+    expect(kinds).toEqual(['a', 'b', 'unread', 'c', 'd'])
+    expect(items.find((item) => item.kind === 'message' && item.message.id === 'c')).toMatchObject({ startsRun: true })
+  })
+  it('none when nothing is new, or without a marker', () => {
+    expect(toListItems([msg('a', 1)], new Set(), { after: at(5), myId: 'ana' }).some((item) => item.kind === 'unread')).toBe(false)
+    expect(toListItems([msg('a', 1)]).some((item) => item.kind === 'unread')).toBe(false)
+  })
+})
