@@ -64,7 +64,8 @@ export const MessageRow = memo(function MessageRow({
         aria-hidden="true"
         className={cx(
           'pointer-events-none absolute inset-0 -z-10 bg-surface-selected transition-opacity duration-(--duration) motion-reduce:transition-none',
-          highlighted ? 'opacity-100' : 'opacity-0',
+          // Also while a long press is held long enough to open the actions on release.
+          highlighted ? 'opacity-100' : 'opacity-0 group-data-pressed:opacity-100',
         )}
       />
       {onActions && hasActions(message) ? (

@@ -12,14 +12,38 @@ export function rowAt(target: EventTarget | null): HTMLElement | null {
   return target instanceof Element ? target.closest<HTMLElement>('[data-message-id]') : null
 }
 
+/**
+ * Lifting the finger after a long press makes the browser fire a click on the row, which the menu
+ * just opened would take for a press outside it and close at once. That one click is swallowed,
+ * at the window, before anything else hears it (or forgotten after a moment if none comes).
+ */
+function swallowNextClick() {
+  const swallow = (event: Event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    stop()
+  }
+  const stop = () => {
+    window.removeEventListener('click', swallow, true)
+    clearTimeout(timer)
+  }
+  window.addEventListener('click', swallow, true)
+  const timer = setTimeout(stop, 1500)
+}
+
 export function useLongPress(onLongPress: (row: HTMLElement) => void) {
-  const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null)
-  // Android follows a long press with `contextmenu`; the press already opened ours.
+  const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number; row: HTMLElement } | null>(null)
+  // Held long enough: the row is marked, and the actions open when the finger lifts. Opening while
+  // the finger is still down made the menu take the release for a press outside it and close.
+  const armed = useRef<HTMLElement | null>(null)
+  // Android follows a long press with `contextmenu`; ours is already on its way.
   const fired = useRef(false)
 
   function cancel() {
     if (press.current) clearTimeout(press.current.timer)
     press.current = null
+    armed.current?.removeAttribute('data-pressed')
+    armed.current = null
   }
 
   return {
@@ -32,10 +56,11 @@ export function useLongPress(onLongPress: (row: HTMLElement) => void) {
       press.current = {
         x: event.clientX,
         y: event.clientY,
+        row,
         timer: setTimeout(() => {
-          press.current = null
+          armed.current = row
+          row.setAttribute('data-pressed', '')
           fired.current = true
-          onLongPress(row)
         }, LONG_PRESS_MS),
       }
     },
@@ -43,7 +68,13 @@ export function useLongPress(onLongPress: (row: HTMLElement) => void) {
       const start = press.current
       if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > MOVE_TOLERANCE_PX) cancel()
     },
-    onPointerUp: cancel,
+    onPointerUp() {
+      const row = armed.current
+      cancel()
+      if (!row) return
+      swallowNextClick()
+      onLongPress(row)
+    },
     onPointerCancel: cancel,
     onContextMenu(event: { preventDefault: () => void }) {
       if (fired.current) event.preventDefault()

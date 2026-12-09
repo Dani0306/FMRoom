@@ -30,12 +30,30 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('useLongPress', () => {
-  it('a touch held still opens the row it is on', () => {
+  it('a touch held still marks the row, and opens it when the finger lifts', () => {
     const onLongPress = vi.fn()
     const { getByText } = render(<List onLongPress={onLongPress} />)
     press(getByText('hola'), 'pointerdown')
     vi.advanceTimersByTime(LONG_PRESS_MS)
+    expect(onLongPress).not.toHaveBeenCalled()
+    const row = getByText('hola').closest('li')!
+    expect(row).toHaveAttribute('data-pressed')
+    press(getByText('hola'), 'pointerup')
+    expect(row).not.toHaveAttribute('data-pressed')
     expect(onLongPress).toHaveBeenCalledWith(expect.objectContaining({ dataset: expect.objectContaining({ messageId: 'm1' }) }))
+  })
+  it('the click that follows the release is swallowed (the menu would take it for a press outside)', () => {
+    const onClick = vi.fn()
+    window.addEventListener('click', onClick)
+    const { getByText } = render(<List onLongPress={() => {}} />)
+    press(getByText('hola'), 'pointerdown')
+    vi.advanceTimersByTime(LONG_PRESS_MS)
+    press(getByText('hola'), 'pointerup')
+    fireEvent.click(getByText('hola'))
+    expect(onClick).not.toHaveBeenCalled()
+    fireEvent.click(getByText('hola'))
+    expect(onClick).toHaveBeenCalledOnce()
+    window.removeEventListener('click', onClick)
   })
   it('lifting early or moving (a scroll) cancels it', () => {
     const onLongPress = vi.fn()
