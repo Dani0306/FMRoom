@@ -14,6 +14,8 @@ function required(name: string): string {
 }
 export const API_URL = required('VITE_SUPABASE_URL')
 export const PUBLISHABLE_KEY = required('VITE_SUPABASE_PUBLISHABLE_KEY')
+/** Web Push's public key (O4): the one send-push signs with must match it. */
+export const VAPID_PUBLIC_KEY = required('VITE_VAPID_PUBLIC_KEY')
 const MAILPIT = 'http://127.0.0.1:54324'
 
 /** A fresh invented address for this run. */

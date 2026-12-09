@@ -25,6 +25,11 @@ describe('Notifications on this device', () => {
     await vi.waitFor(() => expect(screen.getByRole('switch')).toBeChecked())
   })
 
+  it('waits, disabled, until it knows who I am, rather than ignoring a press', async () => {
+    render(<NotificationsSection myId={null} />)
+    expect(await screen.findByRole('switch')).toHaveAttribute('aria-disabled', 'true')
+  })
+
   it('turns off without asking anything', async () => {
     device.deviceState.mockResolvedValueOnce('on')
     render(<NotificationsSection myId="ana" />)

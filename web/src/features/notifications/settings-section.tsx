@@ -40,5 +40,6 @@ export function NotificationsSection({ myId }: { myId: string | null }) {
       .finally(() => setBusy(false))
   }
 
-  return <DeviceNotifications state={state} busy={busy} onChange={change} />
+  // Until I am known there is nothing to save under: the switch waits rather than ignoring a press.
+  return <DeviceNotifications state={state} busy={busy || !myId} onChange={change} />
 }

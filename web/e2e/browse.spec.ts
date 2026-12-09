@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
-import { CHANNELS, joinedTopic, signIn, signInWith } from './helpers.ts'
+import { CHANNELS, isApiRead, joinedTopic, signIn, signInWith } from './helpers.ts'
 import { API_URL, createActivePerson, PUBLISHABLE_KEY, tokenFor } from './local-stack.ts'
 
 const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Tus canales' })
@@ -65,12 +65,12 @@ test('Browse offers public channels I am not in, and nothing private', async ({ 
   await expect(list.getByRole('listitem').filter({ hasText: /^direccion/ })).toHaveCount(0)
 })
 
-test('opening a channel is one request, its newest page (budget 8: no member request)', async ({ page }) => {
+test('opening a channel is one read, its newest page (budget 8: no member request; writes after it is shown are not counted)', async ({ page }) => {
   await signIn(page, { who: 'ana', next: `/c/${CHANNELS.general}` })
   await expect(page.getByRole('banner').getByText(/miembros/)).toBeVisible()
   const asked: string[] = []
   page.on('request', (request) => {
-    if (request.url().includes('/rest/v1/')) asked.push(request.url())
+    if (isApiRead(request)) asked.push(request.url())
   })
   await sidebar(page).getByRole('link', { name: 'produccion' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'produccion' })).toBeVisible()

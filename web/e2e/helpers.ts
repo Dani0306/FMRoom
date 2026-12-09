@@ -71,3 +71,18 @@ export function joinedTopic(page: Page, fragment: string): Promise<void> {
     })
   })
 }
+
+// Writes that a page makes after a conversation is on screen (O1's mark_read, O4's focus note).
+const WRITES_AFTER_OPENING = ['/rpc/mark_read', '/rpc/send_message', '/rpc/open_dm']
+
+/**
+ * A request to the API that reads (budget 8 counts the reads that bring a channel to the screen;
+ * writes made after it is shown are not counted, decided 2026-12-09): a GET, or a call to a
+ * reading function such as channel_messages.
+ */
+export function isApiRead(request: { method(): string; url(): string }): boolean {
+  const url = request.url()
+  if (!url.includes('/rest/v1/')) return false
+  if (request.method() === 'GET') return true
+  return request.method() === 'POST' && url.includes('/rest/v1/rpc/') && !WRITES_AFTER_OPENING.some((write) => url.includes(write))
+}
