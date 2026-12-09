@@ -234,7 +234,7 @@ The database schema is the meeting point of the app. Change this section first, 
 | Delete a task | Only as a member | Yes | The ones they created | No |
 | Start a direct message with any active person | Yes | Yes | Yes | Yes |
 
-A channel always has at least one admin. If its last admin is removed from FMRoom, the member who joined first becomes admin; a channel left with nobody gives the admin role to whoever joins it next. A direct message has exactly two people and cannot be renamed, joined or left; it keeps a removed person, so it stays readable for the other. FMRoom always has at least one active company admin: a database trigger refuses any change that would leave none, whoever makes it.
+An archived channel is read-only: nobody sends, edits or deletes a message in it (M4). A channel always has at least one admin. If its last admin is removed from FMRoom, the member who joined first becomes admin; a channel left with nobody gives the admin role to whoever joins it next. A direct message has exactly two people and cannot be renamed, joined or left; it keeps a removed person, so it stays readable for the other. FMRoom always has at least one active company admin: a database trigger refuses any change that would leave none, whoever makes it.
 
 Nobody changes a profile's `role`, `status`, `email` or `id` through the API, a company admin included: those change only in an Edge Function with the secret key, or in a database function written for that one job. A person changes their own `username`, `display_name`, `avatar_path` and `locale` (column grants), and only while `active`.
 
@@ -414,7 +414,7 @@ Pictures get their small copy in the browser before upload, and their width and 
   - On my own message: Edit (the composer takes the text; Escape cancels) and Delete (asks once). An edited message carries "edited". Channel admins can delete any message.
   - A long press on a phone and a hover menu on a desktop open the same actions.
   - Both show in the other browser at once.
-  - **Done when:** an edit and a delete made in one browser appear in the second within a second, the deleted message's files are gone from storage, and another member has no Edit on a message that is not theirs.
+  - **Done when:** an edit and a delete made in one browser appear in the second within a second, and another member has no Edit on a message that is not theirs. (Changed 2026-12-09 with my approval: that the deleted message's files are gone from storage is checked in M6, when messages first have files.)
 
 - [ ] **M5 — Replies**
   - Reply from the message's actions: the composer shows what is being answered, and the sent message carries a short quote of it. Pressing the quote scrolls to the original and marks it for a moment.
@@ -426,7 +426,7 @@ Pictures get their small copy in the browser before upload, and their width and 
   - Each shows its own progress and can be cancelled. Large files upload resumably. The message is sent when every upload is done.
   - Pictures show their small copy in the space reserved for them and open full size on press. Other files show name, type and size, and download on press.
   - An upload whose message was never sent is removed by a daily cleanup job in the database.
-  - **Done when:** a picture and a PDF sent in one message appear in the second browser; the list does not move when the picture loads (budget 7); a 30 MB file is refused with a message; a non-member's signed-in client cannot read the file's address.
+  - **Done when:** a picture and a PDF sent in one message appear in the second browser; the list does not move when the picture loads (budget 7); a 30 MB file is refused with a message; a non-member's signed-in client cannot read the file's address; a deleted message's files are gone from storage (from M4).
 
 - [ ] **M7 — Voice notes**
   - Press the microphone to start (nothing has to be held), see the time and the level, then Send or Discard. Up to 5 minutes.
