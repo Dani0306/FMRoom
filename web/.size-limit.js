@@ -1,11 +1,16 @@
-// Budget 1: the JavaScript needed before the chat is usable. That is the entry script and
-// the channel page's own chunk, plus every chunk either imports statically, read from
+// Budget 1: the JavaScript needed before the chat is usable. That is the entry script, the
+// app shell's chunk (the `_app` layout: the socket, the directory) and the channel page's own
+// chunk, plus every chunk any of them imports statically, read from
 // Vite's build manifest (`npm run size` builds first). Other pages, the English dictionary
 // and anything loaded on a press are not in it. 220 kB confirmed by the owner on 2026-12-08.
 import { readFileSync } from 'node:fs'
 
 const manifest = JSON.parse(readFileSync('dist/.vite/manifest.json', 'utf8'))
-const FIRST_SCREEN = ['index.html', 'src/routes/_app.c.$channelId.tsx?tsr-split=component']
+const FIRST_SCREEN = [
+  'index.html',
+  'src/routes/_app.tsx?tsr-split=component',
+  'src/routes/_app.c.$channelId.tsx?tsr-split=component',
+]
 
 const files = new Set()
 const visit = (key) => {

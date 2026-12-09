@@ -6,7 +6,7 @@ import { InlineAlert } from '@/components/ui/InlineAlert.tsx'
 import { Input } from '@/components/ui/Input.tsx'
 import { RadioGroup } from '@/components/ui/RadioGroup.tsx'
 import { useT } from '@/lib/i18n/index.ts'
-import type { CompanyRole, InviteErrorKind, InviteResult } from '../api.ts'
+import type { CompanyRole, InviteErrorKind, InviteResult } from '../api-writes.ts'
 
 type Outcome = { sent: InviteResult; email: string } | { error: InviteErrorKind }
 

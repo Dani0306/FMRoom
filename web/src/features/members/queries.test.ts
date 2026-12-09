@@ -1,0 +1,48 @@
+import { QueryClient } from '@tanstack/react-query'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/supabase.ts', () => ({ supabase: {} }))
+const { applyProfileChange, directoryQuery, myProfileQuery } = await import('./queries.ts')
+
+const ana = { id: 'a', username: 'ana', display_name: 'Ana', avatar_path: null, role: 'admin', status: 'active' } as const
+const beto = { id: 'b', username: 'beto', display_name: 'Beto', avatar_path: null, role: 'member', status: 'active' } as const
+
+function clientWith() {
+  const client = new QueryClient()
+  client.setQueryData(directoryQuery.queryKey, [ana, beto])
+  client.setQueryData(myProfileQuery.queryKey, { ...beto, email: 'beto@fmroom.test', locale: 'es' })
+  return client
+}
+
+describe('applyProfileChange', () => {
+  it('replaces the person in the directory, in place', () => {
+    const client = clientWith()
+    applyProfileChange(client, { ...ana, display_name: 'Ana María' })
+    expect(client.getQueryData(directoryQuery.queryKey)).toEqual([{ ...ana, display_name: 'Ana María' }, beto])
+  })
+
+  it('adds a person who just joined', () => {
+    const client = clientWith()
+    const caro = { id: 'c', username: 'caro', display_name: 'Caro', avatar_path: null, role: 'member', status: 'active' } as const
+    applyProfileChange(client, caro)
+    expect(client.getQueryData(directoryQuery.queryKey)).toEqual([ana, beto, caro])
+  })
+
+  it('updates my own profile when the change is mine, keeping what is not in the event', () => {
+    const client = clientWith()
+    applyProfileChange(client, { ...beto, username: 'beto.r' })
+    expect(client.getQueryData(myProfileQuery.queryKey)).toMatchObject({ username: 'beto.r', email: 'beto@fmroom.test', locale: 'es' })
+  })
+
+  it('leaves my profile alone when the change is someone else’s', () => {
+    const client = clientWith()
+    applyProfileChange(client, { ...ana, display_name: 'Ana María' })
+    expect(client.getQueryData(myProfileQuery.queryKey)).toMatchObject({ display_name: 'Beto' })
+  })
+
+  it('does nothing to a directory that was never loaded', () => {
+    const client = new QueryClient()
+    applyProfileChange(client, ana)
+    expect(client.getQueryData(directoryQuery.queryKey)).toBeUndefined()
+  })
+})

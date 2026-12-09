@@ -1,13 +1,19 @@
-import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
 import type { Database } from '@/lib/database.types.ts'
 import { supabase } from '@/lib/supabase.ts'
 
-// The only members file that talks to Supabase.
+// Reads: what the app shell needs on every page. Writes, which happen only after a press, are in
+// api-writes.ts, so they load with the pages that make them. These two are the members files
+// that talk to Supabase.
 
-export type MyProfile = Pick<
-  Database['public']['Tables']['profiles']['Row'],
-  'id' | 'email' | 'username' | 'display_name' | 'role' | 'status' | 'locale'
->
+type ProfileRow = Database['public']['Tables']['profiles']['Row']
+
+export type MyProfile = Pick<ProfileRow, 'id' | 'email' | 'username' | 'display_name' | 'avatar_path' | 'role' | 'status' | 'locale'>
+/** What everyone sees of a person: the directory, and the `directory` topic's payload. */
+export type DirectoryProfile = Pick<ProfileRow, 'id' | 'username' | 'display_name' | 'avatar_path' | 'role' | 'status'>
+export type ProfileLocale = Database['public']['Enums']['profile_locale']
+
+export const MY_PROFILE_COLUMNS = 'id, email, username, display_name, avatar_path, role, status, locale'
+const DIRECTORY_COLUMNS = 'id, username, display_name, avatar_path, role, status'
 export type CompanyRole = Database['public']['Enums']['company_role']
 
 /** The signed-in person's own profile, or null when they cannot read it (invited, removed). */
@@ -17,37 +23,25 @@ export async function getMyProfile(): Promise<MyProfile | null> {
   if (!id) return null
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, email, username, display_name, role, status, locale')
+    .select(MY_PROFILE_COLUMNS)
     .eq('id', id)
     .maybeSingle()
   if (error) throw error
   return data
 }
 
-export type InviteResult = 'invited' | 'sent_again'
-export type InviteErrorKind = 'already_member' | 'removed' | 'not_admin' | 'invalid' | 'network' | 'unknown'
+// --- The directory and my own profile (A5) ---
 
-export class InviteFailed extends Error {
-  readonly kind: InviteErrorKind
-  constructor(kind: InviteErrorKind) {
-    super(`Invite failed: ${kind}`)
-    this.kind = kind
-  }
+/** Everyone the signed-in person can see. One request; the cache and the `directory` topic keep it. */
+export async function getDirectory(): Promise<DirectoryProfile[]> {
+  const { data, error } = await supabase.from('profiles').select(DIRECTORY_COLUMNS).order('display_name')
+  if (error) throw error
+  return data
 }
 
-/** Asks the invite-member Edge Function to invite (or invite again) this email. */
-export async function inviteMember(email: string, role: CompanyRole): Promise<InviteResult> {
-  const { data, error } = await supabase.functions.invoke<{ status: InviteResult }>('invite-member', {
-    body: { email, role },
-  })
-  if (!error && data) return data.status
-  if (error instanceof FunctionsFetchError) throw new InviteFailed('network')
-  if (error instanceof FunctionsHttpError) {
-    const body = (await error.context.json().catch(() => ({}))) as { error?: string }
-    if (body.error === 'already_member' || body.error === 'removed' || body.error === 'not_admin') {
-      throw new InviteFailed(body.error)
-    }
-    if (body.error === 'invalid_body') throw new InviteFailed('invalid')
-  }
-  throw new InviteFailed('unknown')
+export const avatars = () => supabase.storage.from('avatars')
+
+/** The public address of a stored picture. Computed on the device, no request. */
+export function avatarUrl(path: string | null): string | null {
+  return path ? avatars().getPublicUrl(path).data.publicUrl : null
 }

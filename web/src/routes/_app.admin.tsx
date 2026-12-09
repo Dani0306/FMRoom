@@ -1,8 +1,8 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { PagePlaceholder } from '@/components/PagePlaceholder.tsx'
-import { InviteFailed } from '@/features/members/api.ts'
+import { InviteFailed, useInviteMember } from '@/features/members/mutations.ts'
 import { InviteForm } from '@/features/members/components/InviteForm.tsx'
-import { myProfileQuery, useInviteMember } from '@/features/members/queries.ts'
+import { myProfileQuery } from '@/features/members/queries.ts'
 import { useT } from '@/lib/i18n/index.ts'
 import { queryClient } from '@/lib/query.ts'
 

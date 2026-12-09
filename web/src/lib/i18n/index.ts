@@ -71,6 +71,11 @@ export function translate(dict: Dictionary, key: Key, values?: TranslateValues):
   )
 }
 
+/** The language on screen now, outside React. */
+export function currentLocale(): Locale {
+  return state.locale
+}
+
 export function useLocale(): Locale {
   return useSyncExternalStore(subscribe, getState).locale
 }
