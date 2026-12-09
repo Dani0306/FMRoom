@@ -6,6 +6,7 @@ import '@/styles/globals.css'
 import { initI18n } from '@/lib/i18n/index.ts'
 import { persistOptions, queryClient, watchCacheOwner } from '@/lib/query.ts'
 import { supabase } from '@/lib/supabase.ts'
+import { watchDeviceTheme } from '@/lib/theme.ts'
 import { routeTree } from '@/routeTree.gen.ts'
 
 const router = createRouter({
@@ -21,6 +22,7 @@ declare module '@tanstack/react-router' {
 }
 
 watchCacheOwner(supabase)
+watchDeviceTheme()
 
 const root = document.getElementById('root')
 if (!root) throw new Error('Missing #root element in index.html')

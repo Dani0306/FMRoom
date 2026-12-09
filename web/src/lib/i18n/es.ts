@@ -13,10 +13,21 @@ export const es = {
   'page.search': 'Buscar',
   'page.settings': 'Ajustes',
   'page.admin': 'Administración',
+  'page.notFound': 'Esta página no existe.',
+  'page.goHome': 'Ir al inicio',
 
   'settings.language': 'Idioma',
+  'settings.theme': 'Tema',
+  'theme.device': 'Como el dispositivo',
+  'theme.light': 'Claro',
+  'theme.dark': 'Oscuro',
   'language.es': 'Español',
   'language.en': 'English',
+
+  'common.close': 'Cerrar',
+  'common.dismiss': 'Descartar',
+  'common.loading': 'Cargando…',
+  'common.selectPlaceholder': 'Elige una opción',
 
   'update.ready': 'Hay una nueva versión',
   'update.reload': 'Recargar',

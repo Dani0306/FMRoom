@@ -1,8 +1,9 @@
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import { Button } from '@/components/ui/Button.tsx'
 import { useT } from '@/lib/i18n/index.ts'
 
 // A new version waits until the person presses Reload: a deploy never swaps the app
-// under someone who is typing. D1 restyles this bar.
+// under someone who is typing.
 export function UpdatePrompt() {
   const t = useT()
   const {
@@ -13,15 +14,14 @@ export function UpdatePrompt() {
   if (!needRefresh) return null
 
   return (
-    <div role="status" className="flex items-center justify-between gap-4 border-b px-4 py-2">
+    <div
+      role="status"
+      className="flex items-center justify-between gap-4 border-b border-divider bg-surface-soft px-4 py-1.5 text-small"
+    >
       <span>{t('update.ready')}</span>
-      <button
-        type="button"
-        onClick={() => void updateServiceWorker(true)}
-        className="min-h-11 rounded border px-4 font-medium"
-      >
+      <Button size="sm" onClick={() => void updateServiceWorker(true)}>
         {t('update.reload')}
-      </button>
+      </Button>
     </div>
   )
 }

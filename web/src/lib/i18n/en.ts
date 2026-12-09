@@ -14,10 +14,21 @@ export const en: Dictionary = {
   'page.search': 'Search',
   'page.settings': 'Settings',
   'page.admin': 'Administration',
+  'page.notFound': 'This page does not exist.',
+  'page.goHome': 'Go to start',
 
   'settings.language': 'Language',
+  'settings.theme': 'Theme',
+  'theme.device': 'Same as device',
+  'theme.light': 'Light',
+  'theme.dark': 'Dark',
   'language.es': 'Español',
   'language.en': 'English',
+
+  'common.close': 'Close',
+  'common.dismiss': 'Dismiss',
+  'common.loading': 'Loading…',
+  'common.selectPlaceholder': 'Choose one',
 
   'update.ready': 'A new version is ready',
   'update.reload': 'Reload',
