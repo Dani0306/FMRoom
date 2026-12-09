@@ -121,3 +121,21 @@ for (const width of [360, 1280]) {
     }
   })
 }
+
+test('signing out and in as someone else in the same tab shows their app, not an empty one', async ({ page }) => {
+  // C3 found it: a profile asked for while the tab was signing out was cached as "nobody", and
+  // the next sign-in within 30 s loaded nothing.
+  const sidebar = page.getByRole('navigation', { name: 'Tus canales' })
+  await signIn(page, { who: 'beto', next: `/c/${CHANNELS.general}` })
+  await expect(sidebar.getByRole('button', { name: 'Crear canal' })).toBeVisible()
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+  await expect(page).toHaveURL(/\/login$/)
+
+  await page.getByLabel('Correo').fill(PEOPLE.caro)
+  await page.getByLabel('Contraseña').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Entrar' }).click()
+  await expect(sidebar.getByRole('button', { name: 'Crear canal' })).toBeVisible()
+  await expect(sidebar.getByRole('link', { name: /^direccion\b/ })).toBeVisible()
+  await expect(sidebar.getByRole('link', { name: /^Caro\b/ })).toBeVisible()
+})

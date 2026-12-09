@@ -102,7 +102,8 @@ export async function createActivePerson(prefix = 'person') {
     body: JSON.stringify({ p_username: username, p_display_name: displayName }),
   })
   if (!accept.ok) throw new Error(`accepting failed: ${accept.status}`)
-  return { email, password, username, displayName }
+  const id = (JSON.parse(atob(token.split('.')[1]!)) as { sub: string }).sub
+  return { email, password, username, displayName, id }
 }
 
 /** A password sign-in through Auth's API: the session another device would hold. */
