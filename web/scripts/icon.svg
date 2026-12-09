@@ -1,0 +1,8 @@
+<!-- Placeholder app icon until D1 brings FMR's logo. Plain shapes only: no font, so it draws the same everywhere. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#111111"/>
+  <!-- F -->
+  <path d="M128 144h112v40h-68v52h60v40h-60v92h-44z" fill="#ffffff"/>
+  <!-- M -->
+  <path d="M260 144h44l38 96 38-96h44v224h-42v-140l-28 72h-24l-28-72v140h-42z" fill="#ffffff"/>
+</svg>

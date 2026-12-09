@@ -1,11 +1,50 @@
 /// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite'
+import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    // Must come before react(): it rewrites route files so each page is its own chunk.
+    tanstackRouter({ target: 'react', autoCodeSplitting: true }),
+    react(),
+    tailwindcss(),
+    VitePWA({
+      // Our own worker (src/sw.ts): it precaches the shell now and receives pushes in O4.
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
+      // A new version waits for the person to press Reload (see UpdatePrompt).
+      registerType: 'prompt',
+      injectRegister: false,
+      // Off in `npm run dev`: a worker there would serve yesterday's files.
+      devOptions: { enabled: false },
+      // The manifest is read before any code runs, so it cannot use the dictionaries:
+      // it is in Spanish, the default language. Colors and icons are placeholders until D1.
+      manifest: {
+        name: 'FMRoom',
+        short_name: 'FMRoom',
+        description: 'El chat privado del equipo de FMR.',
+        lang: 'es',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        theme_color: '#ffffff',
+        background_color: '#ffffff',
+        icons: [
+          { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      injectManifest: {
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+      },
+    }),
+  ],
   resolve: {
     // `@/` resolves to `src/`, from the paths in tsconfig.app.json.
     tsconfigPaths: true,
@@ -13,6 +52,11 @@ export default defineConfig({
   server: {
     // Fixed port: Auth's redirect list knows only http://localhost:5173.
     port: 5173,
+    strictPort: true,
+  },
+  preview: {
+    // The production build, for speed measurements and the offline test.
+    port: 4173,
     strictPort: true,
   },
   test: {
