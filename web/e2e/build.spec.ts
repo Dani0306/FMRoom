@@ -1,6 +1,18 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { signIn } from './helpers.ts'
 
 // Runs against the production build (`npm run preview`): the service worker exists only there.
+
+/** Signs in, then reloads once so the service worker controls the page. */
+async function signInUnderWorker(page: Page) {
+  await signIn(page)
+  await expect(page.getByRole('heading', { level: 1, name: 'Explorar canales' })).toBeVisible()
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
+}
 
 test('the built app opens a second time with the network off', async ({ page, context }) => {
   const problems: string[] = []
@@ -8,15 +20,7 @@ test('the built app opens a second time with the network off', async ({ page, co
     if (message.type() === 'error') problems.push(message.text())
   })
 
-  // First visit, online: the worker installs and precaches the app.
-  await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1, name: 'Explorar canales' })).toBeVisible()
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready
-  })
-  // A page is controlled by the worker from its next load.
-  await page.reload()
-  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
+  await signInUnderWorker(page)
   expect(problems).toEqual([])
 
   await context.setOffline(true)
@@ -27,6 +31,25 @@ test('the built app opens a second time with the network off', async ({ page, co
   // Any address of the app opens offline, including one never visited.
   await page.goto('/c/anything')
   await expect(page.getByRole('heading', { level: 1, name: 'Canal' })).toBeVisible()
+
+  await context.setOffline(false)
+})
+
+test('offline with an expired token, the app opens instead of asking to sign in', async ({ page, context }) => {
+  await signInUnderWorker(page)
+
+  // Age the stored session past its expiry, as after a weekend with the phone off.
+  await page.evaluate(() => {
+    const stored = JSON.parse(localStorage.getItem('fmroom-auth') ?? 'null')
+    if (!stored) throw new Error('no stored session')
+    stored.expires_at = Math.floor(Date.now() / 1000) - 3600
+    localStorage.setItem('fmroom-auth', JSON.stringify(stored))
+  })
+  await context.setOffline(true)
+
+  await page.goto('/c/anything')
+  await expect(page.getByRole('heading', { level: 1, name: 'Canal' })).toBeVisible()
+  await expect(page).not.toHaveURL(/\/login/)
 
   await context.setOffline(false)
 })

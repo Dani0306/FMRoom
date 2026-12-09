@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { signIn } from './helpers.ts'
 
 test('/ goes to Browse while there is no last channel, with a clean console', async ({ page }) => {
+  await signIn(page)
   const problems: string[] = []
   page.on('console', (message) => {
     if (message.type() === 'error' || message.type() === 'warning') problems.push(message.text())
@@ -18,6 +20,7 @@ test('/ goes to Browse while there is no last channel, with a clean console', as
 })
 
 test('/ goes back to the last channel opened', async ({ page }) => {
+  await signIn(page)
   await page.goto('/c/some-channel')
   await expect(page.getByRole('heading', { level: 1, name: 'Canal' })).toBeVisible()
 
@@ -27,6 +30,7 @@ test('/ goes back to the last channel opened', async ({ page }) => {
 })
 
 test('the language switch changes a label and is remembered', async ({ page }) => {
+  await signIn(page)
   await page.goto('/settings')
   await expect(page.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'es')
@@ -45,6 +49,7 @@ test('the language switch changes a label and is remembered', async ({ page }) =
 for (const width of [360, 1280]) {
   test(`no sideways scroll at ${width} px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 800 })
+    await signIn(page)
     await page.goto('/settings')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 

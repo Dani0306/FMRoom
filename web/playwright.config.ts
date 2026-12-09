@@ -4,6 +4,9 @@ import { defineConfig } from '@playwright/test'
 // exists there (the service worker). Both use the Google Chrome already installed.
 export default defineConfig({
   testDir: './e2e',
+  // Three workers made Chrome launches time out on this Mac while the local stack runs;
+  // two keep the suite at about 15 s with no launch failures.
+  workers: 2,
   use: { channel: 'chrome' },
   projects: [
     {

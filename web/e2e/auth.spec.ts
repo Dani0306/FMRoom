@@ -1,0 +1,95 @@
+import { expect, test } from '@playwright/test'
+import { PASSWORD, PEOPLE, signIn } from './helpers.ts'
+
+test('A2: signed out, a page leads to sign-in and back; reload keeps you in; sign-out ends it', async ({ page }) => {
+  await page.goto('/c/anything')
+  await expect(page).toHaveURL(/\/login\?redirect=/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeVisible()
+
+  await page.getByLabel('Correo').fill(PEOPLE.beto)
+  await page.getByLabel('Contraseña').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Entrar' }).click()
+
+  await expect(page).toHaveURL(/\/c\/anything$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Canal' })).toBeVisible()
+
+  await page.reload()
+  await expect(page).toHaveURL(/\/c\/anything$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Canal' })).toBeVisible()
+
+  await page.goto('/settings')
+  await expect(page.getByText(`Sesión iniciada como ${PEOPLE.beto}`)).toBeVisible()
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+  await expect(page).toHaveURL(/\/login$/)
+
+  // Everything this device kept about Beto is gone.
+  const kept = await page.evaluate(() => ({
+    owner: localStorage.getItem('fmroom:cache-owner'),
+    lastChannel: localStorage.getItem('fmroom:last-channel'),
+    session: localStorage.getItem('fmroom-auth'),
+  }))
+  expect(kept).toEqual({ owner: null, lastChannel: null, session: null })
+
+  await page.goto('/c/anything')
+  await expect(page).toHaveURL(/\/login\?redirect=/)
+})
+
+test('a session that ends in another tab sends this tab to the sign-in page, the page kept', async ({ page, context }) => {
+  await signIn(page, { next: '/c/kept' })
+  await expect(page.getByRole('heading', { level: 1, name: 'Canal' })).toBeVisible()
+
+  const other = await context.newPage()
+  await other.goto('/settings')
+  await other.getByRole('button', { name: 'Cerrar sesión' }).click()
+  await expect(other).toHaveURL(/\/login$/)
+
+  // The first tab hears SIGNED_OUT, re-runs its guard, and keeps where it was.
+  await expect(page).toHaveURL(/\/login\?redirect=%2Fc%2Fkept$/)
+})
+
+test('a signed-in person never sees the sign-in page', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/login')
+  await expect(page).toHaveURL(/\/browse$/)
+})
+
+test('a wrong password gets one message and keeps the email', async ({ page }) => {
+  await page.goto('/login')
+  await page.getByLabel('Correo').fill(PEOPLE.beto)
+  await page.getByLabel('Contraseña').fill('not-the-password')
+  await page.getByRole('button', { name: 'Entrar' }).click()
+
+  await expect(page.getByRole('alert')).toHaveText('El correo o la contraseña no son correctos.')
+  await expect(page.getByLabel('Correo')).toHaveValue(PEOPLE.beto)
+  await expect(page.getByLabel('Contraseña')).toHaveValue('')
+  await expect(page).toHaveURL(/\/login/)
+})
+
+test('an unknown email gets exactly the same message', async ({ page }) => {
+  await page.goto('/login')
+  await page.getByLabel('Correo').fill('nobody@fmroom.test')
+  await page.getByLabel('Contraseña').fill('whatever')
+  await page.getByRole('button', { name: 'Entrar' }).click()
+  await expect(page.getByRole('alert')).toHaveText('El correo o la contraseña no son correctos.')
+})
+
+test('a hostile redirect lands inside the app', async ({ page }) => {
+  await page.goto('/login?redirect=%2F%2Fevil.test%2Fc%2Fx')
+  await page.getByLabel('Correo').fill(PEOPLE.beto)
+  await page.getByLabel('Contraseña').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Entrar' }).click()
+  await expect(page).toHaveURL(/^http:\/\/localhost:5173\/browse$/)
+})
+
+for (const width of [360, 1280]) {
+  test(`the sign-in page has no sideways scroll at ${width} px`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/login')
+    await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible()
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(overflow).toBe(0)
+    await page.screenshot({ path: testInfo.outputPath(`login-${width}.png`) })
+  })
+}

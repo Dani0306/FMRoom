@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { signIn } from './helpers.ts'
 
 test('the theme choice applies at once, survives a reload, and paints first time', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
+  await signIn(page)
   await page.goto('/settings')
   const html = page.locator('html')
   await expect(html).toHaveAttribute('data-theme', 'light')
