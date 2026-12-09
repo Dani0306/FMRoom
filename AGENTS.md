@@ -287,6 +287,12 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **`unaccent()` cannot be used directly in a generated column or an index,** because Postgres does not consider it immutable. Wrap it in an immutable function of our own, or keep the `search` column current with a trigger.
 - **A plain date is not a moment.** `tasks.due_date` is a date. `new Date('2026-12-08')` is midnight in London, which is still 7 December in Medellín. Format it from its parts.
 - **Use the database's clock.** `created_at`, `edited_at` and `last_read_at` come from `now()`. A phone's clock can be minutes off, and unread counts would be wrong.
+- **`INSERT … RETURNING` is checked against the `select` policy at once,** before `AFTER` triggers run. A private channel's creator is made a member by a trigger, so returning the new row fails (`42501`, proved in `channels.test.sql`). That is why the browser makes channel ids and reads the channel afterwards: never loosen a `select` policy to fix it.
+- **A guard trigger can tell the API from the database's own functions** by `current_user`: requests arrive as `authenticated` (or `anon`); the owner, the secret key and `security definer` functions run as someone else. `private.guard_member_change()` enforces "only an admin changes roles, only you change your notifications" for the API alone, so `remove_person()` can hand a role over.
+- **A transaction-local setting lets one function pass one rule:** `remove_person()` sets `fmroom.removing_person` with `set_config(…, true)` so the last-channel-admin check lets it empty a channel. Nothing the API sends can set it.
+- **Deferred constraint triggers never fire in a pgTAP test,** which ends in `rollback`. Force them with `set constraints all immediate`: wrap the bad case and that line in a `pg_temp` function and pass it to `throws_ok`, so the failure rolls back only itself.
+- **`realtime.send()` adds an `id` to a payload that has none** (a random one). Payloads that carry a row's id keep theirs.
+- **Reading a plan as an ordinary person:** `supabase db query` runs one statement, so pipe a file with `begin; set local role authenticated; select set_config('request.jwt.claims', …); explain analyze …; rollback;` into `docker exec -i supabase_db_fmroom psql -U postgres -d postgres`.
 - **Policies run on every row a query touches.** A membership check that is not backed by an index makes every message page slow. Read the plan (`explain analyze`) as an ordinary person, not as the owner role, which skips the policies.
 
 **Realtime**
