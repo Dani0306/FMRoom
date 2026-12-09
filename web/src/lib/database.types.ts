@@ -114,6 +114,9 @@ isOneToOne: false
 "channel_messages":
 { Args: { "p_before_created_at"?: string,"p_before_id"?: string,"p_channel_id": string }; Returns: Json[]
                            },
+"channel_messages_through":
+{ Args: { "p_before_created_at": string,"p_before_id": string,"p_channel_id": string,"p_through_id": string }; Returns: Json[]
+                           },
 "channel_name_available":
 { Args: { "p_name": string }; Returns: boolean
                            },

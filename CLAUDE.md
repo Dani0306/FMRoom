@@ -187,6 +187,7 @@ The database schema is the meeting point of the app. Change this section first, 
   "author_id": "a3c1d2e4-1111-4222-8333-444455556666",
   "body": "Master listo, @sara revisa el minuto 2",
   "reply_to_id": null,
+  "reply_to": null,
   "created_at": "2026-12-08T19:30:00.000Z",
   "edited_at": null,
   "deleted_at": null,
@@ -209,6 +210,7 @@ The database schema is the meeting point of the app. Change this section first, 
 }
 ```
 
+- A reply carries a short quote of what it answers, built by the database (M5): `"reply_to": { "id", "author_id", "body" (its first 140 characters, empty once deleted), "created_at", "deleted" }`, `null` for a message that answers nothing. A reply and its original are always in the same channel.
 - In the browser only, a message also has a send state: `sending`, `sent` or `failed`. It is never stored in the database.
 - A deleted message keeps its row with `deleted_at` set; its body is emptied and its files are removed from storage. The app shows "Message deleted" in its place.
 - Order is `created_at`, then `id`. Pages are fetched by that pair (keyset), 50 at a time, never by offset.
@@ -247,6 +249,7 @@ Nobody changes a profile's `role`, `status`, `email` or `id` through the API, a 
 | `my_channels()` | The whole sidebar in one request, run with my own rights (the last message's preview, its first 140 characters, and author since M1): each channel and direct message I am in (archived ones too; the app leaves them out of the sidebar), with its kind, name, topic, archive time and last activity; my role, notify level, last read and join times; for a direct message the other person's id; the member count (C4); the last message's preview and author, my unread count and my unread mentions (empty and 0 until M1, O1 and O2 fill them, with the same columns). Ordered by last activity (C2) |
 | `send_message(id, channel_id, body, reply_to_id, attachments)` | Run as the caller: writes the message and its attachment rows together; `message_created` is sent at commit by a deferred trigger, so it carries both as one event. Sending the same `id` twice stores it once and returns the stored message; an id used by someone else is refused. Refuses an empty body, a reply from another channel, an archived channel and a direct message with a removed person. Returns the message as the app holds it. Attachments are refused until M6 replaces its body (M1) |
 | `channel_messages(channel_id, before_created_at, before_id)` | Run as the caller, one request per page: up to 50 messages before the given `(created_at, id)` (the newest without one), newest first, as the app holds them (M2) |
+| `channel_messages_through(channel_id, before_created_at, before_id, through_id)` | Run as the caller, one request: every message before the given `(created_at, id)` down to and including a quoted original, rounded up to whole pages of 50, at most 1,000; nothing for a message I cannot read in that channel (M5: pressing a quote) |
 | `mark_read(channel_id)` | Sets my `last_read_at` to the database's clock |
 | `open_dm(user_id)` | Run as the caller: returns the direct message with that person, creating it with both members if there is none (two insert policies allow its rows; C1's commit check allows nothing but its two people). Refused for myself, and, when there is none yet, for a person who is not active; an existing one with a removed person is returned. Two people opening it at once get the same one (M3) |
 | `search(query, channel_id, kind)` | Messages and files I can read that match; `channel_id` and `kind` are optional filters |
