@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button.tsx'
 import { Skeleton } from '@/components/ui/Skeleton.tsx'
 import { dayLabel, formatTime } from '@/lib/format.ts'
 import { useLocale, useT } from '@/lib/i18n/index.ts'
-import type { Attachment } from '../api.ts'
+import type { Attachment, Message } from '../api.ts'
 import type { ListItem } from '../group.ts'
 import { useLongPress } from '../use-long-press.ts'
 import { MessageRow, type Author } from './MessageRow.tsx'
@@ -32,6 +32,8 @@ type MessageListProps = {
   goTo?: { id: string; nonce: number } | null
   /** Signed addresses of the pictures shown (M6). */
   fileUrls?: Record<string, string>
+  /** The newest message has been on screen with the tab visible (O1): the page marks it read. */
+  onSeenNewest?: (message: Message) => void
   onOpenFile?: (messageId: string, file: Attachment, trigger: HTMLElement) => void
   signFile?: (path: string) => Promise<string>
 }
@@ -63,6 +65,7 @@ export function MessageList({
   fileUrls,
   onOpenFile,
   signFile,
+  onSeenNewest,
 }: MessageListProps) {
   const t = useT()
   const locale = useLocale()
@@ -115,6 +118,24 @@ export function MessageList({
     return () => observer.disconnect()
   }, [])
 
+  // Read (O1): the newest message stored (not one of mine on its way) is on screen when the view is
+  // at the bottom; the page is told while the tab is visible, on arrival, on scrolling down to it,
+  // and on coming back to the tab.
+  const newest = [...messages].reverse().find((item) => item.kind === 'message' && !item.message.state)
+  const newestMessage = newest?.kind === 'message' ? newest.message : null
+  const seen = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    seen.current = () => {
+      if (newestMessage && atBottom.current && document.visibilityState === 'visible') onSeenNewest?.(newestMessage)
+    }
+    seen.current()
+  }, [newestMessage, onSeenNewest])
+  useEffect(() => {
+    const visible = () => seen.current?.()
+    document.addEventListener('visibilitychange', visible)
+    return () => document.removeEventListener('visibilitychange', visible)
+  }, [])
+
   // Going to a message (a quote's original): once it is in the list, after the position above was
   // kept, it comes to the middle, takes the focus and is marked for a moment.
   const [marked, setMarked] = useState<string | null>(null)
@@ -152,8 +173,10 @@ export function MessageList({
   function onScroll() {
     const element = scroller.current
     if (!element) return
+    const wasAtBottom = atBottom.current
     atBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < NEAR_BOTTOM_PX
     if (atBottom.current && unseen) setUnseen(0)
+    if (atBottom.current && !wasAtBottom) seen.current?.()
   }
 
   function toBottom() {
@@ -190,6 +213,15 @@ export function MessageList({
             </div>
             <ul className="flex flex-col">
               {items.map((item) => {
+                if (item.kind === 'unread') {
+                  return (
+                    <li key={item.key} className="flex items-center gap-3 px-4 pt-3 pb-1">
+                      {/* Ember: what asks for me (D1), never colour alone (the word says it). */}
+                      <span aria-hidden="true" className="h-px flex-1 bg-attention" />
+                      <span className="text-caption font-semibold text-attention-text">{t('messages.unreadLine')}</span>
+                    </li>
+                  )
+                }
                 if (item.kind === 'day') {
                   const label = dayLabel(item.at, now, locale)
                   return (

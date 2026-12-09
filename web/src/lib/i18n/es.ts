@@ -204,6 +204,7 @@ export const es = {
   'messages.former': 'Antiguo miembro',
   'messages.actions': 'Acciones del mensaje',
   'messages.reply': 'Responder',
+  'messages.unreadLine': 'Nuevos',
   'files.openPicture': 'Ver imagen {name}',
   'files.download': 'Descargar {name}',
   'files.unavailable': 'No se pudo abrir el archivo.',

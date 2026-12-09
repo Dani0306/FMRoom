@@ -8,7 +8,7 @@ import { InlineAlert } from '@/components/ui/InlineAlert.tsx'
 import { Skeleton } from '@/components/ui/Skeleton.tsx'
 import type { PanelView } from '@/features/channels/channel-panel.tsx'
 import { ChannelHeader } from '@/features/channels/components/ChannelHeader.tsx'
-import { useMyChannels } from '@/features/channels/queries.ts'
+import { readThrough, useMyChannels } from '@/features/channels/queries.ts'
 import { avatarUrl, useDirectory, useMyProfile } from '@/features/members/queries.ts'
 import { Composer } from '@/features/messages/components/Composer.tsx'
 import { MessageList } from '@/features/messages/components/MessageList.tsx'
@@ -166,6 +166,24 @@ function ChannelPage() {
     },
     [channelId, sending],
   )
+  // My read marker as it was when I opened this conversation: "Nuevos" goes above what came after
+  // it, and stays while I am here (O1).
+  const [openedRead, setOpenedRead] = useState<{ channelId: string; at: string } | null>(null)
+  const readAt = channels?.find((item) => item.id === channelId)?.last_read_at
+  if (readAt && openedRead?.channelId !== channelId) setOpenedRead({ channelId, at: readAt })
+  // The newest message has been on screen: read up to it, at once here and then everywhere (O1).
+  const marked = useRef<string | null>(null)
+  const seenNewest = useCallback(
+    (message: Message) => {
+      if (marked.current === message.id) return
+      marked.current = message.id
+      // Not stored (offline, say): asked again the next time the newest message is on screen.
+      void readThrough(client, message.channel_id, message.created_at).catch(() => {
+        marked.current = null
+      })
+    },
+    [client],
+  )
   // Another conversation: whatever was being edited, answered or opened belonged to the last one.
   const [editingIn, setEditingIn] = useState(channelId)
   if (editingIn !== channelId) {
@@ -293,6 +311,7 @@ function ChannelPage() {
         items={toListItems(
           shown,
           new Set(conversation.data?.pages.flatMap((page) => (page.length ? [page.at(-1)!.id] : [])) ?? []),
+          openedRead?.channelId === channel.id ? { after: openedRead.at, myId: me?.id ?? null } : null,
         )}
         channelName={channelName}
         loading={conversation.data === undefined && conversation.isPending}
@@ -310,6 +329,7 @@ function ChannelPage() {
         fileUrls={fileUrls}
         onOpenFile={openFile}
         signFile={signFile}
+        onSeenNewest={seenNewest}
       />
       {channel.archived_at ? (
         <p className="flex items-center gap-2 border-t border-divider px-4 py-3 text-small text-muted">

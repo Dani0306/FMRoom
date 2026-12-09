@@ -4,11 +4,12 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { getAuthState } from '@/features/auth/api.ts'
 import { signOutRevoked, watchAccess } from '@/features/auth/access.ts'
 import { Sidebar, type SidebarPage } from '@/features/channels/components/Sidebar.tsx'
-import { startChannelsLive, useChannelTopics, useMyChannels } from '@/features/channels/queries.ts'
+import { startChannelsLive, unreadTotal, useChannelTopics, useMyChannels } from '@/features/channels/queries.ts'
 import { sidebarRows, topicsToJoin } from '@/features/channels/sidebar.ts'
 import { resendFailed } from '@/features/messages/mutations.ts'
 import { startMessagesResync, useMessageTopics, useRestoreOutbox } from '@/features/messages/queries.ts'
 import { avatarUrl, startMembersLive, useDirectory, useMyProfile } from '@/features/members/queries.ts'
+import { setBadge } from '@/lib/badge.ts'
 import { cx } from '@/lib/cx.ts'
 import { currentLocale, setLocale } from '@/lib/i18n/index.ts'
 import { startRealtime, stopRealtime } from '@/lib/realtime.ts'
@@ -44,8 +45,13 @@ function AppShell() {
   useChannelTopics(client, channels, active)
   // New and changed messages on the same topics (at most 90, C2); unsent messages from before a
   // reload are shown as not sent, and sent again when the connection comes back.
-  useMessageTopics(client, channels ? topicsToJoin(channels) : [], active)
+  useMessageTopics(client, channels ? topicsToJoin(channels) : [], active, myId)
   useRestoreOutbox(client)
+  // The app's icon shows what is unread, where the device allows it (O1).
+  const total = unreadTotal(channels)
+  useEffect(() => {
+    if (active) setBadge(total)
+  }, [active, total])
   useEffect(() => {
     const back = () => resendFailed(client)
     window.addEventListener('online', back)

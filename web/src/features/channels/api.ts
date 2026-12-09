@@ -46,3 +46,13 @@ export async function getChannelMembers(channelId: string): Promise<ChannelMembe
   if (error) throw error
   return data
 }
+
+/**
+ * Moves my read marker in a conversation to the newest message I have seen (O1): the server's
+ * time on that message, never backwards, never past its clock. Returns where it is now.
+ */
+export async function markRead(channelId: string, through: string): Promise<string> {
+  const { data, error } = await supabase.rpc('mark_read', { p_channel_id: channelId, p_through: through })
+  if (error) throw error
+  return data
+}

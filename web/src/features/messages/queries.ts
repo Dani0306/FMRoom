@@ -98,8 +98,13 @@ function isMessage(value: unknown): value is Message {
  * 90 as the sidebar's, C2). Only the difference is joined or left. Returns nothing: it cleans up
  * on unmount.
  */
-export function useMessageTopics(client: QueryClient, channelIds: string[], enabled: boolean) {
+export function useMessageTopics(client: QueryClient, channelIds: string[], enabled: boolean, myId: string | null = null) {
   const joined = useRef(new Map<string, () => void>())
+  // Who I am, read by the listeners when a message arrives (my own never count as unread, O1).
+  const me = useRef(myId)
+  useEffect(() => {
+    me.current = myId
+  }, [myId])
   const key = enabled ? channelIds.slice().sort().join(',') : ''
 
   useEffect(() => {
@@ -115,7 +120,7 @@ export function useMessageTopics(client: QueryClient, channelIds: string[], enab
       const stopCreated = listen(`channel:${id}`, 'message_created', (payload) => {
         if (!isMessage(payload)) return
         applyMessage(client, payload)
-        noteMessage(client, payload)
+        noteMessage(client, payload, me.current)
       })
       const stopUpdated = listen(`channel:${id}`, 'message_updated', (payload) => {
         if (!isMessage(payload)) return

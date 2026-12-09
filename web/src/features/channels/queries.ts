@@ -1,7 +1,7 @@
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { listen, onResync } from '@/lib/realtime.ts'
-import { getBrowse, getChannelMembers, getMyChannels, type BrowseChannel, type ChannelMember, type MyChannel } from './api.ts'
+import { getBrowse, getChannelMembers, getMyChannels, markRead, type BrowseChannel, type ChannelMember, type MyChannel } from './api.ts'
 import { topicsToJoin } from './sidebar.ts'
 
 export type { BrowseChannel, ChannelMember, MyChannel }
@@ -40,9 +40,15 @@ export const refreshMyChannels = refresh
 /** My own topic says I was added, removed or given a role; a reconnect may have missed it. */
 export function startChannelsLive(client: QueryClient, myId: string): () => void {
   const stopMembership = listen(`user:${myId}`, 'membership_changed', () => refresh(client))
+  // What I read on another of my devices (O1).
+  const stopRead = listen(`user:${myId}`, 'read_changed', (payload) => {
+    const read = payload as { channel_id?: unknown; last_read_at?: unknown }
+    if (typeof read.channel_id === 'string' && typeof read.last_read_at === 'string') applyRead(client, read.channel_id, read.last_read_at)
+  })
   const stopResync = onResync(() => refresh(client))
   return () => {
     stopMembership()
+    stopRead()
     stopResync()
   }
 }
@@ -91,18 +97,61 @@ export function useChannelTopics(client: QueryClient, channels: MyChannel[] | un
 
 /**
  * A message arrived live: its channel's row in the sidebar takes the preview, author and time at
- * once, so the list reorders without asking the server (messages feature, M2).
+ * once, so the list reorders without asking the server (messages feature, M2); someone else's,
+ * newer than my read marker, raises the unread count (O1).
  */
 export function noteMessage(
   client: QueryClient,
   message: { channel_id: string; body: string; author_id: string | null; created_at: string; deleted_at: string | null },
+  myId: string | null = null,
 ): void {
   if (message.deleted_at) return
   client.setQueryData<MyChannel[]>(myChannelsQuery.queryKey, (list) =>
-    list?.map((channel) =>
-      channel.id === message.channel_id
-        ? { ...channel, last_message_at: message.created_at, last_message_preview: message.body.slice(0, 140), last_message_author_id: message.author_id }
-        : channel,
-    ),
+    list?.map((channel) => {
+      if (channel.id !== message.channel_id) return channel
+      const unread = message.author_id !== myId && Date.parse(message.created_at) > Date.parse(channel.last_read_at)
+      return {
+        ...channel,
+        last_message_at: message.created_at,
+        last_message_preview: message.body.slice(0, 140),
+        last_message_author_id: message.author_id,
+        unread_count: unread ? Math.min(channel.unread_count + 1, 100) : channel.unread_count,
+      }
+    }),
   )
+}
+
+/**
+ * I read a conversation, here or on another of my devices (`read_changed`, O1): the row takes the
+ * new marker; read up to its newest message, nothing is unread; otherwise it asks once.
+ */
+export function applyRead(client: QueryClient, channelId: string, lastReadAt: string): void {
+  let unsure = false
+  client.setQueryData<MyChannel[]>(myChannelsQuery.queryKey, (list) =>
+    list?.map((channel) => {
+      if (channel.id !== channelId || Date.parse(lastReadAt) <= Date.parse(channel.last_read_at)) return channel
+      const caughtUp = !channel.last_message_at || Date.parse(lastReadAt) >= Date.parse(channel.last_message_at)
+      if (!caughtUp) unsure = true
+      return { ...channel, last_read_at: lastReadAt, unread_count: caughtUp ? 0 : channel.unread_count }
+    }),
+  )
+  if (unsure) refresh(client)
+}
+
+/** The unread total for the app's icon: every conversation's, but those I muted (O3) or archived. */
+export function unreadTotal(channels: MyChannel[] | undefined): number {
+  return (channels ?? []).reduce((total, channel) => (channel.notify === 'none' || channel.archived_at ? total : total + channel.unread_count), 0)
+}
+
+/**
+ * I have seen a conversation's newest message (O1): if it is newer than my read marker, the count
+ * clears here at once, then the database moves my marker to that message's own (server) time and
+ * my other devices hear it. Says whether anything was to be read; rejects if it was not stored.
+ */
+export async function readThrough(client: QueryClient, channelId: string, through: string): Promise<boolean> {
+  const row = client.getQueryData<MyChannel[]>(myChannelsQuery.queryKey)?.find((channel) => channel.id === channelId)
+  if (!row || Date.parse(through) <= Date.parse(row.last_read_at)) return false
+  applyRead(client, channelId, through)
+  applyRead(client, channelId, await markRead(channelId, through))
+  return true
 }
