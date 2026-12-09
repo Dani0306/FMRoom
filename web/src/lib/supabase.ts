@@ -11,4 +11,9 @@ if (!publishableKey) {
   throw new Error('VITE_SUPABASE_PUBLISHABLE_KEY is not set. Copy web/.env.example to web/.env.local.')
 }
 
-export const supabase = createClient<Database>(url, publishableKey)
+/** Where the session is kept on this device. Fixed, so the route guard can read it directly. */
+export const AUTH_STORAGE_KEY = 'fmroom-auth'
+
+export const supabase = createClient<Database>(url, publishableKey, {
+  auth: { storageKey: AUTH_STORAGE_KEY },
+})

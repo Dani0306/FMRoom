@@ -1,0 +1,89 @@
+import { useRef, useState, type FormEvent } from 'react'
+import { Button } from '@/components/ui/Button.tsx'
+import { Field } from '@/components/ui/Field.tsx'
+import { InlineAlert } from '@/components/ui/InlineAlert.tsx'
+import { Input } from '@/components/ui/Input.tsx'
+import { useT, type Key } from '@/lib/i18n/index.ts'
+import type { AuthErrorKind } from '../api.ts'
+
+const errorMessage: Record<AuthErrorKind, Key> = {
+  invalid: 'auth.error.invalid',
+  network: 'auth.error.network',
+  rateLimit: 'auth.error.rateLimit',
+  removed: 'auth.error.removed',
+  unknown: 'auth.error.unknown',
+}
+
+type LoginFormProps = {
+  /** Resolves with the kind of failure, or null when signed in. */
+  onSubmit: (values: { email: string; password: string }) => Promise<AuthErrorKind | null>
+  /** A message to show on arrival, such as an access that was removed. */
+  initialError?: AuthErrorKind | null
+}
+
+/** Email, password, one button. A wrong pair gets one message that never says which field. */
+export function LoginForm({ onSubmit, initialError = null }: LoginFormProps) {
+  const t = useT()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [missing, setMissing] = useState<{ email: boolean; password: boolean }>({ email: false, password: false })
+  const [error, setError] = useState<AuthErrorKind | null>(initialError)
+  const [pending, setPending] = useState(false)
+  const passwordRef = useRef<HTMLInputElement>(null)
+  const emailRef = useRef<HTMLInputElement>(null)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (pending) return
+    const trimmed = email.trim()
+    const nextMissing = { email: trimmed === '', password: password === '' }
+    setMissing(nextMissing)
+    if (nextMissing.email || nextMissing.password) {
+      ;(nextMissing.email ? emailRef : passwordRef).current?.focus()
+      return
+    }
+    setPending(true)
+    setError(null)
+    const result = await onSubmit({ email: trimmed, password })
+    setPending(false)
+    if (result) {
+      setError(result)
+      if (result === 'invalid') {
+        setPassword('')
+        passwordRef.current?.focus()
+      }
+    }
+  }
+
+  return (
+    <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
+      {error ? <InlineAlert>{t(errorMessage[error])}</InlineAlert> : null}
+      <Field label={t('auth.email')} error={missing.email ? t('auth.emailMissing') : undefined}>
+        <Input
+          ref={emailRef}
+          type="email"
+          name="email"
+          autoComplete="email"
+          inputMode="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+        />
+      </Field>
+      <Field label={t('auth.password')} error={missing.password ? t('auth.passwordMissing') : undefined}>
+        <Input
+          ref={passwordRef}
+          type="password"
+          name="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+      </Field>
+      <Button type="submit" loading={pending} className="w-full">
+        {t('auth.submit')}
+      </Button>
+    </form>
+  )
+}
