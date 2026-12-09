@@ -1,6 +1,6 @@
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { X } from 'lucide-react'
-import type { ReactElement, ReactNode } from 'react'
+import type { ReactElement, ReactNode, RefObject } from 'react'
 import { useT } from '@/lib/i18n/index.ts'
 import { IconButton } from './IconButton.tsx'
 import { backdrop, floatingSurface } from './overlay.ts'
@@ -15,10 +15,14 @@ type DialogProps = {
   footer?: ReactNode
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  /** Where focus goes on opening (the first field, say). Default: the first focusable element. */
+  initialFocus?: RefObject<HTMLElement | null>
+  /** Where focus goes on closing: an element, or `false` to leave it (the caller moves it). */
+  finalFocus?: RefObject<HTMLElement | null> | boolean
 }
 
 /** For a task that must not be interrupted or needs protected focus; otherwise use a Sheet or the page. */
-export function Dialog({ trigger, title, description, children, footer, open, onOpenChange }: DialogProps) {
+export function Dialog({ trigger, title, description, children, footer, open, onOpenChange, initialFocus, finalFocus }: DialogProps) {
   const t = useT()
   return (
     <BaseDialog.Root open={open} onOpenChange={onOpenChange ? (next) => onOpenChange(next) : undefined}>
@@ -26,6 +30,8 @@ export function Dialog({ trigger, title, description, children, footer, open, on
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className={backdrop} />
         <BaseDialog.Popup
+          initialFocus={initialFocus}
+          finalFocus={finalFocus}
           className={
             'fixed inset-x-4 top-1/2 mx-auto flex max-w-(--dialog-width) -translate-y-1/2 flex-col gap-4 p-5 ' +
             floatingSurface +
