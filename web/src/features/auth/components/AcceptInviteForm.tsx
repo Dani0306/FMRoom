@@ -1,5 +1,5 @@
-import { AtSign, UserRound } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { UserRound } from 'lucide-react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/Button.tsx'
 import { Field } from '@/components/ui/Field.tsx'
 import { InlineAlert } from '@/components/ui/InlineAlert.tsx'
@@ -7,9 +7,9 @@ import { Input } from '@/components/ui/Input.tsx'
 import { useT, type Key } from '@/lib/i18n/index.ts'
 import type { AcceptErrorKind } from '../api.ts'
 import { NewPasswordField } from './NewPasswordField.tsx'
-import { DISPLAY_NAME_MAX, PASSWORD_MIN, USERNAME_RULE } from '../rules.ts'
-
-export type UsernameState = 'empty' | 'rule' | 'checking' | 'available' | 'taken' | 'unknown'
+import { DISPLAY_NAME_MAX, PASSWORD_MIN } from '@/lib/profile-rules.ts'
+import { useUsernameCheck } from '@/lib/use-username-check.ts'
+import { UsernameField } from '@/components/UsernameField.tsx'
 
 const errorMessage: Record<AcceptErrorKind, Key> = {
   taken: 'invite.usernameTaken',
@@ -33,35 +33,14 @@ export function AcceptInviteForm({ checkUsername, onSubmit }: AcceptInviteFormPr
   const [displayName, setDisplayName] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  // The answer from the server, kept with the username it is about: a stale answer never shows.
-  const [availability, setAvailability] = useState<{ username: string; result: 'available' | 'taken' | 'unknown' } | null>(null)
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState<AcceptErrorKind | null>(null)
   const [pending, setPending] = useState(false)
   const usernameRef = useRef<HTMLInputElement>(null)
 
-  const followsRule = USERNAME_RULE.test(username)
-  // Checked as it is typed: the rule at once (derived here), availability after a short pause.
-  const usernameState: UsernameState =
-    username === '' ? 'empty' : !followsRule ? 'rule' : availability?.username === username ? availability.result : 'checking'
-
-  useEffect(() => {
-    if (!followsRule) return
-    let current = true
-    const timer = setTimeout(() => {
-      checkUsername(username).then(
-        (free) => current && setAvailability({ username, result: free ? 'available' : 'taken' }),
-        () => current && setAvailability({ username, result: 'unknown' }),
-      )
-    }, 350)
-    return () => {
-      current = false
-      clearTimeout(timer)
-    }
-  }, [username, followsRule, checkUsername])
+  const { state: usernameState, markTaken } = useUsernameCheck(username, checkUsername)
 
   const nameMissing = submitted && displayName.trim() === ''
-  const usernameBad = usernameState === 'rule' || usernameState === 'taken' || (submitted && usernameState === 'empty')
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -76,22 +55,12 @@ export function AcceptInviteForm({ checkUsername, onSubmit }: AcceptInviteFormPr
     const result = await onSubmit({ displayName: displayName.trim(), username, password })
     setPending(false)
     if (result === 'taken') {
-      setAvailability({ username, result: 'taken' })
+      markTaken()
       usernameRef.current?.focus()
     } else if (result) {
       setError(result)
     }
   }
-
-  const usernameMessage: Record<UsernameState, { text: Key; error: boolean }> = {
-    empty: { text: 'invite.usernameRule', error: submitted },
-    rule: { text: 'invite.usernameRule', error: true },
-    checking: { text: 'invite.usernameChecking', error: false },
-    available: { text: 'invite.usernameAvailable', error: false },
-    taken: { text: 'invite.usernameTaken', error: true },
-    unknown: { text: 'invite.usernameRule', error: false },
-  }
-  const usernameInfo = usernameMessage[usernameState]
 
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
@@ -110,23 +79,7 @@ export function AcceptInviteForm({ checkUsername, onSubmit }: AcceptInviteFormPr
           onChange={(event) => setDisplayName(event.target.value)}
         />
       </Field>
-      <Field
-        label={t('invite.username')}
-        hint={usernameBad ? undefined : t(usernameInfo.text)}
-        error={usernameBad ? t(usernameInfo.text) : undefined}
-      >
-        <Input
-          ref={usernameRef}
-          icon={AtSign}
-          name="username"
-          autoComplete="username"
-          autoCapitalize="none"
-          spellCheck={false}
-          maxLength={20}
-          value={username}
-          onChange={(event) => setUsername(event.target.value.toLowerCase())}
-        />
-      </Field>
+      <UsernameField value={username} onChange={setUsername} state={usernameState} submitted={submitted} inputRef={usernameRef} />
       <NewPasswordField value={password} onChange={setPassword} showError={submitted} />
       <Button type="submit" loading={pending} className="mt-2 w-full">
         {t('invite.submit')}

@@ -2,7 +2,7 @@ import { LockKeyhole } from 'lucide-react'
 import { Field } from '@/components/ui/Field.tsx'
 import { Input } from '@/components/ui/Input.tsx'
 import { useT } from '@/lib/i18n/index.ts'
-import { PASSWORD_MIN } from '../rules.ts'
+import { PASSWORD_MIN } from '@/lib/profile-rules.ts'
 
 /** A new password with its rule: the hint, or the error once the form was sent too short. */
 export function NewPasswordField({
