@@ -11,9 +11,11 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "size": "npm run build && size-limit",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "types": "supabase gen types --lang typescript --schema public --workdir .. > src/lib/database.types.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
