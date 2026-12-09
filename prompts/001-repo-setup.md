@@ -118,3 +118,4 @@ From `web/`: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `
 - `index.html` has an empty inline icon (`<link rel="icon" href="data:," />`). Chrome asks for `/favicon.ico` by itself, and its 404 failed the clean-console test. S3 replaces it with the real icons.
 - The Playwright test also fails on any response of 400 or more, and checks for sideways scroll at 360 px and 1280 px, with a screenshot of each in `test-results/`.
 - `web/.npmrc` sets `save-exact=true`, so later installs pin too.
+- The browser tests have their own `tsconfig.e2e.json` with DOM types, because code passed to `page.evaluate` runs in the page. `vite.config.ts` keeps the Node-only config.
