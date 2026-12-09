@@ -49,3 +49,35 @@ update public.profiles set status = 'active', username = 'beto', display_name = 
   where id = '22222222-2222-4222-8222-222222222222';
 update public.profiles set status = 'active', username = 'caro', display_name = 'Caro'
   where id = '33333333-3333-4333-8333-333333333333';
+
+-- Channels (C1), invented. The creator becomes each channel's admin (a trigger).
+--   general     public   Ana (admin), Beto, Caro
+--   produccion  public   Beto (admin), Ana
+--   direccion   private  Ana (admin), Caro
+--   a direct message between Ana and Beto
+insert into public.channels (id, kind, name, topic, created_by) values
+  ('c0000000-0000-4000-8000-000000000001', 'public', 'general', null, '11111111-1111-4111-8111-111111111111'),
+  ('c0000000-0000-4000-8000-000000000002', 'public', 'produccion', 'Mezclas y masters', '22222222-2222-4222-8222-222222222222'),
+  ('c0000000-0000-4000-8000-000000000003', 'private', 'direccion', null, '11111111-1111-4111-8111-111111111111');
+
+insert into public.channel_members (channel_id, user_id) values
+  ('c0000000-0000-4000-8000-000000000001', '22222222-2222-4222-8222-222222222222'),
+  ('c0000000-0000-4000-8000-000000000001', '33333333-3333-4333-8333-333333333333'),
+  ('c0000000-0000-4000-8000-000000000002', '11111111-1111-4111-8111-111111111111'),
+  ('c0000000-0000-4000-8000-000000000003', '33333333-3333-4333-8333-333333333333');
+
+-- A direct message is checked at commit for exactly its two people: one statement writes both.
+with dm as (
+  insert into public.channels (id, kind, dm_key, created_by) values (
+    'c0000000-0000-4000-8000-000000000004', 'dm',
+    '11111111-1111-4111-8111-111111111111:22222222-2222-4222-8222-222222222222',
+    '11111111-1111-4111-8111-111111111111'
+  )
+  returning id
+)
+insert into public.channel_members (channel_id, user_id, notify)
+select dm.id, person, 'all'
+from dm, unnest(array[
+  '11111111-1111-4111-8111-111111111111',
+  '22222222-2222-4222-8222-222222222222'
+]::uuid[]) as person;
