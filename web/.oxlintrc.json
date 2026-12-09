@@ -1,10 +1,22 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["react", "typescript", "oxc", "jsx-a11y"],
-  "ignorePatterns": ["dist", "playwright-report", "test-results"],
+  "ignorePatterns": ["dist", "playwright-report", "test-results", "src/routeTree.gen.ts"],
   "rules": {
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+    "react/only-export-components": ["warn", { "allowConstantExport": true }],
+    // `<output>` is meant for the result of a calculation and is not announced reliably;
+    // `role="status"` is the established pattern for a notice such as "Update available".
+    "jsx-a11y/prefer-tag-over-role": "off"
+  },
+  "overrides": [
+    {
+      // TanStack's convention: a route file exports `Route` and keeps its component private,
+      // which is what lets the router split it into its own chunk. The router plugin
+      // handles hot reload for these files itself.
+      "files": ["src/routes/**"],
+      "rules": { "react/only-export-components": "off" }
+    }
+  ]
 }
