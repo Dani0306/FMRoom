@@ -33,6 +33,7 @@ type MessageListProps = {
   /** Signed addresses of the pictures shown (M6). */
   fileUrls?: Record<string, string>
   onOpenFile?: (messageId: string, file: Attachment, trigger: HTMLElement) => void
+  signFile?: (path: string) => Promise<string>
 }
 
 /** How long a message reached from a quote stays marked. */
@@ -61,6 +62,7 @@ export function MessageList({
   goTo = null,
   fileUrls,
   onOpenFile,
+  signFile,
 }: MessageListProps) {
   const t = useT()
   const locale = useLocale()
@@ -218,6 +220,7 @@ export function MessageList({
                     // Only a message with files gets the addresses: the others' props stay the same.
                     fileUrls={item.message.attachments?.length ? fileUrls : undefined}
                     onOpenFile={onOpenFile}
+                    signFile={item.message.attachments?.length ? signFile : undefined}
                   />
                 )
               })}

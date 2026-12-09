@@ -4,12 +4,15 @@ import { fileTypeLabel, formatSize } from '@/lib/format.ts'
 import { useLocale, useT } from '@/lib/i18n/index.ts'
 import type { Attachment } from '../api.ts'
 import { pictureBox } from '../picture-box.ts'
+import { VoiceNote } from './VoiceNote.tsx'
 
 type MessageFilesProps = {
   files: Attachment[]
   /** Signed addresses of the small copies, by path; missing while asked for (or offline). */
   urls: Record<string, string>
   onOpen: (file: Attachment, trigger: HTMLElement) => void
+  /** A voice note's address, asked for when it is played (M7). */
+  signFile: (path: string) => Promise<string>
 }
 
 /**
@@ -17,11 +20,12 @@ type MessageFilesProps = {
  * nothing moves when they load (budget 7): one alone in its own shape, several as square tiles.
  * Other files are a card with the name, type and size; a press downloads them.
  */
-export function MessageFiles({ files, urls, onOpen }: MessageFilesProps) {
+export function MessageFiles({ files, urls, onOpen, signFile }: MessageFilesProps) {
   const t = useT()
   const locale = useLocale()
   const pictures = files.filter((file) => file.kind === 'image' && file.width && file.height)
-  const others = files.filter((file) => !pictures.includes(file))
+  const voices = files.filter((file) => file.kind === 'voice' && file.duration_ms !== null)
+  const others = files.filter((file) => !pictures.includes(file) && !voices.includes(file))
   return (
     <div className="flex flex-col gap-1.5 pt-1">
       {pictures.length > 0 ? (
@@ -46,6 +50,9 @@ export function MessageFiles({ files, urls, onOpen }: MessageFilesProps) {
           })}
         </div>
       ) : null}
+      {voices.map((file) => (
+        <VoiceNote key={file.id} file={file} signFile={signFile} />
+      ))}
       {others.map((file) => (
         <button
           key={file.id}

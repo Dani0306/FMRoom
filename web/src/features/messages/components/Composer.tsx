@@ -1,4 +1,4 @@
-import { Check, Paperclip, Pencil, Reply, SendHorizontal, X } from 'lucide-react'
+import { Check, Mic, Paperclip, Pencil, Reply, SendHorizontal, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/Button.tsx'
 import { Icon } from '@/components/ui/Icon.tsx'
@@ -8,9 +8,12 @@ import { cx } from '@/lib/cx.ts'
 import { useT } from '@/lib/i18n/index.ts'
 import { useMediaQuery } from '@/lib/use-media-query.ts'
 import type { Attachments } from '../attachments/use-attachments.ts'
+import type { Recorded } from '../voice/recorder.ts'
 
 // The tray of attached files loads with the first one (M6).
 const AttachmentTray = lazy(() => import('./AttachmentTray.tsx').then((module) => ({ default: module.AttachmentTray })))
+// Recording a voice note loads on the first press of the microphone (M7).
+const VoiceRecorder = lazy(() => import('../voice/VoiceRecorder.tsx'))
 
 type ComposerProps = {
   channelName: string
@@ -31,6 +34,8 @@ type ComposerProps = {
   onCancelReply?: () => void
   /** The files attached to the message being written (M6); none while editing. */
   files?: Attachments
+  /** Uploads and sends a recorded voice note as its own message (M7); absent where one cannot be sent. */
+  onSendVoice?: (recorded: Recorded, onProgress: (share: number) => void) => Promise<void>
 }
 
 /**
@@ -48,6 +53,7 @@ export function Composer({
   replyingTo = null,
   onCancelReply,
   files,
+  onSendVoice,
 }: ComposerProps) {
   const t = useT()
   const [text, setText] = useState(initialDraft)
@@ -82,6 +88,8 @@ export function Composer({
     onDraftChange(next)
   }
 
+  // Recording a voice note: the panel takes the field's place; what was typed stays.
+  const [recording, setRecording] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
   const attached = files?.uploads.length ?? 0
   // Pressed while files are still uploading: it goes when they are done (M6).
@@ -162,17 +170,29 @@ export function Composer({
           <IconButton icon={X} label={t('composer.cancelReply')} size="sm" onClick={onCancelReply} />
         </div>
       ) : null}
-      {files && attached > 0 && !editing ? (
+      {recording && onSendVoice ? (
+        <Suspense fallback={null}>
+          <VoiceRecorder
+            onSend={onSendVoice}
+            onClose={() => {
+              setRecording(false)
+              requestAnimationFrame(() => field.current?.focus())
+            }}
+          />
+        </Suspense>
+      ) : null}
+      {files && attached > 0 && !editing && !recording ? (
         <Suspense fallback={null}>
           <AttachmentTray uploads={files.uploads} onRemove={files.remove} onRetry={files.retry} />
         </Suspense>
       ) : null}
-      {waiting ? (
+      {waiting && !recording ? (
         <p role="status" className="text-caption text-muted">
           {t('attach.waiting')}
         </p>
       ) : null}
-      <div className="flex items-end gap-2">
+      <div className={cx('flex items-end gap-2', recording && 'hidden')}>
+        {onSendVoice && !editing ? <IconButton icon={Mic} label={t('voice.record')} onClick={() => setRecording(true)} /> : null}
         {files && !editing ? (
           <>
             <IconButton icon={Paperclip} label={t('attach.open')} onClick={() => picker.current?.click()} />

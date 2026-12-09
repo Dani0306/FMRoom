@@ -19,6 +19,7 @@ import { signFile, type Attachment, type Message, type Quote } from '@/features/
 import { useChanges, useSending } from '@/features/messages/mutations.ts'
 import { loadThrough, useFileUrls, useMessages, useOutbox } from '@/features/messages/queries.ts'
 import { useAttachments } from '@/features/messages/attachments/use-attachments.ts'
+import type { Recorded } from '@/features/messages/voice/recorder.ts'
 import type { Refusal } from '@/features/messages/attachments/limits.ts'
 import { mergeForDisplay, quoteOf } from '@/features/messages/thread.ts'
 import { getDraft, setDraft } from '@/lib/drafts.ts'
@@ -144,6 +145,26 @@ function ChannelPage() {
       }
     },
     [t],
+  )
+  // A recorded voice note (M7): into a new message's folder with its length and peaks, then sent as
+  // its own message, answering what the composer was answering. A failure throws: the panel offers
+  // Reintentar, and nothing was sent.
+  const replyingRef = useRef(replying)
+  useEffect(() => {
+    replyingRef.current = replying
+  }, [replying])
+  const sendVoice = useCallback(
+    async (recorded: Recorded, onProgress: (share: number) => void) => {
+      const messageId = crypto.randomUUID()
+      const work = await import('@/features/messages/attachments/work.ts')
+      const attachment = await work.attach(recorded.file, { channelId, messageId, id: crypto.randomUUID() }, onProgress, new AbortController().signal, {
+        durationMs: recorded.durationMs,
+        waveform: recorded.waveform,
+      })
+      sending.send(channelId, '', replyingRef.current?.quote ?? null, { messageId, attachments: [attachment] })
+      setReplying(null)
+    },
+    [channelId, sending],
   )
   // Another conversation: whatever was being edited, answered or opened belonged to the last one.
   const [editingIn, setEditingIn] = useState(channelId)
@@ -288,6 +309,7 @@ function ChannelPage() {
         goTo={goTo}
         fileUrls={fileUrls}
         onOpenFile={openFile}
+        signFile={signFile}
       />
       {channel.archived_at ? (
         <p className="flex items-center gap-2 border-t border-divider px-4 py-3 text-small text-muted">
@@ -318,6 +340,7 @@ function ChannelPage() {
           replyingTo={replying ? { id: replying.quote.id, name: replying.name, body: replying.quote.body } : null}
           onCancelReply={() => setReplying(null)}
           files={canAttach ? files : undefined}
+          onSendVoice={canAttach ? sendVoice : undefined}
         />
       )}
       {panel.loaded ? (

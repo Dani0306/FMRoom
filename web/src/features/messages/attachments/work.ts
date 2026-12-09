@@ -12,6 +12,8 @@ export async function attach(
   where: { channelId: string; messageId: string; id: string },
   onProgress: (share: number) => void,
   signal: AbortSignal,
+  /** A voice note (M7): its length and peaks, measured while it was recorded. */
+  voice?: { durationMs: number; waveform: number[] },
 ): Promise<Attachment> {
   const prepared = await prepare(file)
   const folder = `${where.channelId}/${where.messageId}`
@@ -20,7 +22,7 @@ export async function attach(
     await uploadObject(path, prepared.blob, prepared.type, onProgress, signal)
     return {
       id: where.id,
-      kind: 'file',
+      kind: voice ? 'voice' : 'file',
       storage_path: path,
       thumb_path: null,
       file_name: file.name,
@@ -28,8 +30,8 @@ export async function attach(
       size_bytes: prepared.blob.size,
       width: null,
       height: null,
-      duration_ms: null,
-      waveform: null,
+      duration_ms: voice?.durationMs ?? null,
+      waveform: voice?.waveform ?? null,
     }
   }
   const total = prepared.full.blob.size + prepared.thumb.blob.size

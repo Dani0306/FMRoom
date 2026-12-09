@@ -37,9 +37,12 @@ type MessageRowProps = {
   fileUrls?: Record<string, string>
   /** A picture or file was pressed: the viewer, or a download. One callback for every row. */
   onOpenFile?: (messageId: string, file: Attachment, trigger: HTMLElement) => void
+  /** Signs a file's address on demand (a voice note being played, M7). Stable. */
+  signFile?: (path: string) => Promise<string>
 }
 
 const NO_URLS: Record<string, string> = {}
+const noAddress = () => Promise.reject(new Error('no address'))
 
 /** One message. Memoized by its props: a new message re-renders one row, not the list (budget 9). */
 export const MessageRow = memo(function MessageRow({
@@ -56,6 +59,7 @@ export const MessageRow = memo(function MessageRow({
   highlighted = false,
   fileUrls,
   onOpenFile,
+  signFile = noAddress,
 }: MessageRowProps) {
   const t = useT()
   const deleted = message.deleted_at !== null
@@ -141,7 +145,12 @@ export const MessageRow = memo(function MessageRow({
           </p>
         )}
         {!deleted && message.attachments?.length ? (
-          <MessageFiles files={message.attachments} urls={fileUrls ?? NO_URLS} onOpen={(file, trigger) => onOpenFile?.(message.id, file, trigger)} />
+          <MessageFiles
+            files={message.attachments}
+            urls={fileUrls ?? NO_URLS}
+            onOpen={(file, trigger) => onOpenFile?.(message.id, file, trigger)}
+            signFile={signFile}
+          />
         ) : null}
         {message.state === 'sending' ? <span className="sr-only">{t('messages.sending')}</span> : null}
         {message.state === 'failed' ? (

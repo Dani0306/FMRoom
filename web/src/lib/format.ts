@@ -89,3 +89,9 @@ export function fileTypeLabel(mimeType: string, fileName: string): string {
   if (mimeType === 'application/pdf') return 'PDF'
   return (extension ?? mimeType.split('/')[1] ?? '').toUpperCase()
 }
+
+/** A length as minutes and seconds: "0:03", "4:59" (M7). */
+export function formatDuration(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000))
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}

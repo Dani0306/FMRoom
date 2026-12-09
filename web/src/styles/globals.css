@@ -152,6 +152,8 @@
   /* M6: a message's pictures (two columns of tiles) and file cards. */
   --picture-grid-width: 20rem;
   --file-card-width: 22rem;
+  /* M7: a voice note's player. */
+  --voice-note-width: 20rem;
   --sheet-width: 24rem;
   --sheet-max-height: 85dvh;
   --menu-min-width: 12rem;
