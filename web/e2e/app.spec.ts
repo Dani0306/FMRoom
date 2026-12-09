@@ -37,10 +37,14 @@ test('the language switch changes a label and is remembered', async ({ page }) =
   await expect(page.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'es')
 
+  // Saved to the profile, which wins when the app opens: the reload waits for the save, or under
+  // load it can cut the save off and come back in Spanish (seen once in M7's full runs).
+  const saved = page.waitForResponse((response) => response.url().includes('/rest/v1/profiles') && response.request().method() === 'PATCH')
   await page.getByRole('radio', { name: 'English' }).click()
 
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   await expect(page.getByRole('radio', { name: 'English' })).toBeChecked()
+  expect((await saved).ok()).toBe(true)
 
   await page.reload()
 

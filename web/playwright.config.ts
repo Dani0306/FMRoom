@@ -21,6 +21,9 @@ export default defineConfig({
       name: 'build',
       testMatch: /build\.spec\.ts/,
       use: { baseURL: 'http://localhost:4173' },
+      // The speed budgets are measured with nothing else running: after every dev test, never beside
+      // one (a Chrome recording audio in the other worker stretched a task past 50 ms, M7).
+      dependencies: ['dev'],
     },
   ],
   webServer: [
