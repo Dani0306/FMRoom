@@ -8,8 +8,10 @@ import { Badge } from './Badge.tsx'
 import { Icon } from './Icon.tsx'
 
 type NavItemProps = {
-  icon: LucideIcon
   label: string
+  /** What leads the row: an icon (a channel), or `leading`, such as a small picture (a person). */
+  icon?: LucideIcon
+  leading?: ReactNode
   /** The link to render, such as a router `<Link to="…" />`. A plain `<a href>` when absent. */
   link?: ReactElement<{ className?: string; children?: ReactNode; 'aria-current'?: 'page' }>
   href?: string
@@ -28,14 +30,14 @@ type NavItemProps = {
  * Purple marks where you are; an ember count asks for you (mentions); a neutral count is
  * news (unread). Every state also carries words for screen readers.
  */
-export function NavItem({ icon, label, link, href, current = false, unread = 0, mentions = 0, muted = false, description }: NavItemProps) {
+export function NavItem({ icon, leading, label, link, href, current = false, unread = 0, mentions = 0, muted = false, description }: NavItemProps) {
   const t = useT()
   const locale = useLocale()
   const loud = !muted && (unread > 0 || mentions > 0)
 
   const children = (
     <>
-      <Icon icon={icon} size="sm" />
+      {leading ?? (icon ? <Icon icon={icon} size="sm" /> : null)}
       <span className="min-w-0 flex-1 truncate">
         {label}
         {description ? <span className="sr-only">, {description}</span> : null}

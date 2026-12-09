@@ -455,9 +455,10 @@ function SidebarRows() {
         <NavItem icon={Lock} label="masters-final" href="#rows" current description="Privado" />
         <NavItem icon={Hash} label="diseno" href="#rows" muted unread={9} mentions={2} />
         <NavItem icon={Hash} label="archivo" href="#rows" muted />
+        <NavItem leading={<Avatar name="Beto Gómez" size="xs" decorative />} label="Beto Gómez" href="#rows" unread={2} />
       </div>
       <p className="text-small text-muted">
-        Read · unread (neutral count) · mention (ember count) · current and private · muted with mentions (quiet dot) · muted.
+        Read · unread (neutral count) · mention (ember count) · current and private · muted with mentions (quiet dot) · muted · a direct message, led by the person's picture.
       </p>
     </Section>
   )

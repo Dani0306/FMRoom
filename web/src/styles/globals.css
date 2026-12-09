@@ -137,6 +137,7 @@
 :root {
   --control-height: 2.75rem; /* 44 px: the touch target */
   --control-height-sm: 2.25rem; /* 36 px drawn; its hit area is still 44 px */
+  --sidebar-width: 18rem;
   --avatar-xs: 1.5rem;
   --avatar-sm: 2rem;
   --avatar-md: 2.5rem;

@@ -149,6 +149,12 @@ describe('NavItem', () => {
     expect(link).not.toHaveTextContent('3 mensajes sin leer')
   })
 
+  it('can be led by a picture instead of an icon (a direct message)', async () => {
+    const { NavItem } = await import('./NavItem.tsx')
+    render(<NavItem leading={<Avatar name="Beto" size="xs" decorative />} label="Beto" href="/c/9" />)
+    expect(screen.getByRole('link', { name: 'Beto' })).toHaveTextContent('BE')
+  })
+
   it('shows unread as a neutral count with words', async () => {
     const { NavItem } = await import('./NavItem.tsx')
     const { Hash } = await import('lucide-react')
