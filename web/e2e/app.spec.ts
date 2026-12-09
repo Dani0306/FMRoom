@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('the app shows its heading with a clean console', async ({ page }) => {
+test('/ goes to Browse while there is no last channel, with a clean console', async ({ page }) => {
   const problems: string[] = []
   page.on('console', (message) => {
     if (message.type() === 'error' || message.type() === 'warning') problems.push(message.text())
@@ -12,15 +12,41 @@ test('the app shows its heading with a clean console', async ({ page }) => {
 
   await page.goto('/')
 
-  await expect(page.getByRole('heading', { level: 1, name: 'FMRoom' })).toBeVisible()
+  await expect(page).toHaveURL(/\/browse$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Explorar canales' })).toBeVisible()
   expect(problems).toEqual([])
+})
+
+test('/ goes back to the last channel opened', async ({ page }) => {
+  await page.goto('/c/some-channel')
+  await expect(page.getByRole('heading', { level: 1, name: 'Canal' })).toBeVisible()
+
+  await page.goto('/')
+
+  await expect(page).toHaveURL(/\/c\/some-channel$/)
+})
+
+test('the language switch changes a label and is remembered', async ({ page }) => {
+  await page.goto('/settings')
+  await expect(page.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es')
+
+  await page.getByRole('button', { name: 'English' }).click()
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
+
+  await page.reload()
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 })
 
 for (const width of [360, 1280]) {
   test(`no sideways scroll at ${width} px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 800 })
-    await page.goto('/')
-    await expect(page.getByRole('heading', { level: 1, name: 'FMRoom' })).toBeVisible()
+    await page.goto('/settings')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

@@ -1,15 +1,33 @@
 import { defineConfig } from '@playwright/test'
 
+// Two servers: the dev server for most flows, and the production build for what only
+// exists there (the service worker). Both use the Google Chrome already installed.
 export default defineConfig({
   testDir: './e2e',
-  use: {
-    baseURL: 'http://localhost:5173',
-    // The Google Chrome already installed on the Mac: no browser download.
-    channel: 'chrome',
-  },
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:5173',
-    reuseExistingServer: true,
-  },
+  use: { channel: 'chrome' },
+  projects: [
+    {
+      name: 'dev',
+      testIgnore: /build\.spec\.ts/,
+      use: { baseURL: 'http://localhost:5173' },
+    },
+    {
+      name: 'build',
+      testMatch: /build\.spec\.ts/,
+      use: { baseURL: 'http://localhost:4173' },
+    },
+  ],
+  webServer: [
+    {
+      command: 'npm run dev',
+      url: 'http://localhost:5173',
+      reuseExistingServer: true,
+    },
+    {
+      command: 'npm run build && npm run preview',
+      url: 'http://localhost:4173',
+      reuseExistingServer: true,
+      timeout: 120_000,
+    },
+  ],
 })
