@@ -5,7 +5,8 @@ export function Mark({ size = 'md', className }: { size?: 'sm' | 'md'; className
   const px = size === 'sm' ? 24 : 32
   return (
     <span className={cx('inline-flex items-center gap-2 font-semibold tracking-tight', size === 'sm' ? 'text-body' : 'text-title', className)}>
-      <img src="/brand/mark-96.webp" alt="" width={px} height={px} className="shrink-0 rounded-control" />
+      {/* At 24 px a contrast-stretched cut reads; the 96 px plate would blur into grey. */}
+      <img src={size === 'sm' ? '/brand/mark-48.webp' : '/brand/mark-96.webp'} alt="" width={px} height={px} className="shrink-0 rounded-control" />
       FMRoom
     </span>
   )

@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { cx } from '@/lib/cx.ts'
 
-export type BadgeTone = 'neutral' | 'action' | 'attention' | 'danger'
+// No purple: purple acts, and a badge never acts. Unread counts are neutral, mentions ember.
+export type BadgeTone = 'neutral' | 'attention' | 'danger'
 
 const tones: Record<BadgeTone, string> = {
   neutral: 'bg-surface-pressed text-text',
-  action: 'bg-action text-on-action',
   // Ember is a fill with black text on it: ember as text on white is only 3.1:1.
   attention: 'bg-attention text-on-attention',
   danger: 'bg-danger text-on-danger',

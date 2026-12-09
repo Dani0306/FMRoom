@@ -25,6 +25,14 @@ export const en: Dictionary = {
   'language.es': 'Español',
   'language.en': 'English',
 
+  'nav.unread.one': '1 unread message',
+  'nav.unread.other': '{count} unread messages',
+  'nav.mentions.one': '1 mention',
+  'nav.mentions.other': '{count} mentions',
+  'nav.muted': 'Muted',
+  'nav.mutedMentions': 'You have mentions here',
+  'nav.private': 'Private',
+
   'common.close': 'Close',
   'common.dismiss': 'Dismiss',
   'common.loading': 'Loading…',

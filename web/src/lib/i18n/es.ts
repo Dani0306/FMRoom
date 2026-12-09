@@ -24,6 +24,14 @@ export const es = {
   'language.es': 'Español',
   'language.en': 'English',
 
+  'nav.unread.one': '1 mensaje sin leer',
+  'nav.unread.other': '{count} mensajes sin leer',
+  'nav.mentions.one': '1 mención',
+  'nav.mentions.other': '{count} menciones',
+  'nav.muted': 'Silenciado',
+  'nav.mutedMentions': 'Tienes menciones aquí',
+  'nav.private': 'Privado',
+
   'common.close': 'Cerrar',
   'common.dismiss': 'Descartar',
   'common.loading': 'Cargando…',

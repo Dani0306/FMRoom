@@ -129,3 +129,55 @@ describe('Dialog', () => {
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 })
+
+describe('NavItem', () => {
+  it('reads a mention count in words and marks the current channel', async () => {
+    const { NavItem } = await import('./NavItem.tsx')
+    const { Hash } = await import('lucide-react')
+    render(<NavItem icon={Hash} label="produccion" href="/c/1" current unread={3} mentions={1} />)
+    const link = screen.getByRole('link', { name: /produccion/ })
+    expect(link).toHaveAttribute('aria-current', 'page')
+    expect(link).toHaveTextContent('1 mención')
+    // A mention outranks the unread count: one count, the one that asks for you.
+    expect(link).not.toHaveTextContent('3 mensajes sin leer')
+  })
+
+  it('shows unread as a neutral count with words', async () => {
+    const { NavItem } = await import('./NavItem.tsx')
+    const { Hash } = await import('lucide-react')
+    render(<NavItem icon={Hash} label="eventos" href="/c/2" unread={4} />)
+    expect(screen.getByRole('link', { name: /eventos/ })).toHaveTextContent('4 mensajes sin leer')
+  })
+
+  it('silences a muted channel but keeps a quiet word for its mentions', async () => {
+    const { NavItem } = await import('./NavItem.tsx')
+    const { Hash } = await import('lucide-react')
+    render(<NavItem icon={Hash} label="diseno" href="/c/3" muted unread={9} mentions={2} />)
+    const link = screen.getByRole('link', { name: /diseno/ })
+    expect(link).not.toHaveTextContent('9')
+    expect(link).toHaveTextContent('Tienes menciones aquí')
+    expect(screen.getByRole('img', { name: 'Silenciado' })).toBeInTheDocument()
+  })
+
+  it('renders inside a given link element, such as a router Link', async () => {
+    const { NavItem } = await import('./NavItem.tsx')
+    const { Hash } = await import('lucide-react')
+    // The link is empty here only because NavItem fills it with the row's content.
+    // oxlint-disable-next-line jsx-a11y/control-has-associated-label
+    render(<NavItem icon={Hash} label="general" link={<a href="/c/4" data-router="yes" />} />)
+    expect(screen.getByRole('link', { name: /general/ })).toHaveAttribute('data-router', 'yes')
+  })
+})
+
+describe('Mention', () => {
+  it('reads as @username, and yours stands out', async () => {
+    const { Mention } = await import('./Mention.tsx')
+    render(
+      <p>
+        <Mention username="caro" /> <Mention username="beto" self />
+      </p>,
+    )
+    expect(screen.getByText('@caro')).toHaveClass('text-action')
+    expect(screen.getByText('@beto')).toHaveClass('bg-attention')
+  })
+})

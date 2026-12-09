@@ -25,7 +25,7 @@ export function Switch({ label, checked, defaultChecked, onCheckedChange, disabl
       >
         <BaseSwitch.Thumb
           className={
-            'size-4.5 rounded-full bg-muted shadow-overlay transition-transform duration-(--duration-fast) ease-out ' +
+            'size-4.5 rounded-full bg-muted transition-transform duration-(--duration-fast) ease-out ' +
             'data-checked:translate-x-4 data-checked:bg-on-action'
           }
         />
