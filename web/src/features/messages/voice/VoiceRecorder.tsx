@@ -155,7 +155,8 @@ export default function VoiceRecorder({ onSend, onClose }: VoiceRecorderProps) {
             <>
               <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-danger motion-safe:animate-pulse" />
               <span role="timer" className="text-small text-text tabular-nums">
-                {t('voice.recording')} {formatDuration(elapsed)}
+                {/* A running clock counts whole seconds, as a stopwatch does. */}
+                {t('voice.recording')} {formatDuration(Math.floor(elapsed / 1000) * 1000)}
               </span>
               {/* The level is for the eyes (it changes 20 times a second); the time is what is read. */}
               <span aria-hidden="true" title={t('voice.level')} className="h-1.5 flex-1 overflow-hidden rounded-full bg-divider">

@@ -143,7 +143,7 @@ export function VoiceNote({ file, signFile }: VoiceNoteProps) {
           ))}
         </span>
       </div>
-      <span className="w-9 shrink-0 text-right text-caption text-muted tabular-nums">{formatDuration(playing || position > 0 ? position : total)}</span>
+      <span className="w-9 shrink-0 text-right text-caption text-muted tabular-nums">{formatDuration(playing || position > 0 ? Math.floor(position / 1000) * 1000 : total)}</span>
       <button
         type="button"
         aria-label={t('voice.speed', { speed: speedLabel })}
