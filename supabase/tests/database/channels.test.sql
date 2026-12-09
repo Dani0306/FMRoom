@@ -234,13 +234,13 @@ reset role;
 -- ---------------------------------------------------------------- Events
 select ok((select count(*) from realtime.messages where topic = 'user:ffffffff-0000-4000-8000-000000000004' and event = 'membership_changed') >= 2, 'a person hears when they join or are added');
 select ok((select count(*) from realtime.messages where topic = 'channel:ccccdddd-0000-4000-8000-000000000002' and event = 'channel_changed') >= 3, 'a channel''s members hear about renames, topics, archiving and member changes');
-create temporary table before_notify as select count(*) as n from realtime.messages where topic = 'user:ffffffff-0000-4000-8000-000000000003';
+create temporary table before_notify as select count(*) as n from realtime.messages where topic = 'user:ffffffff-0000-4000-8000-000000000003' and event <> 'notify_changed';
 grant select on before_notify to authenticated;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"ffffffff-0000-4000-8000-000000000003","role":"authenticated"}', true);
 update public.channel_members set notify = 'none' where channel_id = 'ccccdddd-0000-4000-8000-000000000001' and user_id = 'ffffffff-0000-4000-8000-000000000003';
 reset role;
-select is((select count(*) from realtime.messages where topic = 'user:ffffffff-0000-4000-8000-000000000003'), (select n from before_notify), 'a notification level change is nobody else''s business: no event');
+select is((select count(*) from realtime.messages where topic = 'user:ffffffff-0000-4000-8000-000000000003' and event <> 'notify_changed'), (select n from before_notify), 'a notification level change is nobody else''s business: only notify_changed to the person (O3, notify.test.sql)');
 
 -- ---------------------------------------------------------------- Who receives channel:<id>
 set local role authenticated;

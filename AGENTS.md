@@ -218,7 +218,7 @@ Build to these unless the user changes them.
 - **Task** — `id`, `channel_id`, `title`, `owner_id`, `due_date`, `status` (`todo`, `doing`, `done`), `source_message_id`, `created_by`, `created_at`, `updated_at`, `completed_at`.
 - **Push subscription** — `id`, `user_id`, `endpoint`, `p256dh`, `auth`, `user_agent`, `created_at`.
 - **Functions** — `my_channels()`, `send_message()`, `mark_read()`, `open_dm()`, `search()`.
-- **Topics** — `channel:<channel_id>` (`message_created`, `message_updated`, `task_changed`) and `user:<user_id>` (`membership_changed`, `access_revoked`).
+- **Topics** — `channel:<channel_id>` (`message_created`, `message_updated`, `task_changed`) and `user:<user_id>` (`membership_changed`, `access_revoked`, `read_changed`, `notify_changed`).
 - **Buckets** — `attachments` (private) and `avatars` (public).
 - **Edge Functions** — `invite-member`, `remove-member`, `send-push`.
 
