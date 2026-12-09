@@ -180,13 +180,12 @@ export function MessageList({
           <p className="px-4 pt-6 text-body text-muted">{t('messages.empty')}</p>
         ) : (
           <>
-            {/* Always the same height while there is more to load: showing "loading" must not push
-                the conversation down (budget 7). */}
-            {hasOlder ? (
-              <div ref={top} className="flex h-8 items-center justify-center text-small text-muted">
-                {loadingOlder ? t('messages.loadingOlder') : null}
-              </div>
-            ) : null}
+            {/* Always there, always the same height: showing "loading" must not push the conversation
+                down, and taking the area away once the oldest page arrives moved the whole list up
+                by its height (a short last page, found in M6: budget 7). */}
+            <div ref={top} className="flex h-8 items-center justify-center text-small text-muted">
+              {hasOlder && loadingOlder ? t('messages.loadingOlder') : null}
+            </div>
             <ul className="flex flex-col">
               {items.map((item) => {
                 if (item.kind === 'day') {
