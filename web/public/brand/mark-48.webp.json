@@ -1,0 +1,4 @@
+{
+  "prompt": "Sourced, not generated: FMR's own logo (the forestmr project, public/brand/logo.png, 1254 px vinyl record). Center 36% crop, monogram cut out by brightness with ffmpeg geq (luminance key; a circle only removes the label ring), saved as web/scripts/monogram.png, then drawn on forge black #0B0B0D by web/scripts/render-icons.ts with the installed Chrome. For 24 px use: the cut's contrast stretched with ffmpeg colorlevels (min 0.18, max 0.82) into web/scripts/monogram-small.png, drawn at 98% of a 48 px tile.",
+  "createdAt": "2026-12-09T03:57:07.706Z"
+}
