@@ -199,7 +199,9 @@
       "http://localhost:5173/reset-password"
     ],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
-    "jwt_expiry": 3600,
+    // FMRoom: 5 minutes (A6). Realtime re-checks a socket only on join or a new token, so this is how
+    // long a removed person's held socket can keep listening. 5 minutes is the floor Supabase advises.
+    "jwt_expiry": 300,
     // JWT issuer URL. If not set, defaults to auth.external_url.
     // "jwt_issuer": "",
     // Path to JWT signing key. DO NOT commit your signing keys file to git.

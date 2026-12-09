@@ -51,9 +51,11 @@ select throws_ok($$insert into realtime.messages (payload, event, topic, private
   values ('{}', 'profile_changed', 'directory', true, 'broadcast')$$, '42501', null,
   'an active person cannot send on directory');
 
-select set_config('realtime.topic', 'user:dddddddd-0000-4000-8000-000000000001', true);
-select is((select count(*)::int from realtime.messages where topic = 'directory'), 0,
-  'the directory policy opens nothing on another topic');
+-- Policies answer "may this person join the topic being joined" (realtime.topic()), as Realtime
+-- asks it; another person's user topic is a topic A may not join.
+select set_config('realtime.topic', 'user:dddddddd-0000-4000-8000-000000000002', true);
+select is((select count(*)::int from realtime.messages), 0,
+  'the directory policy opens no other topic');
 select set_config('realtime.topic', 'directory', true);
 
 select set_config('request.jwt.claims', '{"sub":"dddddddd-0000-4000-8000-000000000002","role":"authenticated"}', true);
