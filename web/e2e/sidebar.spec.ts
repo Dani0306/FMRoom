@@ -11,7 +11,9 @@ const channelLinks = (page: Page) => sidebar(page).getByRole('region', { name: '
 test('C2: the seeded channels show, from one request', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await signIn(page, { who: 'ana', next: `/c/${CHANNELS.general}` })
-  await expect(channelLinks(page)).toHaveText(['general', 'produccion', 'direccion, Privado'])
+  // By last activity: direccion has no message (its join time counts), produccion's newest is
+  // 2 hours old, general's 46 hours (supabase/seed.sql).
+  await expect(channelLinks(page)).toHaveText(['direccion, Privado', 'produccion', 'general'])
   const directMessages = sidebar(page).getByRole('region', { name: 'Mensajes directos' }).getByRole('link')
   await expect(directMessages).toHaveCount(1)
   await expect(directMessages).toHaveAccessibleName('Beto')
@@ -66,7 +68,7 @@ test('a private channel: its lock for a member, nothing for anyone else', async 
 
   const beto = await (await browser.newContext()).newPage()
   await signIn(beto, { who: 'beto', next: `/c/${CHANNELS.general}` })
-  await expect(channelLinks(beto)).toHaveText(['general', 'produccion'])
+  await expect(channelLinks(beto)).toHaveText(['produccion', 'general'])
   await beto.goto(`/c/${CHANNELS.direccion}`)
   await expect(beto.getByText('Este canal no existe o no estás en él.')).toBeVisible()
   await beto.getByRole('main').getByRole('link', { name: 'Explorar canales' }).click()
@@ -76,7 +78,7 @@ test('a private channel: its lock for a member, nothing for anyone else', async 
 test('added to a channel elsewhere, it appears without a reload; removed, it goes', async ({ page }) => {
   const listening = joinedTopic(page, 'realtime:user:22222222')
   await signIn(page, { who: 'beto', next: `/c/${CHANNELS.general}` })
-  await expect(channelLinks(page)).toHaveText(['general', 'produccion'])
+  await expect(channelLinks(page)).toHaveText(['produccion', 'general'])
   await listening
 
   const ana = await tokenFor(PEOPLE.ana)
