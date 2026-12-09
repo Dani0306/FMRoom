@@ -37,3 +37,12 @@ export async function getBrowse(): Promise<BrowseChannel[]> {
   if (error) throw error
   return data
 }
+
+export type ChannelMember = Pick<Database['public']['Tables']['channel_members']['Row'], 'user_id' | 'role' | 'joined_at'>
+
+/** Who is in a channel, with their role: one request when the member panel opens. */
+export async function getChannelMembers(channelId: string): Promise<ChannelMember[]> {
+  const { data, error } = await supabase.from('channel_members').select('user_id, role, joined_at').eq('channel_id', channelId)
+  if (error) throw error
+  return data
+}

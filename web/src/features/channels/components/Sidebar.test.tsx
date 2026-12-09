@@ -93,9 +93,17 @@ describe('ChannelHeader', () => {
     expect(screen.getByText('Solo dirección')).toBeInTheDocument()
   })
 
-  it('says how many are in a channel, and not for a direct message', async () => {
-    await withRouter(<ChannelHeader name="general" kind="public" topic={null} memberCount={3} />)
-    expect(screen.getByText('3 miembros')).toBeInTheDocument()
+  it('says how many are in a channel, as the button that opens the members', async () => {
+    const onOpenMembers = vi.fn()
+    await withRouter(<ChannelHeader name="general" kind="public" topic={null} memberCount={3} onOpenMembers={onOpenMembers} />)
+    await userEvent.click(screen.getByRole('button', { name: '3 miembros' }))
+    expect(onOpenMembers).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: 'Ajustes del canal' })).not.toBeInTheDocument()
+  })
+
+  it('shows the settings button only when given one', async () => {
+    await withRouter(<ChannelHeader name="general" kind="public" topic={null} memberCount={3} onOpenSettings={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Ajustes del canal' })).toBeInTheDocument()
   })
 
   it('has no member count for a direct message', async () => {

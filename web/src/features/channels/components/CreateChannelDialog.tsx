@@ -121,7 +121,8 @@ export function CreateChannelDialog({ open, onOpenChange, checkName, onCreate, r
           <Button variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>
             {t('common.cancel')}
           </Button>
-          <Button type="submit" loading={pending}>
+          {/* Busy while a public name is being checked: a press then would do nothing. */}
+          <Button type="submit" loading={pending || waiting}>
             {t('channel.create.submit')}
           </Button>
         </div>

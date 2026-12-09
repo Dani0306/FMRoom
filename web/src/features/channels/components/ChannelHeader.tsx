@@ -1,8 +1,11 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, Hash, Lock, Users } from 'lucide-react'
+import { ArrowLeft, Hash, Lock, Settings, Users } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar.tsx'
+import { Button } from '@/components/ui/Button.tsx'
 import { Icon } from '@/components/ui/Icon.tsx'
+import { IconButton } from '@/components/ui/IconButton.tsx'
 import { IconLink } from '@/components/ui/IconLink.tsx'
+import type { Ref } from 'react'
 import { pluralForm } from '@/lib/format.ts'
 import { useLocale, useT } from '@/lib/i18n/index.ts'
 
@@ -13,12 +16,27 @@ type ChannelHeaderProps = {
   topic: string | null
   /** A direct message's other person, for their picture. */
   personAvatarUrl?: string | null
-  /** How many are in it (channels only). C5 makes this the button that opens the list. */
+  /** How many are in it (channels only): the button that opens the member panel. */
   memberCount?: number
+  onOpenMembers?: () => void
+  /** Only for those who may change the channel. */
+  onOpenSettings?: () => void
+  membersButtonRef?: Ref<HTMLButtonElement>
+  settingsButtonRef?: Ref<HTMLButtonElement>
 }
 
 /** The conversation's top: on a phone a way back to the list; then what this channel is. */
-export function ChannelHeader({ name, kind, topic, personAvatarUrl = null, memberCount }: ChannelHeaderProps) {
+export function ChannelHeader({
+  name,
+  kind,
+  topic,
+  personAvatarUrl = null,
+  memberCount,
+  onOpenMembers,
+  onOpenSettings,
+  membersButtonRef,
+  settingsButtonRef,
+}: ChannelHeaderProps) {
   const t = useT()
   const locale = useLocale()
   return (
@@ -36,10 +54,22 @@ export function ChannelHeader({ name, kind, topic, personAvatarUrl = null, membe
         {topic ? <p className="truncate text-small text-muted">{topic}</p> : null}
       </div>
       {kind !== 'dm' && memberCount !== undefined ? (
-        <span className="flex shrink-0 items-center gap-1 text-small text-muted">
-          <Icon icon={Users} size="sm" />
-          {t(`channel.members.${pluralForm(locale, memberCount)}`, { count: memberCount })}
-        </span>
+        <Button
+          ref={membersButtonRef}
+          variant="ghost"
+          size="sm"
+          icon={Users}
+          className="text-muted"
+          // On a phone only the number shows, leaving the name its room; the name read is always whole.
+          aria-label={t(`channel.members.${pluralForm(locale, memberCount)}`, { count: memberCount })}
+          onClick={onOpenMembers}
+        >
+          <span className="tabular-nums md:hidden">{memberCount}</span>
+          <span className="hidden md:inline">{t(`channel.members.${pluralForm(locale, memberCount)}`, { count: memberCount })}</span>
+        </Button>
+      ) : null}
+      {kind !== 'dm' && onOpenSettings ? (
+        <IconButton ref={settingsButtonRef} icon={Settings} label={t('channel.settings')} size="sm" onClick={onOpenSettings} />
       ) : null}
     </header>
   )

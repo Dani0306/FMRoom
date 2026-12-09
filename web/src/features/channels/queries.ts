@@ -1,10 +1,10 @@
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { listen, onResync } from '@/lib/realtime.ts'
-import { getBrowse, getMyChannels, type BrowseChannel, type MyChannel } from './api.ts'
+import { getBrowse, getChannelMembers, getMyChannels, type BrowseChannel, type ChannelMember, type MyChannel } from './api.ts'
 import { topicsToJoin } from './sidebar.ts'
 
-export type { BrowseChannel, MyChannel }
+export type { BrowseChannel, ChannelMember, MyChannel }
 
 // Painted from the device at once (the persisted cache), then refreshed by one request.
 // Fresh for 30 s: the focus event that comes with opening or reloading the page must not ask a
@@ -16,6 +16,14 @@ export const browseQuery = queryOptions({ queryKey: ['channels', 'browse'], quer
 
 export function useBrowse() {
   return useQuery(browseQuery)
+}
+
+/** Who is in a channel: asked when its member panel opens, refreshed by `channel_changed`. */
+export const channelMembersQuery = (channelId: string) =>
+  queryOptions({ queryKey: ['channels', channelId, 'members'], queryFn: () => getChannelMembers(channelId) })
+
+export function useChannelMembers(channelId: string, enabled: boolean) {
+  return useQuery({ ...channelMembersQuery(channelId), enabled })
 }
 
 export function useMyChannels(options: { enabled?: boolean } = {}) {
@@ -55,7 +63,16 @@ export function useChannelTopics(client: QueryClient, channels: MyChannel[] | un
       }
     }
     for (const id of wanted) {
-      if (!joined.current.has(id)) joined.current.set(id, listen(`channel:${id}`, 'channel_changed', () => refresh(client)))
+      if (!joined.current.has(id)) {
+        joined.current.set(
+          id,
+          listen(`channel:${id}`, 'channel_changed', () => {
+            refresh(client)
+            // An open member panel follows too (only fetched if it is on screen).
+            void client.invalidateQueries({ queryKey: ['channels', id, 'members'] }, { cancelRefetch: false })
+          }),
+        )
+      }
     }
   }, [key, client])
 

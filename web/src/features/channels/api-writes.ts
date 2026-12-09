@@ -89,3 +89,52 @@ export function joinedRow(channel: BrowseChannel, now: Date): MyChannel {
     mention_count: 0,
   }
 }
+
+// --- Members and settings (C5). The policies and triggers decide; these only ask. ---
+
+export type ChannelActionErrorKind = 'last_admin' | 'taken' | 'refused' | 'network' | 'unknown'
+
+export class ChannelActionFailed extends Error {
+  readonly kind: ChannelActionErrorKind
+  constructor(kind: ChannelActionErrorKind) {
+    super(`Channel action failed: ${kind}`)
+    this.kind = kind
+  }
+}
+
+function fail(error: { code?: string; hint?: string | null; message: string }): never {
+  if (error.hint === 'last_channel_admin') throw new ChannelActionFailed('last_admin')
+  if (error.code === '23505') throw new ChannelActionFailed('taken')
+  if (error.code === '42501') throw new ChannelActionFailed('refused')
+  if (error.message.includes('Failed to fetch')) throw new ChannelActionFailed('network')
+  throw new ChannelActionFailed('unknown')
+}
+
+export async function addToChannel(channelId: string, userId: string): Promise<void> {
+  const { error } = await supabase.from('channel_members').insert({ channel_id: channelId, user_id: userId })
+  if (error) fail(error)
+}
+
+/** Removes a person, or me (leaving). */
+export async function removeFromChannel(channelId: string, userId: string): Promise<void> {
+  const { error } = await supabase.from('channel_members').delete().eq('channel_id', channelId).eq('user_id', userId)
+  if (error) fail(error)
+}
+
+export async function setChannelRole(channelId: string, userId: string, role: 'admin' | 'member'): Promise<void> {
+  const { error } = await supabase.from('channel_members').update({ role }).eq('channel_id', channelId).eq('user_id', userId)
+  if (error) fail(error)
+}
+
+export type ChannelChanges = { name: string; topic: string | null; kind: 'public' | 'private' }
+
+export async function updateChannel(channelId: string, changes: ChannelChanges): Promise<void> {
+  const { error } = await supabase.from('channels').update(changes).eq('id', channelId)
+  if (error) fail(error)
+}
+
+/** Archives: the database stamps its own time whatever is sent (C1). */
+export async function archiveChannel(channelId: string): Promise<void> {
+  const { error } = await supabase.from('channels').update({ archived_at: new Date().toISOString() }).eq('id', channelId)
+  if (error) fail(error)
+}
