@@ -66,7 +66,7 @@ The app is a chat and nothing else. Keep it quiet, fast and obvious.
 - **Nothing moves under the finger.** Pictures, voice notes and avatars reserve their space from stored sizes. Older messages load above without shifting what is being read.
 - **Tokens only.** Every color, font, radius and shadow is a CSS variable in `globals.css`, connected to Tailwind's theme. No raw hex and no arbitrary values inside components. Tailwind's default colors, radii, shadows and text sizes are removed, so `bg-red-500` or `text-sm` produces no CSS: use the system's names.
 - **Do not fight a component's own class.** Passing `p-0` to a component that sets `p-4` is settled by the order of the generated CSS, not by you. Use the component's prop or add one.
-- **Every word comes from the dictionaries.** No user-facing string is written in a component, a hook or a toast call: use `t('key')`. That includes `aria-label`, `title`, `placeholder`, error messages and notification text. Dates, numbers, sizes and plurals go through `lib/format.ts`, which uses `Intl` with the person's language.
+- **Every word comes from the dictionaries.** No user-facing string is written in a component, a hook or a toast call: use `t('key')` from `useT()`. The one exception is what the browser reads before any code runs: the web app manifest in `vite.config.ts` and the `<title>` and description in `index.html`, which are in Spanish, the default. That includes `aria-label`, `title`, `placeholder`, error messages and notification text. Dates, numbers, sizes and plurals go through `lib/format.ts`, which uses `Intl` with the person's language.
 - **Labels for fixed values come from one place:** the helpers in `lib/format.ts` (`taskStatusLabel()`, `notifyLabel()`, `channelRoleLabel()` and the like), which read the dictionaries. Never re-derive a label or a status-to-style rule inline.
 - **Components are presentational.** They take data and callbacks through props and never import the Supabase client or call `fetch`. Data lives in each feature's `queries.ts`.
 - **Keep the focus somewhere.** When a control disappears because it was pressed (Delete, Remove, Discard), or a dialog or sheet closes, move the focus to what opened it or to the nearest heading with `tabIndex={-1}`. Focus left on `<body>` sends a keyboard user back to the top.
@@ -287,6 +287,7 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 
 **The cache**
 
+- **A missing session is not a sign-out.** Started offline with an expired token, supabase-js emits `INITIAL_SESSION` with no session although the person is still signed in (its refresh failed on the network). `decideOwner()` in `lib/query.ts` therefore empties the cache only on `SIGNED_OUT` (also sent when a refresh is refused for good) or when a different person's id appears. Do not "simplify" it to clear on any missing session.
 - **A persisted cache is someone's private messages on a device.** Empty it on sign-out, on `access_revoked`, and when the signed-in id differs from the one that wrote it.
 - **A persisted cache outlives a deploy.** Give the persister a version key and change it when a cached shape changes, or an old shape crashes the new code.
 - **Signed file addresses expire.** Never persist them as if they were data; ask again when one is needed and has run out.
@@ -294,6 +295,8 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 
 **Service worker and installation**
 
+- **A page is controlled by the worker only from its next load.** The worker does not claim open pages, so a test waits for `navigator.serviceWorker.ready`, reloads once, and only then cuts the network.
+- **Icons are drawn, not designed.** `web/scripts/icon.svg` is the source; `node scripts/render-icons.ts` (from `web/`) redraws every PNG in `public/` with the installed Chrome. D1 replaces the SVG and runs it again.
 - **A service worker needs HTTPS or `localhost`.** The app opened on a phone at `http://192.168.x.x:5173` has no service worker and no push. Phones are tested against the deployed build.
 - **Test the worker on the production build** (`npm run build`, `npm run preview`). Keep it off in `npm run dev`, or it serves yesterday's files.
 - **A new worker waits behind open tabs.** A deploy is not live for a person until they reload. Show "Update available"; never swap the app under someone who is typing.
@@ -325,6 +328,8 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 
 **Speed**
 
+- **Budget 1 is read from Vite's build manifest** (`dist/.vite/manifest.json`, `build.manifest: true`). `.size-limit.js` adds up the entry and the channel page's chunk with their static imports. If the channel route's file is renamed, change the key in `.size-limit.js`, or the check fails with "Not in the build manifest".
+- **Two build warnings are expected:** Vite's "chunks larger than 500 kB" (minified, before gzip; the size check is the real guard) and the PWA plugin's "`inlineDynamicImports` is deprecated" from its own worker build.
 - **The dev server tells you nothing about speed.** Measure the production build, throttled.
 - **One import can break the budget.** A whole-library import (`import * as`, a barrel file, a date library) lands in the entry chunk. Run `npm run size` before committing a new import.
 - **Everything behind a press is lazy:** the emoji of a future picker, the recorder, the image viewer, the admin page, search, tasks, settings.
@@ -335,6 +340,9 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 
 **Tooling**
 
+- **`src/routeTree.gen.ts` is generated by the router plugin** when `npm run dev` or `npm run build` runs, and committed, because `npm run typecheck` runs without Vite. After adding or renaming a route, run one of the two before the type check. Route files export `Route` and keep their component private: that is what makes each page its own chunk, and `.oxlintrc.json` turns `only-export-components` off for `src/routes/` for that reason.
+- **The Playwright `build` project serves the production build on port 4173,** and both servers are reused if already running. A stale preview from an earlier session would be tested as if it were new: stop it first after changing the app.
+- **`npm audit` reports moderate issues in `workbox-build`'s `glob` and `minimatch`.** It is a build-time tool that reads only our own file patterns and never ships. `npm audit fix --force` would downgrade `vite-plugin-pwa`; do not run it.
 - **The Supabase CLI changes between versions.** Confirm a command with `--help` before writing it into a script or this file. Create migration files with `supabase migration new`, never by inventing a file name.
 - **A committed migration is never edited.** Add a new one. `supabase db reset` must rebuild everything from zero at any commit.
 - **`VITE_` variables are read at build time and shipped to the browser.** Restart `npm run dev` after editing `.env.local`.

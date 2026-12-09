@@ -132,3 +132,12 @@ From `web/`: `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `
 3. Back online, open `/settings`, press English: the heading turns to "Settings". Reload: still English.
 4. Stop the preview, change any word in `src/lib/i18n/es.ts`, `npm run build && npm run preview` again, then reload the open tab: "Hay una nueva versión" appears; press Reload: the new word shows.
 5. `npm run size`: the entry JavaScript under 180 kB and the numbers printed.
+
+## Changes made during the build
+
+- **The cache-owner rule** empties the cache only on `SIGNED_OUT` or a different person's id, never on a merely missing session: supabase-js emits `INITIAL_SESSION` with no session when it starts offline with an expired token (read in `GoTrueClient.js`, `_emitInitialSession`).
+- **Budget 1, confirmed by the owner at 220 kB,** now counts the channel page's chunk too. `.size-limit.js` reads Vite's build manifest (`build.manifest: true`) instead of `index.html`, and adds up the entry and `src/routes/c.$channelId.tsx?tsr-split=component` with their static imports. The manifest is not precached by the worker.
+- **Lint:** `only-export-components` is off for `src/routes/` (TanStack keeps route components private on purpose), and `jsx-a11y/prefer-tag-over-role` is off (`role="status"` is the reliable pattern for the update notice; `<output>` is not announced reliably).
+- **Budget 4's first reading** was taken with Chrome's own throttling through Playwright (Fast 4G, 4× CPU, cold, 5 runs), not Lighthouse, which is not installed.
+- **The offline test was seen failing on purpose:** the same steps against the dev server, with no worker, fail with `ERR_INTERNET_DISCONNECTED`.
+- The deletion of `.size-limit.json` landed in the prompt's commit, because it was staged first.
