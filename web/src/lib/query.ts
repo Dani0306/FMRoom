@@ -28,6 +28,16 @@ export const persister = createAsyncStoragePersister({
 
 export const persistOptions = { persister, maxAge: WEEK, buster: CACHE_VERSION }
 
+/**
+ * Called once the device's copy is back in memory. That copy can be older than what the screen
+ * showed before closing (it is written about once a second), and the world may have moved while
+ * the app was closed: every query asks again, once. Shown at once, refreshed quietly. Without
+ * this, a query with a `staleTime` restored within that time would never ask (found in C3).
+ */
+export function afterRestore(): Promise<void> {
+  return queryClient.invalidateQueries(undefined, { cancelRefetch: false })
+}
+
 /** Empties everything this device keeps about the signed-in person. */
 export async function clearLocalData(): Promise<void> {
   queryClient.clear()

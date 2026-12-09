@@ -20,11 +20,21 @@ const DIRECTORY_COLUMNS = 'id, username, display_name, avatar_path, role, status
 const PEOPLE_COLUMNS = 'id, email, username, display_name, avatar_path, role, status'
 export type CompanyRole = Database['public']['Enums']['company_role']
 
-/** The signed-in person's own profile, or null when they cannot read it (invited, removed). */
+export class SignedOut extends Error {
+  constructor() {
+    super('No session')
+  }
+}
+
+/**
+ * My own profile, or null when I cannot read it (invited, removed). With no session at all it
+ * throws instead: a tab that is signing out can still ask for a moment, and a `null` cached
+ * then would be taken, after the next sign-in, as "not active" (found in C3).
+ */
 export async function getMyProfile(): Promise<MyProfile | null> {
   const { data: auth } = await supabase.auth.getSession()
   const id = auth.session?.user.id
-  if (!id) return null
+  if (!id) throw new SignedOut()
   const { data, error } = await supabase
     .from('profiles')
     .select(MY_PROFILE_COLUMNS)
