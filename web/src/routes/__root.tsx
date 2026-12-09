@@ -1,8 +1,9 @@
-import { createRootRoute, Link, Outlet } from '@tanstack/react-router'
-import { lazy, Suspense } from 'react'
+import { createRootRoute, Link, Outlet, useRouter } from '@tanstack/react-router'
+import { lazy, Suspense, useEffect } from 'react'
 import { PagePlaceholder } from '@/components/PagePlaceholder.tsx'
 import { TooltipProvider } from '@/components/ui/Tooltip.tsx'
 import { UpdatePrompt } from '@/components/UpdatePrompt.tsx'
+import { onAuthEvent, takeDeliberateSignOut } from '@/features/auth/api.ts'
 import { useT } from '@/lib/i18n/index.ts'
 
 // Toasts are drawn by a lazy chunk: nothing needs them before the first screen is up.
@@ -11,6 +12,21 @@ const Toaster = lazy(() => import('@/components/ui/Toast.tsx'))
 export const Route = createRootRoute({ component: Root, notFoundComponent: NotFound })
 
 function Root() {
+  const router = useRouter()
+
+  // When the session ends: this tab's own Sign out goes to a plain /login; any other end
+  // (sign-out in another tab, a refresh refused for good) re-runs the guards, which send the
+  // person to /login and keep the page they were on.
+  useEffect(
+    () =>
+      onAuthEvent((event) => {
+        if (event !== 'SIGNED_OUT') return
+        if (takeDeliberateSignOut()) void router.navigate({ to: '/login', replace: true })
+        else void router.invalidate()
+      }),
+    [router],
+  )
+
   return (
     <TooltipProvider>
       <UpdatePrompt />

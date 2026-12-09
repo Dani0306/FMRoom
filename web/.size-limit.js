@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 
 const manifest = JSON.parse(readFileSync('dist/.vite/manifest.json', 'utf8'))
-const FIRST_SCREEN = ['index.html', 'src/routes/c.$channelId.tsx?tsr-split=component']
+const FIRST_SCREEN = ['index.html', 'src/routes/_app.c.$channelId.tsx?tsr-split=component']
 
 const files = new Set()
 const visit = (key) => {
