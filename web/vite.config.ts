@@ -20,6 +20,8 @@ export default defineConfig({
       // A new version waits for the person to press Reload (see UpdatePrompt).
       registerType: 'prompt',
       injectRegister: false,
+      // The browser fetches install icons itself; the worker does not need to keep them.
+      includeManifestIcons: false,
       // Off in `npm run dev`: a worker there would serve yesterday's files.
       devOptions: { enabled: false },
       // The manifest is read before any code runs, so it cannot use the dictionaries:
@@ -43,6 +45,7 @@ export default defineConfig({
       },
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,webp,webmanifest}'],
+        globIgnores: ['pwa-*.png', 'maskable-*.png', 'apple-touch-icon-*.png'],
       },
     }),
   ],
