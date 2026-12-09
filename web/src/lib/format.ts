@@ -25,3 +25,45 @@ export function profileStatusLabel(status: 'invited' | 'active' | 'removed'): Ke
 export function channelKindLabel(kind: 'public' | 'private'): Key {
   return kind === 'public' ? 'channel.kind.public' : 'channel.kind.private'
 }
+
+// --- Times and days (M2) ---
+
+const timeFormats = new Map<Locale, Intl.DateTimeFormat>()
+const dayFormats = new Map<string, Intl.DateTimeFormat>()
+
+/** A message's time of day, in the person's language (14:05, or 2:05 PM). */
+export function formatTime(iso: string, locale: Locale): string {
+  let format = timeFormats.get(locale)
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' })
+    timeFormats.set(locale, format)
+  }
+  return format.format(new Date(iso))
+}
+
+/** The local calendar day of a moment, as YYYY-MM-DD (the device's time zone). */
+export function dayKey(iso: string | Date): string {
+  const date = typeof iso === 'string' ? new Date(iso) : iso
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+/**
+ * A day separator: 'today' or 'yesterday' for the caller to translate, or the date written out
+ * in the person's language (with the year only when it is not this year).
+ */
+export function dayLabel(iso: string, now: Date, locale: Locale): { relative: 'today' | 'yesterday' } | { text: string } {
+  const key = dayKey(iso)
+  if (key === dayKey(now)) return { relative: 'today' }
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  if (key === dayKey(yesterday)) return { relative: 'yesterday' }
+  const date = new Date(iso)
+  const withYear = date.getFullYear() !== now.getFullYear()
+  const cacheKey = `${locale}:${withYear}`
+  let format = dayFormats.get(cacheKey)
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', ...(withYear ? { year: 'numeric' } : {}) })
+    dayFormats.set(cacheKey, format)
+  }
+  return { text: format.format(date) }
+}

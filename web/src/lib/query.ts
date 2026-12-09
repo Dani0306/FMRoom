@@ -2,12 +2,13 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import { QueryClient } from '@tanstack/react-query'
 import type { AuthChangeEvent, SupabaseClient } from '@supabase/supabase-js'
 import { del, get, set } from 'idb-keyval'
+import { clearDrafts } from '@/lib/drafts.ts'
 import { clearLastChannel } from '@/lib/last-channel.ts'
 
 const WEEK = 7 * 24 * 60 * 60 * 1000
 
 /** Raise this whenever the shape of anything cached changes: old caches are then discarded. */
-export const CACHE_VERSION = 'v1'
+export const CACHE_VERSION = 'v2'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,7 +25,27 @@ export const persister = createAsyncStoragePersister({
     setItem: (key, value) => set(key, value),
     removeItem: (key) => del(key),
   },
+  // A channel's messages are kept on the device as its newest page only: reopening paints the
+  // newest 50 at once, and the stored cache stays small however far back someone scrolled (M2).
+  serialize: (client) => JSON.stringify(keepNewestPages(client)),
 })
+
+type Persisted = Parameters<NonNullable<Parameters<typeof createAsyncStoragePersister>[0]['serialize']>>[0]
+
+/** Every `['messages', channelId]` infinite query cut to its first (newest) page. */
+export function keepNewestPages(client: Persisted): Persisted {
+  return {
+    ...client,
+    clientState: {
+      ...client.clientState,
+      queries: client.clientState.queries.map((query) => {
+        const data = query.state.data as { pages?: unknown[]; pageParams?: unknown[] } | undefined
+        if (query.queryKey[0] !== 'messages' || !data?.pages || !data.pageParams) return query
+        return { ...query, state: { ...query.state, data: { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) } } }
+      }),
+    },
+  }
+}
 
 export const persistOptions = { persister, maxAge: WEEK, buster: CACHE_VERSION }
 
@@ -42,6 +63,7 @@ export function afterRestore(): Promise<void> {
 export async function clearLocalData(): Promise<void> {
   queryClient.clear()
   clearLastChannel()
+  clearDrafts()
   await persister.removeClient()
 }
 
