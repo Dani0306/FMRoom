@@ -1,5 +1,7 @@
-import { SendHorizontal } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Check, Pencil, SendHorizontal } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Button } from '@/components/ui/Button.tsx'
+import { Icon } from '@/components/ui/Icon.tsx'
 import { IconButton } from '@/components/ui/IconButton.tsx'
 import { fieldBase } from '@/components/ui/Input.tsx'
 import { cx } from '@/lib/cx.ts'
@@ -14,13 +16,19 @@ type ComposerProps = {
   initialDraft: string
   onDraftChange: (text: string) => void
   onSend: (body: string) => void
+  /**
+   * Editing one of my messages (M4): `initialDraft` is its text, the button saves, and Escape or
+   * Cancelar gives up. The parent keys the composer by what it edits, so leaving brings the draft back.
+   */
+  editing?: boolean
+  onCancelEdit?: () => void
 }
 
 /**
  * Where a message is written. Grows to six lines, then scrolls. With a keyboard, Enter sends and
  * Shift+Enter breaks the line; on a phone Enter breaks the line and the button sends.
  */
-export function Composer({ channelName, toPerson = false, initialDraft, onDraftChange, onSend }: ComposerProps) {
+export function Composer({ channelName, toPerson = false, initialDraft, onDraftChange, onSend, editing = false, onCancelEdit }: ComposerProps) {
   const t = useT()
   const [text, setText] = useState(initialDraft)
   const field = useRef<HTMLTextAreaElement>(null)
@@ -34,6 +42,14 @@ export function Composer({ channelName, toPerson = false, initialDraft, onDraftC
     // scrollHeight leaves the border out; without it the field always overflows by 2 px.
     element.style.height = `${element.scrollHeight + element.offsetHeight - element.clientHeight}px`
   }, [text])
+
+  // Editing starts here: the field has the message, the caret at its end.
+  useEffect(() => {
+    const element = field.current
+    if (!editing || !element) return
+    element.focus()
+    element.setSelectionRange(element.value.length, element.value.length)
+  }, [editing])
 
   function change(next: string) {
     setText(next)
@@ -53,28 +69,48 @@ export function Composer({ channelName, toPerson = false, initialDraft, onDraftC
     if (event.key === 'Enter' && !event.shiftKey && !phone && !event.nativeEvent.isComposing) {
       event.preventDefault()
       send()
+    } else if (event.key === 'Escape' && editing) {
+      event.preventDefault()
+      onCancelEdit?.()
     }
   }
 
   return (
     <form
-      className="flex shrink-0 items-end gap-2 border-t border-divider bg-surface px-3 py-2"
+      className="flex shrink-0 flex-col gap-1.5 border-t border-divider bg-surface px-3 py-2"
       onSubmit={(event: FormEvent) => {
         event.preventDefault()
         send()
       }}
     >
-      <textarea
-        ref={field}
-        rows={1}
-        aria-label={t('composer.label')}
-        placeholder={t(toPerson ? 'composer.placeholderDm' : 'composer.placeholder', { name: channelName })}
-        value={text}
-        onChange={(event) => change(event.target.value)}
-        onKeyDown={onKeyDown}
-        className={cx(fieldBase, 'max-h-(--composer-max-height) min-h-(--control-height) flex-1 resize-none overflow-y-auto py-2.5')}
-      />
-      <IconButton type="submit" icon={SendHorizontal} label={t('composer.send')} variant="primary" disabled={!text.trim()} />
+      {editing ? (
+        <div className="flex items-center gap-2 text-small text-muted">
+          <Icon icon={Pencil} size="sm" />
+          <span className="flex-1">{t('composer.editing')}</span>
+          <Button variant="ghost" size="sm" onClick={onCancelEdit}>
+            {t('common.cancel')}
+          </Button>
+        </div>
+      ) : null}
+      <div className="flex items-end gap-2">
+        <textarea
+          ref={field}
+          rows={1}
+          aria-label={t('composer.label')}
+          placeholder={t(toPerson ? 'composer.placeholderDm' : 'composer.placeholder', { name: channelName })}
+          value={text}
+          onChange={(event) => change(event.target.value)}
+          onKeyDown={onKeyDown}
+          className={cx(fieldBase, 'max-h-(--composer-max-height) min-h-(--control-height) flex-1 resize-none overflow-y-auto py-2.5')}
+        />
+        <IconButton
+          type="submit"
+          icon={editing ? Check : SendHorizontal}
+          label={t(editing ? 'composer.save' : 'composer.send')}
+          variant="primary"
+          disabled={!text.trim()}
+        />
+      </div>
     </form>
   )
 }

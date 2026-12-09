@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Archive, WifiOff } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/components/ui/Icon.tsx'
+import { showToast } from '@/components/ui/toast-manager.ts'
 import { InlineAlert } from '@/components/ui/InlineAlert.tsx'
 import { Skeleton } from '@/components/ui/Skeleton.tsx'
 import type { PanelView } from '@/features/channels/channel-panel.tsx'
@@ -13,7 +14,9 @@ import { Composer } from '@/features/messages/components/Composer.tsx'
 import { MessageList } from '@/features/messages/components/MessageList.tsx'
 import type { Author } from '@/features/messages/components/MessageRow.tsx'
 import { toListItems } from '@/features/messages/group.ts'
-import { useSending } from '@/features/messages/mutations.ts'
+import { messageActions } from '@/features/messages/actions.ts'
+import type { Message } from '@/features/messages/api.ts'
+import { useChanges, useSending } from '@/features/messages/mutations.ts'
 import { useMessages, useOutbox } from '@/features/messages/queries.ts'
 import { mergeForDisplay } from '@/features/messages/thread.ts'
 import { getDraft, setDraft } from '@/lib/drafts.ts'
@@ -27,6 +30,9 @@ export const Route = createFileRoute('/_app/c/$channelId')({ component: ChannelP
 const ChannelPanel = lazy(() => import('@/features/channels/channel-panel.tsx'))
 // A person's card (their name on a message), likewise on the first press (M3).
 const PersonCardOpener = lazy(() => import('@/features/channels/person-card.tsx'))
+// A message's actions (one menu for the conversation) and the question before deleting (M4).
+const loadMessageActions = () => import('@/features/messages/message-actions.tsx')
+const MessageActions = lazy(loadMessageActions)
 
 // The conversation pane: its header now, its messages in M2. Saves itself as the last channel
 // once it is known to be mine, here and not in `beforeLoad` (a hover preload runs that too).
@@ -67,6 +73,29 @@ function ChannelPage() {
     setCard((state) => ({ open: true, personId, key: state.key + 1 }))
   }, [])
 
+  // Editing one of my messages: the composer holds it (keyed by it), its text kept if saving fails.
+  const changes = useChanges()
+  const [editing, setEditing] = useState<{ message: Message; text: string } | null>(null)
+  // The actions menu: which message, placed against what (its "…", or the row long-pressed).
+  const [actionsFor, setActionsFor] = useState<{ id: string; anchor: HTMLElement } | null>(null)
+  const [actionsLoaded, setActionsLoaded] = useState(false)
+  const openActions = useCallback((id: string, anchor: HTMLElement) => {
+    setActionsLoaded(true)
+    setActionsFor({ id, anchor })
+  }, [])
+  // Ready before the first press: loaded once the conversation is idle.
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 1500))
+    idle(() => void loadMessageActions())
+  }, [])
+  // Another conversation: whatever was being edited or opened belonged to the last one.
+  const [editingIn, setEditingIn] = useState(channelId)
+  if (editingIn !== channelId) {
+    setEditingIn(channelId)
+    setEditing(null)
+    setActionsFor(null)
+  }
+
   // Was this channel mine while I was looking at it? Then losing it means I was taken out.
   const [seen, setSeen] = useState<string | null>(null)
   if (channel && seen !== channelId) setSeen(channelId)
@@ -103,6 +132,33 @@ function ChannelPage() {
   const channelName = channel.kind === 'dm' ? (person?.display_name ?? '') : (channel.name ?? '')
   const canEdit = channel.kind !== 'dm' && (channel.role === 'admin' || (me?.role === 'admin' && me.status === 'active'))
   const openPanel = (view: PanelView) => setPanel({ open: true, view, loaded: true })
+  const shown = mergeForDisplay(conversation.data, outbox, channel.id)
+  const actionMessage = actionsFor ? shown.find((message) => message.id === actionsFor.id) : undefined
+  const actions = actionMessage
+    ? messageActions(actionMessage, {
+        myId: me?.id ?? null,
+        canModerate: channel.kind !== 'dm' && (channel.role === 'admin' || (me?.role === 'admin' && me.status === 'active')),
+        readOnly: channel.archived_at !== null,
+      })
+    : []
+
+  async function saveEdit(message: Message, text: string) {
+    setEditing(null)
+    if (text === message.body) return
+    const failed = await changes.edit(message, text)
+    if (failed) {
+      showToast({ title: t('messages.editFailed'), tone: 'danger' })
+      setEditing({ message, text })
+    }
+  }
+
+  async function remove(message: Message) {
+    // Its "…" is gone with it: the conversation's heading takes the focus.
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-channel-heading]')?.focus())
+    if (editing?.message.id === message.id) setEditing(null)
+    const failed = await changes.remove(message)
+    if (failed) showToast({ title: t('messages.deleteFailed'), tone: 'danger' })
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -128,7 +184,7 @@ function ChannelPage() {
       <MessageList
         key={`list-${channel.id}`}
         items={toListItems(
-          mergeForDisplay(conversation.data, outbox, channel.id),
+          shown,
           new Set(conversation.data?.pages.flatMap((page) => (page.length ? [page.at(-1)!.id] : [])) ?? []),
         )}
         channelName={channelName}
@@ -141,6 +197,7 @@ function ChannelPage() {
         onRetry={sending.retry}
         onDiscard={sending.discard}
         onOpenPerson={openPerson}
+        onActions={openActions}
       />
       {channel.archived_at ? (
         <p className="flex items-center gap-2 border-t border-divider px-4 py-3 text-small text-muted">
@@ -151,12 +208,14 @@ function ChannelPage() {
         <p className="border-t border-divider px-4 py-3 text-small text-muted">{t('composer.dmRemoved', { name: person.display_name ?? '' })}</p>
       ) : (
         <Composer
-          key={`composer-${channel.id}`}
+          key={`composer-${channel.id}-${editing?.message.id ?? 'draft'}`}
           channelName={channelName}
           toPerson={channel.kind === 'dm'}
-          initialDraft={getDraft(channel.id)}
-          onDraftChange={(text) => setDraft(channel.id, text)}
-          onSend={(body) => sending.send(channel.id, body)}
+          initialDraft={editing ? editing.text : getDraft(channel.id)}
+          onDraftChange={editing ? () => {} : (text) => setDraft(channel.id, text)}
+          onSend={editing ? (body) => void saveEdit(editing.message, body) : (body) => sending.send(channel.id, body)}
+          editing={editing !== null}
+          onCancelEdit={() => setEditing(null)}
         />
       )}
       {panel.loaded ? (
@@ -169,6 +228,20 @@ function ChannelPage() {
             onOpenChange={(open) => setPanel((state) => ({ ...state, open }))}
             onViewChange={(view) => setPanel((state) => ({ ...state, view }))}
             returnFocus={panel.view === 'settings' ? settingsButton : membersButton}
+          />
+        </Suspense>
+      ) : null}
+      {actionsLoaded ? (
+        <Suspense fallback={null}>
+          <MessageActions
+            key={`actions-${channel.id}`}
+            message={actions.length > 0 ? (actionMessage ?? null) : null}
+            anchor={actionsFor?.anchor ?? null}
+            actions={actions}
+            onClose={() => setActionsFor(null)}
+            onCopy={(message) => void navigator.clipboard?.writeText(message.body).then(() => showToast({ title: t('messages.copied') }))}
+            onEdit={(message) => setEditing({ message, text: message.body })}
+            onDelete={(message) => void remove(message)}
           />
         </Suspense>
       ) : null}

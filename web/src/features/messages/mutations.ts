@@ -1,6 +1,6 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import { sendMessage } from './api.ts'
+import { ChangeFailed, deleteMessage, editMessage, sendMessage, type ChangedRow, type Message } from './api.ts'
 import { applyMessage, readOutbox, writeOutbox, type OutboxEntry } from './queries.ts'
 
 // Sending. Not a useMutation: several messages can be on their way at once, and what matters
@@ -66,4 +66,43 @@ export function useSending(myId: string | null) {
   )
   const discard = useCallback((id: string) => writeOutbox(client, (outbox) => outbox.filter((item) => item.id !== id)), [client])
   return { send, retry, discard }
+}
+
+/** The stored row, with the files and mentions the cached message already had. */
+function stored(row: ChangedRow, before: Message): Message {
+  return { ...before, ...row }
+}
+
+/**
+ * Edit and delete, optimistic: on screen at once, then the stored message; on a failure the
+ * message goes back as it was and the caller is told why. Not in the outbox: an edit corrects
+ * something already stored, so a stale one must never be replayed after a reload (M4).
+ */
+export function useChanges() {
+  const client = useQueryClient()
+  const run = useCallback(
+    async (before: Message, optimistic: Message, write: () => Promise<ChangedRow>): Promise<ChangeFailed['kind'] | null> => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'network'
+      applyMessage(client, optimistic)
+      try {
+        applyMessage(client, stored(await write(), before))
+        return null
+      } catch (error) {
+        applyMessage(client, before)
+        return error instanceof ChangeFailed ? error.kind : 'unknown'
+      }
+    },
+    [client],
+  )
+  const edit = useCallback(
+    (message: Message, body: string) =>
+      run(message, { ...message, body, edited_at: new Date().toISOString() }, () => editMessage(message.id, body)),
+    [run],
+  )
+  const remove = useCallback(
+    (message: Message) =>
+      run(message, { ...message, body: '', deleted_at: new Date().toISOString() }, () => deleteMessage(message.id)),
+    [run],
+  )
+  return { edit, remove }
 }

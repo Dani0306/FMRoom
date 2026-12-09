@@ -101,6 +101,50 @@ describe('Composer', () => {
   })
 })
 
+describe('MessageRow actions', () => {
+  it('a sent message has its "…", which says which message', async () => {
+    const onActions = vi.fn()
+    inList(<MessageRow {...row} message={message({ id: 'm9' })} onActions={onActions} />)
+    const button = screen.getByRole('button', { name: 'Acciones del mensaje' })
+    await userEvent.click(button)
+    expect(onActions).toHaveBeenCalledWith('m9', button)
+    expect(screen.getByRole('listitem')).toHaveAttribute('data-message-id', 'm9')
+  })
+  it('none while not sent, or once deleted', () => {
+    inList(
+      <>
+        <MessageRow {...row} message={message({ id: 'a', state: 'failed' })} onActions={() => {}} />
+        <MessageRow {...row} message={message({ id: 'b', deleted_at: new Date().toISOString(), body: '' })} onActions={() => {}} />
+      </>,
+    )
+    expect(screen.queryByRole('button', { name: 'Acciones del mensaje' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Composer while editing', () => {
+  const editing = { channelName: 'general', initialDraft: 'texto viejo', onDraftChange: () => {}, editing: true }
+  it('holds the message, focused, says so, and saves with Enter', async () => {
+    const onSend = vi.fn()
+    render(<Composer {...editing} onSend={onSend} onCancelEdit={() => {}} />)
+    const field = screen.getByRole('textbox', { name: 'Escribe un mensaje' })
+    expect(field).toHaveValue('texto viejo')
+    expect(field).toHaveFocus()
+    expect(screen.getByText('Editando mensaje')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeInTheDocument()
+    await userEvent.type(field, ' nuevo{Enter}')
+    expect(onSend).toHaveBeenCalledWith('texto viejo nuevo')
+  })
+  it('Escape or Cancelar gives up; an empty edit cannot be saved', async () => {
+    const onCancelEdit = vi.fn()
+    render(<Composer {...editing} onSend={() => {}} onCancelEdit={onCancelEdit} />)
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(onCancelEdit).toHaveBeenCalledTimes(2)
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Escribe un mensaje' }))
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeDisabled()
+  })
+})
+
 describe('Composer in a direct message', () => {
   it('is addressed to the person', () => {
     render(<Composer channelName="Beto" toPerson initialDraft="" onDraftChange={() => {}} onSend={() => {}} />)

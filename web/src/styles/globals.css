@@ -262,6 +262,15 @@
     color: inherit;
   }
 
+  /* A message on a touch screen: a long press opens its actions (M4), not the browser's
+     callout or a text selection ("Copiar texto" is there for that). */
+  @media (pointer: coarse) {
+    .no-callout {
+      -webkit-touch-callout: none;
+      user-select: none;
+    }
+  }
+
   /* One focus ring everywhere: purple, 2 px, offset from the control. */
   :focus-visible {
     outline: 2px solid var(--focus);

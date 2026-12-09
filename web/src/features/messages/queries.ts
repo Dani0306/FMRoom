@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, useInfiniteQuery, useQuery, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
-import { noteMessage } from '@/features/channels/queries.ts'
+import { noteMessage, refreshMyChannels } from '@/features/channels/queries.ts'
 import { listen, onResync } from '@/lib/realtime.ts'
 import { getPage, PAGE_SIZE, type Cursor, type Message } from './api.ts'
 import { restoredOutbox, withMessage, type InfinitePages, type OutboxEntry } from './thread.ts'
@@ -93,7 +93,10 @@ export function useMessageTopics(client: QueryClient, channelIds: string[], enab
         noteMessage(client, payload)
       })
       const stopUpdated = listen(`channel:${id}`, 'message_updated', (payload) => {
-        if (isMessage(payload)) applyMessage(client, payload)
+        if (!isMessage(payload)) return
+        applyMessage(client, payload)
+        // An edited or deleted last message must not stay as the sidebar's preview (M4).
+        refreshMyChannels(client)
       })
       joined.current.set(id, () => {
         stopCreated()

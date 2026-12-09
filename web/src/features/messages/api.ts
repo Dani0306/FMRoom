@@ -47,3 +47,39 @@ export async function sendMessage(input: { id: string; channelId: string; body: 
   if (error.code === '42501' || error.code === '22023' || error.code === '23505') throw new SendFailed('refused')
   throw new SendFailed('unknown')
 }
+
+/** The stored row after an edit or a delete; its files and mentions are kept from the cached message. */
+export type ChangedRow = Pick<Message, 'id' | 'channel_id' | 'author_id' | 'body' | 'reply_to_id' | 'created_at' | 'edited_at' | 'deleted_at'>
+
+const ROW = 'id, channel_id, author_id, body, reply_to_id, created_at, edited_at, deleted_at'
+
+export class ChangeFailed extends Error {
+  readonly kind: 'network' | 'refused' | 'unknown'
+  constructor(kind: 'network' | 'refused' | 'unknown') {
+    super(`Change failed: ${kind}`)
+    this.kind = kind
+  }
+}
+
+/**
+ * A plain update through the policies (M1, M4): the author edits; the author or a channel admin
+ * deletes; never in an archived channel. A refused row is simply not returned.
+ */
+async function change(id: string, values: { body: string } | { deleted_at: string }): Promise<ChangedRow> {
+  const { data, error } = await supabase.from('messages').update(values).eq('id', id).select(ROW).maybeSingle()
+  if (data) return data
+  if (!error) throw new ChangeFailed('refused')
+  if (error.message.includes('Failed to fetch')) throw new ChangeFailed('network')
+  if (error.code === '42501' || error.code === '22023') throw new ChangeFailed('refused')
+  throw new ChangeFailed('unknown')
+}
+
+/** Edits my message; the database stamps `edited_at`. */
+export function editMessage(id: string, body: string): Promise<ChangedRow> {
+  return change(id, { body })
+}
+
+/** Deletes a message: the database stamps the time with its own clock and empties the body. */
+export function deleteMessage(id: string): Promise<ChangedRow> {
+  return change(id, { deleted_at: new Date().toISOString() })
+}

@@ -34,6 +34,9 @@ export function useMyChannels(options: { enabled?: boolean } = {}) {
 const refresh = (client: QueryClient) =>
   void client.invalidateQueries({ queryKey: myChannelsQuery.queryKey }, { cancelRefetch: false })
 
+/** The sidebar asks again (a message was edited or deleted: its preview may have been that one, M4). */
+export const refreshMyChannels = refresh
+
 /** My own topic says I was added, removed or given a role; a reconnect may have missed it. */
 export function startChannelsLive(client: QueryClient, myId: string): () => void {
   const stopMembership = listen(`user:${myId}`, 'membership_changed', () => refresh(client))

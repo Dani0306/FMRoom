@@ -5,6 +5,7 @@
 import {
   Bell,
   Check,
+  Copy,
   Ellipsis,
   Hash,
   ListTodo,
@@ -386,6 +387,7 @@ function Overlays() {
             { label: 'Eliminar', icon: Trash2, onSelect: () => {}, tone: 'danger' },
           ]}
         />
+        <MenuFromCode />
         <Popover trigger={<Button variant="secondary">Popover</Button>} title="Notificaciones">
           <p className="text-small text-muted">Solo menciones en este canal.</p>
         </Popover>
@@ -552,5 +554,28 @@ function Sample() {
         </div>
       </div>
     </Section>
+  )
+}
+
+/** The same menu opened from code, placed against any element (a long-pressed message, M4). */
+function MenuFromCode() {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  return (
+    <>
+      <Button variant="secondary" onClick={(event) => setAnchor(event.currentTarget)}>
+        Menú desde código
+      </Button>
+      <Menu
+        open={anchor !== null}
+        onOpenChange={(open) => (open ? undefined : setAnchor(null))}
+        anchor={anchor}
+        items={[
+          { label: 'Copiar texto', icon: Copy, onSelect: () => {} },
+          { label: 'Editar', icon: Pencil, onSelect: () => {} },
+          'separator',
+          { label: 'Eliminar', icon: Trash2, onSelect: () => {}, tone: 'danger' },
+        ]}
+      />
+    </>
   )
 }

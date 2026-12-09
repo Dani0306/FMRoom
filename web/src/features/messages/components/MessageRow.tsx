@@ -1,11 +1,13 @@
-import { AlertCircle } from 'lucide-react'
+import { AlertCircle, Ellipsis } from 'lucide-react'
 import { memo } from 'react'
 import { Avatar } from '@/components/ui/Avatar.tsx'
 import { Badge } from '@/components/ui/Badge.tsx'
 import { Button } from '@/components/ui/Button.tsx'
 import { Icon } from '@/components/ui/Icon.tsx'
+import { IconButton } from '@/components/ui/IconButton.tsx'
 import { cx } from '@/lib/cx.ts'
 import { useT } from '@/lib/i18n/index.ts'
+import { hasActions } from '../actions.ts'
 import type { Message } from '../api.ts'
 import { linkify } from '../linkify.ts'
 import type { SendState } from '../thread.ts'
@@ -22,15 +24,31 @@ type MessageRowProps = {
   onDiscard: (id: string) => void
   /** Pressing the author's name opens their card; absent on my own messages. */
   onOpenPerson?: (personId: string, trigger: HTMLElement) => void
+  /** Its "…" opens the message's actions (M4). One callback for every row. */
+  onActions?: (messageId: string, trigger: HTMLElement) => void
 }
 
 /** One message. Memoized by its props: a new message re-renders one row, not the list (budget 9). */
-export const MessageRow = memo(function MessageRow({ message, startsRun, author, time, onRetry, onDiscard, onOpenPerson }: MessageRowProps) {
+export const MessageRow = memo(function MessageRow({ message, startsRun, author, time, onRetry, onDiscard, onOpenPerson, onActions }: MessageRowProps) {
   const t = useT()
   const deleted = message.deleted_at !== null
   const authorId = message.author_id
   return (
-    <li className={cx('flex gap-3 px-4', startsRun ? 'pt-3' : 'pt-0.5', message.state === 'sending' && 'opacity-60')}>
+    <li
+      data-message-id={message.id}
+      className={cx('group no-callout relative flex gap-3 px-4', startsRun ? 'pt-3' : 'pt-0.5', message.state === 'sending' && 'opacity-60')}
+    >
+      {onActions && hasActions(message) ? (
+        // A mouse sees it on hover, a keyboard on focus; a phone uses a long press instead.
+        <IconButton
+          icon={Ellipsis}
+          label={t('messages.actions')}
+          variant="secondary"
+          size="sm"
+          className="absolute top-0 right-3 opacity-0 transition-opacity duration-(--duration-fast) group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden"
+          onClick={(event) => onActions(message.id, event.currentTarget)}
+        />
+      ) : null}
       <div className="w-(--avatar-sm) shrink-0">{startsRun ? <Avatar name={author.name} src={author.avatarUrl} size="sm" decorative /> : null}</div>
       <div className="flex min-w-0 flex-1 flex-col">
         {startsRun ? (

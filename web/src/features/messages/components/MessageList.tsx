@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/Skeleton.tsx'
 import { dayLabel, formatTime } from '@/lib/format.ts'
 import { useLocale, useT } from '@/lib/i18n/index.ts'
 import type { ListItem } from '../group.ts'
+import { useLongPress } from '../use-long-press.ts'
 import { MessageRow, type Author } from './MessageRow.tsx'
 
 type MessageListProps = {
@@ -22,6 +23,8 @@ type MessageListProps = {
   onDiscard: (id: string) => void
   /** Another person's name was pressed (M3: their card). Stable, so the rows stay memoized. */
   onOpenPerson?: (personId: string, trigger: HTMLElement) => void
+  /** A message's "…" or a long press on it: its actions (M4). Stable, so the rows stay memoized. */
+  onActions?: (messageId: string, trigger: HTMLElement) => void
 }
 
 const NEAR_BOTTOM_PX = 48
@@ -42,6 +45,7 @@ export function MessageList({
   onRetry,
   onDiscard,
   onOpenPerson,
+  onActions,
 }: MessageListProps) {
   const t = useT()
   const locale = useLocale()
@@ -52,6 +56,11 @@ export function MessageList({
   const [unseen, setUnseen] = useState(0)
   // "Today" for the day separators, taken once: a list open across midnight renders on the next visit.
   const [now] = useState(() => new Date())
+  // A long press anywhere on a message opens its actions, placed against the row.
+  const longPress = useLongPress((row) => {
+    const id = row.dataset.messageId
+    if (id && onActions) onActions(id, row)
+  })
 
   const messages = items.filter((item) => item.kind === 'message')
   const first = messages[0]?.key ?? null
@@ -76,6 +85,18 @@ export function MessageList({
     }
     previous.current = { first, last, height: element.scrollHeight }
   }, [first, last, lastIsMine])
+
+  // The list gets shorter (the composer grows, or shows "Editando mensaje"): if it was at the
+  // bottom it stays there, corrected before paint, so the newest message is never hidden.
+  useEffect(() => {
+    const element = scroller.current
+    if (!element || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      if (atBottom.current) element.scrollTop = element.scrollHeight
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
 
   // The top of the list in view: ask for the page before it.
   useEffect(() => {
@@ -108,7 +129,7 @@ export function MessageList({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div ref={scroller} onScroll={onScroll} role="log" aria-label={t('messages.list', { name: channelName })} className="min-h-0 flex-1 overflow-y-auto pb-3">
+      <div ref={scroller} onScroll={onScroll} {...longPress} role="log" aria-label={t('messages.list', { name: channelName })} className="min-h-0 flex-1 overflow-y-auto pb-3">
         {loading ? (
           <div className="flex flex-col gap-4 px-4 pt-4" aria-hidden="true">
             {['w-48', 'w-64', 'w-40'].map((width) => (
@@ -157,6 +178,7 @@ export function MessageList({
                     onDiscard={onDiscard}
                     // My own name opens nothing; nor a name the directory does not know.
                     onOpenPerson={item.message.author_id && item.message.author_id !== myId ? onOpenPerson : undefined}
+                    onActions={onActions}
                   />
                 )
               })}
