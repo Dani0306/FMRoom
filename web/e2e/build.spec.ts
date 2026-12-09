@@ -43,3 +43,9 @@ test('the built app has a manifest an installer accepts', async ({ request }) =>
     expect((await request.get(icon.src)).ok(), icon.src).toBe(true)
   }
 })
+
+test('/design-system is not part of the production build', async ({ page }) => {
+  await page.goto('/design-system')
+  await expect(page.getByRole('heading', { level: 1, name: 'Esta página no existe.' })).toBeVisible()
+  await expect(page.getByText('Design system')).toHaveCount(0)
+})
