@@ -94,13 +94,15 @@ export async function createActivePerson(prefix = 'person') {
   const setPassword = await fetch(`${API_URL}/auth/v1/user`, { method: 'PUT', headers: asThem, body: JSON.stringify({ password }) })
   if (!setPassword.ok) throw new Error(`setting the password failed: ${setPassword.status}`)
   const username = `p_${Math.random().toString(36).slice(2, 12)}`
+  // Unique, so a person can be told apart on /admin among everyone earlier runs left behind.
+  const displayName = `Prueba ${username.slice(2)}`
   const accept = await fetch(`${API_URL}/rest/v1/rpc/accept_invitation`, {
     method: 'POST',
     headers: asThem,
-    body: JSON.stringify({ p_username: username, p_display_name: 'Persona de prueba' }),
+    body: JSON.stringify({ p_username: username, p_display_name: displayName }),
   })
   if (!accept.ok) throw new Error(`accepting failed: ${accept.status}`)
-  return { email, password, username }
+  return { email, password, username, displayName }
 }
 
 /** A password sign-in through Auth's API: the session another device would hold. */

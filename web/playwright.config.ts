@@ -8,6 +8,9 @@ export default defineConfig({
   // two keep the suite at about 15 s with no launch failures.
   workers: 2,
   use: { channel: 'chrome' },
+  // Tests tagged @slow wait out a real token lifetime (5 minutes): `npm run e2e:slow` runs them.
+  grep: process.env.SLOW ? /@slow/ : undefined,
+  grepInvert: process.env.SLOW ? undefined : /@slow/,
   projects: [
     {
       name: 'dev',
