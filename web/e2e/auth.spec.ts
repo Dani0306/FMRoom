@@ -47,6 +47,29 @@ test('a session that ends in another tab sends this tab to the sign-in page, the
   await expect(page).toHaveURL(/\/login\?redirect=%2Fc%2Fkept$/)
 })
 
+test("FMR's record turns while signing in, and stops once in", async ({ page }) => {
+  // Hold the sign-in request a moment, as a slow connection would.
+  await page.route('**/auth/v1/token?grant_type=password', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    await route.continue()
+  })
+  await page.goto('/login')
+  const record = page.locator('img[src="/brand/vinyl-192.webp"]')
+  await expect(record).toBeVisible()
+  expect(await record.evaluate((img) => getComputedStyle(img).animationName)).toBe('none')
+
+  await page.getByLabel('Correo').fill(PEOPLE.beto)
+  await page.getByLabel('Contraseña').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Entrar' }).click()
+
+  await expect(record).toHaveAttribute('data-spinning', 'true')
+  expect(await record.evaluate((img) => getComputedStyle(img).animationName)).toBe('spin')
+  expect(await record.evaluate((img) => getComputedStyle(img).animationDuration)).toBe('1.8s')
+  await expect(page.getByRole('status')).toHaveText('Cargando…')
+
+  await expect(page).not.toHaveURL(/\/login/)
+})
+
 test('a signed-in person never sees the sign-in page', async ({ page }) => {
   await signIn(page)
   await page.goto('/login')
@@ -90,6 +113,11 @@ for (const width of [360, 1280]) {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     )
     expect(overflow).toBe(0)
-    await page.screenshot({ path: testInfo.outputPath(`login-${width}.png`) })
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme })
+      await page.reload()
+      await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible()
+      await page.screenshot({ path: testInfo.outputPath(`login-${width}-${theme}.png`) })
+    }
   })
 }
