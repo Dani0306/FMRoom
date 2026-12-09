@@ -268,7 +268,7 @@ Tokens are layered: primitives (the hex values above) feed semantic roles per th
 - **Caption** (12/16): timestamps and counts; counts and badges are semibold with tabular figures.
 
 ### Named Rules
-**The One Voice Rule.** One family, the device's own. No webfont, no display face, no uppercase tracking for labels.
+**The One Voice Rule.** One family, the device's own. No webfont, no display face, no uppercase tracking for labels. The one piece of lettering is the FMRoom wordmark, drawn as outlines (not a font) from Saira Stencil, FMR's own display face; it is used for the name and nothing else.
 
 ## Layout
 
@@ -345,8 +345,11 @@ FMR's chrome monogram on its forge-black tile (24 or 32 px, 3 px corners) beside
 ### FMR's record
 FMR's official vinyl logo, at 96 px (the sign-in page, centered above "FMRoom" in heading weight) or 48 px. It is also the app's loading sign: while something loads it turns at 33⅓ rpm (1.8 s a turn, a real record's speed), the one motion allowed to loop, and it stops under reduced motion. While it turns it tells screen readers "Cargando…". Never under 32 px: on black the record vanishes, so small marks use the monogram tile and small loading signs (inside a button) the icon spinner. One loading sign at a time: a button under a turning record is busy without its own spinner.
 
+### Wordmark
+"FMROOM" in Saira Stencil (weight 800, width 80, as on forestmr.com), drawn as one SVG path of about 2 kB with the font's own kerning: no font download, the same on every device. It takes the text colour, so it follows both themes, and screen readers read it as "FMRoom". Regenerated with `web/scripts/wordmark/` (the font is under the SIL Open Font License, kept beside the script).
+
 ### Sign-in page
-One centered column (22 rem) starting in the upper third: the record and FMRoom, the page's heading for screen readers only, email and password fields with leading icons, one full-width purple button, and "¿Olvidaste tu contraseña?" small and centered under it. Nothing else.
+One centered column (22 rem) starting in the upper third: the record and the FMROOM wordmark (28 px tall), the page's heading for screen readers only, email and password fields with leading icons, one full-width purple button, and "¿Olvidaste tu contraseña?" small and centered under it. Nothing else.
 
 ### Skeleton and empty state
 A skeleton is a softly pulsing block shaped like what replaces it, for a first load only; cached content never waits behind one. An empty list is one muted line and at most one action, with no illustration.
