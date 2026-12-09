@@ -34,6 +34,7 @@ import { Field } from '@/components/ui/Field.tsx'
 import { Icon } from '@/components/ui/Icon.tsx'
 import { IconButton } from '@/components/ui/IconButton.tsx'
 import { Input } from '@/components/ui/Input.tsx'
+import { InlineAlert } from '@/components/ui/InlineAlert.tsx'
 import { Mark } from '@/components/ui/Mark.tsx'
 import { Mention } from '@/components/ui/Mention.tsx'
 import { Menu } from '@/components/ui/Menu.tsx'
@@ -260,7 +261,7 @@ function Buttons() {
 function Forms() {
   const [channelKind, setChannelKind] = useState('public')
   return (
-    <Section title="Form controls" note="Label above, hint or error below. The error names the problem and the way out.">
+    <Section title="Form controls" note="Label above, hint or error below. A message about the whole form is an InlineAlert. The error names the problem and the way out.">
       <div className="flex flex-col gap-4">
         <Field label="Nombre del canal" hint="Hasta 50 caracteres.">
           <Input placeholder="masters-final" />
@@ -294,6 +295,8 @@ function Forms() {
         <Checkbox label="Crear también una tarea" defaultChecked />
         <Checkbox label="No disponible" disabled />
         <Switch label="Notificaciones en este dispositivo" defaultChecked />
+        <InlineAlert>El correo o la contraseña no son correctos.</InlineAlert>
+        <InlineAlert tone="neutral">Te enviamos un enlace si el correo está registrado.</InlineAlert>
       </div>
     </Section>
   )
