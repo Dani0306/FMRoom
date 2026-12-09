@@ -1,0 +1,687 @@
+# FMRoom — project context
+
+A private chat for the FMR team: channels, direct messages, voice notes, files and tasks, in one fast app that installs on a phone.
+
+A single-page web app that installs like an app (a PWA), built with Vite and React on a Supabase backend. Only people FMR invites can open it.
+
+**This file is the whole spec.** The feature list below is the plan: there are no separate plan documents. `AGENTS.md` is the operating manual (how to work, how the app is structured, what will trip you up).
+
+**The order of priorities, when two of them pull apart:** 1. it is correct and private, 2. it is fast, 3. it is simple to use, 4. everything else.
+
+---
+
+## Who I am
+
+Daniel Colorado — full stack developer in Medellín, Colombia (UTC−5). Software Engineering student at IUE (2022–2027). Working full time as a Back Office Agent at Third Way Health. Native Spanish, C1 English. Portfolio: danielcolorado.dev · GitHub: github.com/Dani0306
+
+I am building FMRoom for FMR (Forest Media Récords), a team of about 50 people at most.
+
+**Already fluent, don't explain these to me:** TypeScript, React, Next.js, Tailwind, Node, Express, MongoDB, Supabase, Vercel, Git, GitHub Actions, Vitest, Playwright, agentic development with Claude Code.
+
+**What this project is teaching me (go slow and explain these):**
+
+_Drafted from the stack below and the fluent list above. I know Supabase from smaller projects; the items here are the parts a chat leans on that those did not. Edit this list if it is wrong._
+
+1. Postgres as the whole backend: schema design, constraints, indexes, keyset pagination, reading a query plan. Explain by comparison with MongoDB where it helps
+2. Row-level security in depth: policies per action, helper functions, why a policy can loop on its own table, and testing it with pgTAP
+3. Supabase Realtime: Broadcast against Postgres Changes, private topics and their authorization, and what to do after a reconnect
+4. A cache that outlives the tab: TanStack Query persisted to IndexedDB, optimistic writes, sends that can be repeated safely
+5. TanStack Router, coming from the Next.js App Router: file routes, lazy routes, preloading
+6. Service workers and installable apps: precaching, the update cycle, Web Push with VAPID keys, and what an iPhone allows
+7. Media in the browser: `MediaRecorder` and audio formats, resizing a picture before upload, resumable uploads
+8. Postgres full-text search: `tsvector`, GIN indexes, accents, two languages in one column
+9. Edge Functions on Deno, and how they differ from an Express route
+10. Measuring speed instead of guessing: bundle budgets, Lighthouse, the Performance panel, throttled profiles
+
+---
+
+## Hard constraints
+
+- **Private, invite-only.** There is no public sign-up and no page a stranger can use beyond the sign-in form. Every table has row-level security turned on and starts closed; a policy opens exactly what a role needs. The `anon` role is granted nothing.
+- **Speed is a requirement, not a polish step.** The budgets in the next section are checks. A feature that breaks one is not done.
+- **Nothing skippable on screen.** No landing page, no welcome tour, no marketing copy, no decorative illustrations, no footer. After sign-in the person lands in the last channel they had open.
+- **Stack:** TypeScript, Vite, React, Tailwind and Supabase, as listed under Stack. Do not introduce another language, framework, service or dependency without telling me why it is needed.
+- **One backend: Supabase.** No Node server of our own, no second database, no queue service.
+- **Paid services:** Supabase (free plan while building; I approve the move to Pro) and one email sender for invitations and password recovery. Ask before anything else that can cost money.
+- **Keys.** Only the publishable key goes in `web/`. The secret key lives in Edge Function secrets and nowhere else. Anything named `VITE_` is shipped to every browser.
+- **What people write is private.** Never log a message body, a file name or a push payload, in the browser console, in an Edge Function or in a test snapshot from real data. No analytics and no third-party script, ever.
+- **Production is not a test bench.** Tests run against the local Supabase stack. Once the first real FMR member is invited, no migration, script or manual SQL runs against the cloud project without my go-ahead.
+- **Schema changes go through migration files** in `supabase/migrations/`. Nothing is changed by hand in the dashboard.
+- **Two languages.** Every word the person reads exists in Spanish and English and comes from the dictionaries. Spanish is the default. Code, comments, commits and docs are in English.
+- **Phones first.** Every screen is designed at 360 px wide before it is widened.
+- **OS for development:** macOS (Apple Silicon), zsh, Homebrew. A path can contain spaces, so quote it in a shell command.
+- No secrets in the repo. `.env.local` only, `.env.example` committed.
+
+---
+
+## Speed budgets
+
+Measured on a production build (`npm run build` served with `npm run preview`), never on the dev server. "Throttled" means Chrome's Fast 4G with 4× CPU slowdown.
+
+| # | What | Budget | How it is checked |
+| --- | --- | --- | --- |
+| 1 | JavaScript needed before the chat is usable (entry chunks, gzip) | 180 kB | `npm run size` (size-limit); fails the check when exceeded |
+| 2 | CSS, gzip | 20 kB | `npm run size` |
+| 3 | Repeat open, network off | last channel's messages on screen in under 0.5 s on the Mac, under 1 s throttled | Performance panel |
+| 4 | First open, empty cache, throttled | sign-in page usable in under 2.5 s; Lighthouse mobile performance 90 or more on `/login` | Lighthouse |
+| 5 | Switching to a channel seen before | its cached messages painted in under 100 ms; no spinner ever covers cached content | Performance panel |
+| 6 | Sending a message | on screen in the next frame; confirmed by the server in about 300 ms on a normal connection | Performance panel, network tab |
+| 7 | Layout shift in the message list | none when pictures, voice notes or older messages load | Layout Shift regions |
+| 8 | Requests | the sidebar is one request; opening a channel is one request plus one for file addresses | network tab |
+| 9 | Scrolling back 500 messages | no task longer than 50 ms | Performance panel |
+
+Budget 1 is set from an estimate. Feature S3 measures the real shell; I confirm or change the number then, and after that it only changes with my approval.
+
+---
+
+## Stack
+
+Versions were looked up on npm on 2026-12-08. Install the current stable of each major named here, pin exact versions, commit the lockfile, and write the versions into the project log.
+
+| Layer | Choice | Why |
+| --- | --- | --- |
+| App | Vite 8, React 19, TypeScript strict; a single-page app | Everything sits behind sign-in, so server rendering has nothing to offer and adds a server hop to each navigation. A static shell kept by the service worker opens from the device |
+| Routing | TanStack Router (`@tanstack/react-router`), file routes | Typed routes, one lazy chunk per route, preload on hover and touch |
+| Server data | TanStack Query 5, its cache persisted to IndexedDB (`@tanstack/react-query-persist-client`, `@tanstack/query-async-storage-persister`, `idb-keyval`) | The last channels and messages paint from the device before the network answers; live events patch the cache |
+| Backend | Supabase: Postgres, Auth, Realtime, Storage, Edge Functions (`@supabase/supabase-js` 2) | The browser reaches the database in one hop; permissions are row-level security |
+| Live updates | Realtime Broadcast on private topics, sent from database triggers | The path Supabase recommends for chat. Postgres Changes checks every row against every listener |
+| Styling | Tailwind 4 (`@tailwindcss/vite`), tokens only, our own components in `components/ui/` | A restyle is the tokens plus `ui/` |
+| Accessible primitives | Base UI (`@base-ui/react`), unstyled | Dialog, menu, popover and tooltip, styled only with our tokens. The one UI dependency |
+| Icons | `lucide-react`, each icon imported by name | Only the icons used are shipped |
+| Install and offline shell | `vite-plugin-pwa` with our own service worker (`injectManifest`) | One worker precaches the shell and receives pushes |
+| Push | Web Push with VAPID keys, sent by an Edge Function | No push vendor |
+| Languages | Two typed dictionaries, `es` and `en`, a `t()` function, the browser's `Intl` for dates, numbers and plurals | No i18n library; the second language loads only when chosen |
+| Validation | Zod 4 | Forms and Edge Function bodies |
+| Tests | Vitest 5 with React Testing Library; Playwright; pgTAP through `supabase test db` | The access rules live in the database, so they are tested there |
+| Size guard | `size-limit` | The budget fails a check instead of waiting for a review |
+| Hosting | Static files on Cloudflare; the Supabase project in the region with the lowest latency measured from Medellín | Free and allowed for company use |
+| Package manager | npm | Comes with Node |
+
+**Do not use:** Next.js, Remix or any server rendering; a Node server of our own; Redux, Zustand or another state library; a styled component kit (MUI, Chakra, shadcn's styled layer); an i18n library; Firebase or a push vendor; analytics, error-tracking or any third-party script; a sync engine (Zero, PowerSync, Electric) in version 1; a virtual-list library until budget 9 fails without one.
+
+---
+
+## Features
+
+This is the plan. Build the features in the order listed: setup (S1–S3), the design system (D1), accounts (A1–A6), channels (C1–C5), messaging (M1–M7), staying organized (O1–O6), platform (P1–P3). One feature per task. Each ends with a **Done when** check; tick its box only when that check passes, and do not start the next feature before it does.
+
+**Every feature's Done when also includes, without being repeated below:** it works at 360 px wide and at 1280 px; every new string is in both dictionaries; `npm run typecheck`, `npm run lint`, `npm test` and `npm run size` pass; and when the database changed, `supabase db reset` rebuilds it from zero and `supabase test db` passes.
+
+### My 23 features and where they are built
+
+| # | Feature | Built in |
+| --- | --- | --- |
+| 1 | Login with personal credentials | A2 |
+| 2 | Custom username | A3, A5 |
+| 3 | Invite-only sign-up | A3 |
+| 4 | Password recovery | A4 |
+| 5 | Company admin role | A1, A6 |
+| 6 | Remove people and cut their access at once | A6 |
+| 7 | Create channels | C3 |
+| 8 | Public or private channels | C1, C3 |
+| 9 | Join available company channels | C4 |
+| 10 | Invite or add FMR members to a channel | C5 |
+| 11 | Roles per channel (admin, member) | C1, C5 |
+| 12 | Admin control over who can access and view each channel | C1, C5 |
+| 13 | Channel messages | M1, M2 |
+| 14 | Direct messages | M3 |
+| 15 | Voice notes | M7 |
+| 16 | Pictures and files | M6 |
+| 17 | Replies or threads | M5 (replies; threads are in Later) |
+| 18 | Edit and delete messages | M4 |
+| 19 | Tasks with owner, due date and status | O6 |
+| 20 | Search for messages and files | O5 |
+| 21 | Push notifications, @mentions and muting | O2, O3, O4 |
+| 22 | Unread markers | O1 |
+| 23 | Works well on phones | every feature at 360 px; P2 on real phones |
+
+### Programs the Mac needs
+
+| Program | What it does | Install (macOS) | Check |
+| --- | --- | --- | --- |
+| Node.js 24 | Runs Vite, the tests and npm | `nvm install --lts` | `node --version` |
+| Supabase CLI | Runs the local backend, migrations, tests and type generation | `brew install supabase/tap/supabase` | `supabase --version` |
+| A Docker runtime (Docker Desktop or OrbStack) | The local Supabase stack runs in containers | `brew install --cask docker` or `brew install orbstack` | `docker info` |
+
+Checked 2026-12-08: Node 24.22.0 is installed; the Supabase CLI and a Docker runtime are not. Give me the command and let me run it; do not install programs yourself.
+
+### Data model and access rules
+
+The database schema is the meeting point of the app. Change this section first, then the migration, then regenerate `web/src/lib/database.types.ts`, in one task. The TypeScript types are generated from the database and never written by hand.
+
+**Tables.** All in the `public` schema, all with row-level security on. Times are `timestamptz` set by the database, never by the browser.
+
+| Table | Holds | Fields |
+| --- | --- | --- |
+| `profiles` | One row per person; `id` is the Auth user's id | `id`, `email`, `username` (unique without regard to case; empty until the invitation is accepted), `display_name`, `avatar_path`, `role`, `status`, `locale`, `created_at` |
+| `channels` | Channels and direct messages | `id`, `kind`, `name` (unique without regard to case; empty for `dm`), `topic`, `dm_key` (for `dm`: the two ids in order, unique), `created_by`, `created_at`, `archived_at`, `last_message_at` |
+| `channel_members` | Who is in which channel | `channel_id`, `user_id`, `role`, `notify`, `last_read_at`, `joined_at` |
+| `messages` | Every message | `id` (made by the browser), `channel_id`, `author_id`, `body`, `reply_to_id`, `created_at`, `edited_at`, `deleted_at`, `search` (never sent to the browser) |
+| `attachments` | Files, pictures and voice notes of a message | `id`, `message_id`, `channel_id`, `kind`, `storage_path`, `thumb_path`, `file_name`, `mime_type`, `size_bytes`, `width`, `height`, `duration_ms`, `waveform` |
+| `mentions` | Who a message mentions; written by the database from the body, never by the browser | `message_id`, `channel_id`, `user_id` |
+| `tasks` | Tasks of a channel | `id`, `channel_id`, `title`, `owner_id`, `due_date` (a date with no time), `status`, `source_message_id`, `created_by`, `created_at`, `updated_at`, `completed_at` |
+| `push_subscriptions` | One row per device that accepted notifications | `id`, `user_id`, `endpoint` (unique), `p256dh`, `auth`, `user_agent`, `created_at` |
+
+**Fixed sets.** Postgres enums in the database, unions generated into TypeScript. Never plain strings.
+
+| Set | Values |
+| --- | --- |
+| Company role (`profiles.role`) | `admin`, `member` |
+| Profile status (`profiles.status`) | `invited`, `active`, `removed` |
+| Language (`profiles.locale`) | `es`, `en` |
+| Channel kind (`channels.kind`) | `public`, `private`, `dm` |
+| Channel role (`channel_members.role`) | `admin`, `member` |
+| Notify level (`channel_members.notify`) | `all`, `mentions`, `none` |
+| Attachment kind (`attachments.kind`) | `image`, `file`, `voice` |
+| Task status (`tasks.status`) | `todo`, `doing`, `done` |
+
+**Limits.** Message body up to 4,000 characters. Up to 10 attachments per message, 25 MB each. Voice notes up to 5 minutes. Username 3 to 20 characters: lowercase letters, digits, `.` and `_`. Channel name up to 50 characters. Task title up to 200.
+
+**A message as the app holds it.** Messages carry ids, not people: the member directory (`profiles`) is loaded once and cached, so no message waits on a join.
+
+```json
+{
+  "id": "0d6f6a1e-7a0c-4f43-9a55-3c1f5a3f9b10",
+  "channel_id": "6b1c0f4e-2f7e-4a0b-8a39-51c2f1d7e001",
+  "author_id": "a3c1d2e4-1111-4222-8333-444455556666",
+  "body": "Master listo, @sara revisa el minuto 2",
+  "reply_to_id": null,
+  "created_at": "2026-12-08T19:30:00.000Z",
+  "edited_at": null,
+  "deleted_at": null,
+  "attachments": [
+    {
+      "id": "c0ffee00-0000-4000-8000-000000000001",
+      "kind": "voice",
+      "storage_path": "6b1c0f4e-…/0d6f6a1e-…/c0ffee00-….m4a",
+      "thumb_path": null,
+      "file_name": "voice-note.m4a",
+      "mime_type": "audio/mp4",
+      "size_bytes": 184320,
+      "width": null,
+      "height": null,
+      "duration_ms": 23400,
+      "waveform": [3, 9, 14, 22, 18, 7]
+    }
+  ],
+  "mentions": ["b7e2a9c0-2222-4333-8444-555566667777"]
+}
+```
+
+- In the browser only, a message also has a send state: `sending`, `sent` or `failed`. It is never stored in the database.
+- A deleted message keeps its row with `deleted_at` set; its body is emptied and its files are removed from storage. The app shows "Message deleted" in its place.
+- Order is `created_at`, then `id`. Pages are fetched by that pair (keyset), 50 at a time, never by offset.
+
+**Who can do what.** A person with status `invited` or `removed` can do nothing in any row below. A company admin has the "Channel admin" column in every public and private channel, with one limit: they read messages only where they are a member (they can add themselves, and the members see it). Nobody but its two people can see a direct message.
+
+| Action | Company admin | Channel admin | Channel member | Active, not in the channel |
+| --- | --- | --- | --- | --- |
+| See the member directory | Yes | Yes | Yes | Yes |
+| Invite a person to FMRoom, change a company role, remove a person | Yes | No | No | No |
+| Create a channel (the creator becomes its admin) | Yes | Yes | Yes | Yes |
+| See a public channel in Browse (name, topic, member count) and join it | Yes | — | — | Yes |
+| See that a private channel exists | Yes | Yes | Yes | No |
+| Read and send messages, see files and tasks | Only as a member | Yes | Yes | No |
+| Add a person to a public channel | Yes | Yes | Yes | No |
+| Add a person to a private channel | Yes | Yes | No | No |
+| Remove a person from a channel, change a channel role | Yes | Yes | No | No |
+| Rename, change the topic, switch public and private, archive | Yes | Yes | No | No |
+| Leave a channel | — | Yes, unless they are its last admin | Yes | — |
+| Edit a message | — | Own messages | Own messages | No |
+| Delete a message | Any message where they are a member | Any message | Own messages | No |
+| Create a task, edit it, change its status | Only as a member | Yes | Yes | No |
+| Delete a task | Only as a member | Yes | The ones they created | No |
+| Start a direct message with any active person | Yes | Yes | Yes | Yes |
+
+A channel always has at least one admin. If its last admin is removed from FMRoom, the member who joined first becomes admin.
+
+**Database functions the app calls.** Everything else is plain table access through the policies.
+
+| Function | Does |
+| --- | --- |
+| `my_channels()` | The whole sidebar in one request: each channel I am in, my role and notify level, the last message's preview, my unread count and my unread mentions |
+| `send_message(id, channel_id, body, reply_to_id, attachments)` | Writes the message and its attachment rows together and announces them as one event. Sending the same `id` twice stores it once |
+| `mark_read(channel_id)` | Sets my `last_read_at` to the database's clock |
+| `open_dm(user_id)` | Returns the direct message with that person, creating it with both members if there is none |
+| `search(query, channel_id, kind)` | Messages and files I can read that match; `channel_id` and `kind` are optional filters |
+
+**Live topics.** One WebSocket per tab. Every topic is private and is authorized by policies on `realtime.messages`. The app joins `user:<my id>` and the topic of every channel it is in.
+
+| Topic | Events | Payload |
+| --- | --- | --- |
+| `channel:<channel_id>` | `message_created`, `message_updated` (an edit or a delete), `task_changed` | The full message or task |
+| `user:<user_id>` | `membership_changed` (added to or removed from a channel, a role change, a new direct message), `access_revoked` | The channel id; nothing for `access_revoked` |
+
+Live events are a speed-up, never the source of truth. After every reconnect and every return to the tab, the app asks for `my_channels()` again and refetches the newest page of the open channel.
+
+**Storage.**
+
+| Bucket | Public | Path | Who |
+| --- | --- | --- | --- |
+| `attachments` | No | `<channel_id>/<message_id>/<attachment_id>.<ext>`, and the same with `-thumb` for a picture's small copy | Members of the channel in the first folder. Read through signed addresses asked for in one batch |
+| `avatars` | Yes | `<user_id>/<random>.webp` | Anyone can read (so the CDN caches it); only the owner writes. It holds a face and nothing else |
+
+Pictures get their small copy in the browser before upload, and their width and height are stored, so the list reserves the space.
+
+**Edge Functions.** Three, because each needs the secret key. Each checks the caller's token, then reads the caller's role from `profiles`, never from the token's user metadata.
+
+| Function | Called by | Does |
+| --- | --- | --- |
+| `invite-member` | A company admin | Creates the invited person and sends the invitation email. Called again for the same email, it sends the email again |
+| `remove-member` | A company admin | Sets the status to `removed`, ends the person's sessions, blocks sign-in, deletes their channel memberships and push subscriptions, and sends `access_revoked` |
+| `send-push` | The database, when a message is stored or a task is given to someone | Works out who should be notified and sends each device a push in its owner's language |
+
+### Setup
+
+- [ ] **S1 — Repo and tooling** (`web/`, `prompts/`, `docs/references/`, `.gitignore`)
+  - `git init`. `web/` from `npm create vite@latest` with the React and TypeScript template; keep the versions it picks. Tailwind 4 through its Vite plugin, ESLint, Vitest with React Testing Library and jsdom.
+  - Scripts in `web/package.json`: `dev`, `build`, `preview`, `typecheck`, `lint`, `test`, `size`, `e2e`.
+  - `src/` laid out as in `AGENTS.md` section 5. The starter page replaced by one heading.
+  - `web/.env.example` with `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`; `.env.local` git-ignored.
+  - `prompts/_template.md` with the headings from `AGENTS.md` section 2.
+  - **Done when:** `npm run dev` shows the heading at `http://localhost:5173` with a clean console, and `npm run build`, `npm run typecheck`, `npm run lint` and `npm test` pass.
+
+- [ ] **S2 — Local Supabase** (`supabase/`, `web/src/lib/supabase.ts`)
+  - `supabase init`, then `supabase start`. In `config.toml`: sign-up off, the site address and the allowed redirect addresses for `http://localhost:5173`.
+  - `web/src/lib/supabase.ts` creates the one client from the two `VITE_` variables. An npm script regenerates `database.types.ts`.
+  - `supabase/seed.sql` creates three local people (one admin) so every later feature can be checked with two browsers.
+  - **Done when:** `supabase status` shows the stack, and the page signs in as a seeded person and logs that person's id.
+
+- [ ] **S3 — App shell and the speed baseline** (`src/main.tsx`, `src/routes/`, `src/lib/query.ts`, `src/lib/i18n/`, `src/sw.ts`, `vite.config.ts`)
+  - TanStack Router with file routes and a lazy chunk per route. An empty route for each screen: `/login`, `/accept-invite`, `/forgot-password`, `/reset-password`, `/c/$channelId`, `/browse`, `/tasks`, `/search`, `/settings`, `/admin`. `/` sends the person to their last channel.
+  - TanStack Query with its cache persisted to IndexedDB. The cache is emptied on sign-out and when a different person signs in.
+  - `lib/i18n/`: `es.ts` is the source of the key type and `en.ts` must satisfy it, so a missing translation is a type error. `t()` and a language switch.
+  - `vite-plugin-pwa`: the manifest (name FMRoom, icons, standalone) and a service worker that precaches the shell. A new version is offered with "Update available", never applied in the middle of typing.
+  - `size-limit` set to budgets 1 and 2.
+  - **Done when:** the production build opens a second time with the network off; the language switch changes a label and is remembered; `npm run size` passes and its numbers are in the project log; I have confirmed budget 1.
+
+### Design system
+
+- [ ] **D1 — Design system** (`src/styles/globals.css`, `src/components/ui/`, `src/routes/design-system.tsx`)
+  - Starts with an interview: ask me for FMR's colors, a logo and any reference image (saved in `docs/references/`). With none, propose a neutral palette and one accent for my approval.
+  - Direction: quiet surfaces, one accent color, one typeface, no gradients, no illustrations. Light and dark from the same semantic tokens, following the device, with a switch in Settings.
+  - Tokens in three layers (primitive, semantic, component) in `globals.css`, connected to Tailwind's theme. Tailwind's default colors, radii, shadows and text sizes are removed, so a value outside the system produces no CSS.
+  - Type: the device's own font stack unless I approve a typeface; then one self-hosted variable `woff2`, preloaded. No font request to another site.
+  - Base components: `Button`, `IconButton`, `Input`, `Textarea`, `Select`, `Checkbox`, `Switch`, `RadioGroup`, `Badge`, `Avatar`, `Dialog`, `Sheet`, `Menu`, `Popover`, `Tooltip`, `Tabs`, `Toast`, `Skeleton`, `EmptyState`, `Icon`. Each takes props, calls nothing and uses only token classes. The overlay ones wrap Base UI.
+  - Motion: only `transform` and `opacity`, 200 ms at most, off under reduced motion. Content from the cache never animates in.
+  - Text is at least 4.5:1 against what is behind it; control borders and focus rings at least 3:1. Touch targets are at least 44 px.
+  - A route at `/design-system` that shows every token and component in both themes. It is left out of the production build.
+  - **Done when:** I have approved `/design-system` at 1280 px and at 360 px in both themes.
+
+### Accounts
+
+- [ ] **A1 — People in the database** (migration, `supabase/tests/profiles.test.sql`)
+  - The `profiles` table and its enums. A trigger creates the profile when an Auth user is created.
+  - A `private` schema, not exposed to the API, with the helper functions every policy uses: is the caller active, is the caller a company admin.
+  - Policies: active people read the directory; a person updates their own `username`, `display_name`, `avatar_path` and `locale` and nothing else; nobody changes `role` or `status` through the API.
+  - **Done when:** pgTAP proves each rule, including that an `invited` and a `removed` person read nothing and that a person cannot make themselves admin.
+
+- [ ] **A2 — Sign in** (`features/auth/`, `routes/login.tsx`)
+  - Email and password. One form, two fields, one button. A wrong pair shows one message that does not say which field was wrong.
+  - A guard on every route but the four sign-in ones. A signed-in person never sees `/login`. The session survives a reload and a closed tab.
+  - Sign out in Settings empties the cache.
+  - **Done when:** a seeded person signs in and lands in the app, a reload keeps them in, sign-out returns them to `/login`, and a signed-out visit to `/c/anything` goes to `/login` and back after signing in.
+
+- [ ] **A3 — Invitations** (`supabase/functions/invite-member/`, `routes/accept-invite.tsx`, the invite form on `/admin`)
+  - A company admin enters an email and a role; `invite-member` creates the person as `invited` and sends the email. The email is in both languages.
+  - The link opens `/accept-invite`: choose a password, a username and a display name. The username is checked as it is typed. On success the status becomes `active` and the person is in the app.
+  - Sign-up stays off in Auth, so the invitation is the only way in.
+  - **Done when:** an invitation sent locally arrives in the local mail catcher, its link creates a working account with the chosen username, a taken username is refused with a message, and a direct call to Auth's sign-up is rejected.
+
+- [ ] **A4 — Password recovery** (`routes/forgot-password.tsx`, `routes/reset-password.tsx`)
+  - "Forgot your password?" on the sign-in form. The answer is the same whether or not the email exists.
+  - The emailed link opens `/reset-password` to set a new one. Other devices are signed out.
+  - **Done when:** a seeded person resets their password through the local mail catcher and signs in with the new one, and the old one fails.
+
+- [ ] **A5 — My profile and settings** (`features/members/`, `routes/settings.tsx`)
+  - Change username, display name, picture and language. The picture is cut to a square and shrunk in the browser to a WebP under 100 kB before upload.
+  - Theme (device, light, dark). Sign out.
+  - **Done when:** each change shows at once in my own app and, in a second browser, on my messages and in the directory without a reload.
+
+- [ ] **A6 — Company admin** (`routes/admin.tsx`, `supabase/functions/remove-member/`)
+  - `/admin`, shown only to company admins: every person with status and role, the invite form, "Send again" for invited people, make admin, make member, remove.
+  - Remove asks for confirmation by name. The last company admin cannot be removed or demoted, and nobody removes themselves.
+  - Removing cuts access at once: every policy reads the person's `status`, so their token stops opening anything; their sessions are ended; their open tabs receive `access_revoked` and go to `/login` with a clear message.
+  - Their messages stay, shown under their name as a former member. A direct message with them stays readable and can no longer be written to.
+  - **Done when:** with the removed person's tab open in a second browser, that tab is on `/login` within 2 seconds; a request made with their saved token returns no rows; they cannot sign in again; and a test with a raw socket and the old token shows live events stop within the bound written in `AGENTS.md` section 11.
+
+### Channels
+
+- [ ] **C1 — Channels in the database** (migration, `supabase/tests/channels.test.sql`)
+  - `channels` and `channel_members` with their enums, the membership helper in the `private` schema, and the policies for every row of "Who can do what" that concerns channels.
+  - Database rules, not app rules: a channel keeps at least one admin; a `dm` has exactly two members and cannot be renamed, joined or left.
+  - **Done when:** pgTAP proves the table row by row, including that a non-member cannot see a private channel exists and that a company admin can manage a private channel's members.
+
+- [ ] **C2 — The layout and the sidebar** (`features/channels/`, `routes/c.$channelId.tsx`, `my_channels()`)
+  - Under 768 px one pane at a time: the list, then the conversation with a back control. From 768 px two panes: sidebar and conversation.
+  - Sidebar: my channels, then my direct messages, each ordered by last activity; a search field; buttons for Browse, Tasks and my Settings. Private channels carry a lock icon.
+  - Painted from the cache at once, then refreshed by `my_channels()`. A skeleton only on the very first load.
+  - **Done when:** the seeded channels show; a reload with the network off still shows them; the network tab shows one request for the sidebar.
+
+- [ ] **C3 — Create a channel**
+  - A dialog: name, optional topic, public or private (public chosen at the start). The creator becomes its admin and is taken into it.
+  - A name that is taken is refused before sending.
+  - **Done when:** a new public channel and a new private one each appear in the creator's sidebar, the private one is absent from a second person's app, and the public one is in their Browse.
+
+- [ ] **C4 — Browse and join** (`routes/browse.tsx`)
+  - Every public channel I am not in: name, topic, member count, a Join button. A filter field.
+  - Joining takes me into the channel with its history.
+  - **Done when:** a second person joins a public channel from Browse and it appears in their sidebar at once and in the first person's member list without a reload.
+
+- [ ] **C5 — Members and channel settings**
+  - A panel opened from the channel header: the members with their role; add people from the directory; remove a person; make admin or member; leave.
+  - Channel settings for its admins: rename, topic, switch public and private, archive. An archived channel is read-only and leaves Browse.
+  - A person added to a channel sees it in their sidebar at once (`membership_changed`); a person removed is taken out of it at once.
+  - **Done when:** each row of "Who can do what" about members is shown working with two browsers: a member of a private channel has no Add control, the last admin cannot leave, and a removed person's open conversation closes with a message.
+
+### Messaging
+
+- [ ] **M1 — Messages in the database** (migration, `send_message()`, `supabase/tests/messages.test.sql`)
+  - `messages` with the index on `(channel_id, created_at desc, id desc)`, its policies, and the trigger that keeps `channels.last_message_at`.
+  - `send_message()` and the broadcast to `channel:<id>`. The policies on `realtime.messages` for both topic kinds.
+  - **Done when:** pgTAP proves who can read, send, edit and delete; the same `id` sent twice is stored once; and a script with two signed-in clients shows the second one receiving `message_created`, while a non-member is refused the topic.
+
+- [ ] **M2 — Channel messages** (`features/messages/`, `src/lib/realtime.ts`)
+  - The list: newest at the bottom, grouped by author and by day, 50 per page, older pages loaded on scroll with no jump. It stays at the bottom when a message arrives only if it was already there; otherwise a "New messages" control appears.
+  - The composer: grows to six lines; Enter sends and Shift+Enter breaks the line on a keyboard; on a phone Enter breaks the line and the button sends. The text typed in each channel is kept until sent.
+  - Sending is optimistic: the message is on screen in the next frame as `sending`, then `sent`. A failure shows "Not sent" with Retry and Discard, and survives a reload.
+  - `lib/realtime.ts` owns the one socket and writes events into the query cache; after a reconnect it refetches as the data model section says.
+  - Links in a message are clickable; nothing else in the body is treated as markup.
+  - **Done when:** two browsers exchange messages that appear in the other within a second; a message sent with the network off shows "Not sent" and goes out on Retry; a reload with the network off shows the conversation; budgets 5, 6, 7 and 9 pass.
+
+- [ ] **M3 — Direct messages** (`open_dm()`)
+  - Start one from the directory or from a person's name. It opens the same conversation screen; the header shows the other person.
+  - It appears in the other person's sidebar with their first received message, without a reload.
+  - **Done when:** two people exchange direct messages live, a third person's app shows no trace of it, and starting it twice opens the same conversation.
+
+- [ ] **M4 — Edit and delete**
+  - On my own message: Edit (the composer takes the text; Escape cancels) and Delete (asks once). An edited message carries "edited". Channel admins can delete any message.
+  - A long press on a phone and a hover menu on a desktop open the same actions.
+  - Both show in the other browser at once.
+  - **Done when:** an edit and a delete made in one browser appear in the second within a second, the deleted message's files are gone from storage, and another member has no Edit on a message that is not theirs.
+
+- [ ] **M5 — Replies**
+  - Reply from the message's actions: the composer shows what is being answered, and the sent message carries a short quote of it. Pressing the quote scrolls to the original and marks it for a moment.
+  - A reply to a deleted message shows "Original message deleted".
+  - **Done when:** a reply shows its quote in both browsers, and pressing the quote reaches an original that is three pages back.
+
+- [ ] **M6 — Pictures and files**
+  - Attach from the button, by dropping on the conversation, or by pasting a picture. Up to 10, 25 MB each; a file over the limit is refused before any upload.
+  - Each shows its own progress and can be cancelled. Large files upload resumably. The message is sent when every upload is done.
+  - Pictures show their small copy in the space reserved for them and open full size on press. Other files show name, type and size, and download on press.
+  - An upload whose message was never sent is removed by a daily cleanup job in the database.
+  - **Done when:** a picture and a PDF sent in one message appear in the second browser; the list does not move when the picture loads (budget 7); a 30 MB file is refused with a message; a non-member's signed-in client cannot read the file's address.
+
+- [ ] **M7 — Voice notes**
+  - Press the microphone to start (nothing has to be held), see the time and the level, then Send or Discard. Up to 5 minutes.
+  - Recorded in a format every target browser plays (see `AGENTS.md` section 11). A row of peaks is computed in the browser and stored, so the note draws without downloading the audio.
+  - Playback: play and pause, seek, 1×, 1.5× and 2×. Starting one stops the other.
+  - A refused microphone shows how to allow it, not a dead button.
+  - **Done when:** a note recorded in Chrome plays in Safari and one recorded in Safari plays in Chrome, each showing its peaks and length before it is played.
+
+### Staying organized
+
+- [ ] **O1 — Unread markers** (`mark_read()`)
+  - A channel with unread messages is bold with a count; a count of mentions is shown apart. The app's icon badge shows the total where the device allows it.
+  - Opening a channel shows a "New" line above the first unread message and marks the channel read once the newest message has been on screen.
+  - Read state follows the person across devices.
+  - **Done when:** a message from the second browser raises the count in the first within a second, opening the channel clears it in both of that person's sessions, and a reload keeps the counts.
+
+- [ ] **O2 — @mentions**
+  - Typing `@` opens a list of the channel's members, filtered as I type, chosen with the keyboard or a press. A mention is drawn as a chip; my own is highlighted.
+  - The `mentions` rows are written by the database from the body and are redone on an edit. A name that is not a member of the channel is plain text.
+  - **Done when:** a mention made in one browser shows the mention count in the other, and a hand-crafted request cannot create a mention row.
+
+- [ ] **O3 — Notification level and muting**
+  - Per channel, from its header: All messages, Mentions only (set at the start for channels), Muted. Direct messages start on All messages.
+  - A muted channel shows no count and never notifies; its mentions still show a quiet dot.
+  - **Done when:** each level changes what the sidebar shows as described, and the choice is the same on a second device.
+
+- [ ] **O4 — Push notifications** (`features/notifications/`, `src/sw.ts`, `supabase/functions/send-push/`)
+  - Settings has "Notifications on this device". Permission is asked only after that press, never on load. On an iPhone outside the installed app, it shows how to add FMRoom to the Home Screen instead.
+  - `send-push` decides on the server who is notified: the levels of O3, never the author, never a person who has that channel open and in focus, never a removed person. Text in the receiver's language: who, where, and the first line.
+  - Pressing a notification opens that channel, in the open app if there is one. A dead subscription is deleted the first time the push service rejects it.
+  - **Done when:** on desktop Chrome at `localhost`, a mention from the second browser raises a notification with the app in the background and none with that channel in focus, and pressing it opens the channel. Phones are checked in P2.
+
+- [ ] **O5 — Search** (`routes/search.tsx`, `search()`)
+  - One field. Results in two tabs, Messages and Files, newest first, each with its channel, author and date and the match marked. A filter for "this channel only".
+  - It finds words without regard to accents or capitals ("cancion" finds "canción") and by the start of a word. File names match on any part.
+  - Pressing a result opens the channel at that message.
+  - Only what I can read is ever returned; the function runs with my own rights.
+  - **Done when:** a search finds a seeded message by an unaccented word and a file by part of its name in under 300 ms locally with 50,000 seeded messages, and returns nothing from a private channel I am not in.
+
+- [ ] **O6 — Tasks** (`features/tasks/`, `routes/tasks.tsx`)
+  - A task has a title, an owner (a member of the channel), an optional due date and a status: To do, In progress, Done.
+  - Create one from the channel's task panel or from a message's actions (the message's text becomes the title and the task links back to it).
+  - The channel's panel lists its tasks; `/tasks` lists mine across channels. Both group by status, order by due date, and mark an overdue one with a word and an icon, not only a color.
+  - Changes show live to everyone in the channel. Being given a task notifies its owner as a mention would.
+  - **Done when:** a task made from a message in one browser appears in the other's panel and in its owner's `/tasks`; moving it to Done shows in both; a due date of today reads as today in Medellín.
+
+### Platform
+
+- [ ] **P1 — Deploy**
+  - With my approval at each step: the cloud Supabase project in the measured-fastest region; the migrations pushed; the email sender connected and the two email templates in both languages; the static build on Cloudflare with the app's address in Auth's redirect list; the first company admin created by hand.
+  - Security and performance advisors run clean against the cloud project.
+  - `README.md`: what it is, the installs, how to run it locally, how to deploy, how to create the first admin.
+  - **Done when:** I sign in at the public address as the first admin, invite a second real address, and that person gets the email and completes the invitation.
+
+- [ ] **P2 — Phones**
+  - On a real iPhone and a real Android phone, against the deployed app: install to the home screen; sign in; the composer stays above the keyboard; nothing sits under the notch or the home bar; no zoom when a field is pressed; long press opens message actions; back gestures behave.
+  - Push on both phones, voice notes recorded on each and played on the other, a picture taken with the camera and sent.
+  - **Done when:** every item above is confirmed on both phones, and the Platform checks in Definition of done pass.
+
+- [ ] **P3 — Speed pass and launch**
+  - Every budget measured on the deployed build and written into the project log with its number. Whatever fails is fixed here.
+  - A worst-case pass: 200-character names, one-letter names, a 4,000-character message with no spaces, a channel with 5,000 messages, 60 channels in the sidebar.
+  - **Done when:** every budget passes and every check in Definition of done passes.
+
+### What the labels say
+
+Proposed wording. The dictionaries in `src/lib/i18n/` are the only place a label is written.
+
+| Value | Spanish | English |
+| --- | --- | --- |
+| Company role `admin`, `member` | Administrador, Miembro | Admin, Member |
+| Profile status `invited`, `removed` | Invitado, Eliminado | Invited, Removed |
+| Channel kind `public`, `private` | Público, Privado | Public, Private |
+| Notify `all`, `mentions`, `none` | Todos los mensajes, Solo menciones, Silenciado | All messages, Mentions only, Muted |
+| Task `todo`, `doing`, `done` | Por hacer, En curso, Hecha | To do, In progress, Done |
+| Send state `sending`, `failed` | Enviando…, No enviado | Sending…, Not sent |
+
+### What happens when
+
+| Backend situation | Expected behavior |
+| --- | --- |
+| A request from a person who is `invited` or `removed` | No rows, whatever their token says |
+| The same message `id` is sent twice | Stored once; the second call returns the stored message |
+| A message is sent to a channel the person was just removed from | Refused; the app shows it as "Not sent" and closes the conversation |
+| The last admin of a channel is removed from FMRoom | The member who joined first becomes its admin |
+| An invitation is sent to an email that is already active | Refused with "Already a member" |
+| A file is uploaded but its message is never sent | Removed by a scheduled cleanup after 24 hours |
+| The push service rejects a subscription as gone | The subscription row is deleted; nothing is retried |
+| A live event is missed while a device is offline | Found by the refetch on reconnect |
+| A removed person's device still holds a session | It opens nothing, and the session is ended |
+
+| What happens in the app | What I see |
+| --- | --- |
+| First load of a list | A skeleton shaped like the content, never an empty-list message |
+| A list seen before | Its cached content at once, refreshed quietly |
+| Nothing in a list | One line and at most one action: "No messages yet. Say something." / "No channels to join." / "No tasks." / "Nothing found." |
+| The network is off | A slim line "No connection" under the header; cached content stays readable; sends wait as "Not sent" |
+| The connection returns | The line goes away; what was missed appears; waiting messages are sent |
+| A send fails | "Not sent" on the message with Retry and Discard; the text is never lost |
+| A file is too large or the eleventh | A message naming the limit; nothing is uploaded |
+| The microphone or notifications are refused | How to allow them in this browser, with no dead button |
+| My access was removed | The sign-in page with "Your access to FMRoom was removed" |
+| I was removed from the open channel | The conversation closes with "You are no longer in this channel" |
+| A channel address I cannot open | "This channel does not exist or you are not in it", with a way back |
+| A new version of the app is ready | A quiet "Update available" with a Reload button |
+| The session expired | The sign-in page; after signing in, the page I was on |
+
+### Later (only after every box above is ticked)
+
+Slack-style threads · reactions · typing indicators and online dots · system messages ("Ana joined") · `@channel` · pinned and saved messages · link previews · read receipts · task reminders on the due date · group direct messages · message drafts synced across devices · scheduled messages · a desktop wrapper · native apps. Each one changes the data model, so update that section first.
+
+### Explicitly out of scope
+
+Voice and video calls · people from outside FMR (guests, shared channels) · bots, integrations and webhooks · public sign-up · more than one company · end-to-end encryption · payments · an AI assistant.
+
+---
+
+## Definition of done
+
+Not done until every feature box above is ticked and all of these pass. "Two browsers" means two different seeded or real people signed in side by side.
+
+**Accounts**
+
+1. A direct call to Auth's sign-up is rejected; an invitation is the only way to get an account.
+2. An invited person sets a password and a username and lands in the app; a taken username is refused.
+3. Sign-in survives a reload; sign-out empties the cache; a second person signing in on the same device sees nothing of the first.
+4. Password recovery by email works, and the old password stops working.
+5. A company admin makes another person admin, and that person sees `/admin`; a member who types `/admin` is sent away.
+6. A removed person's open tab is on the sign-in page within 2 seconds, their saved token returns no rows, and they cannot sign in.
+
+**Channels**
+
+7. A public channel appears in another person's Browse; a private one appears nowhere for a non-member, by the app or by a direct request.
+8. Joining a public channel shows its history; a person added to a private channel sees it at once without a reload.
+9. A channel member cannot remove people or rename the channel, by the app or by a direct request; a channel admin can.
+10. The last admin of a channel cannot leave it.
+
+**Messaging**
+
+11. A message sent in one browser appears in the other within a second, in a channel and in a direct message.
+12. A third person sees no trace of a direct message between two others.
+13. A message sent with the network off shows "Not sent", survives a reload, and goes out on Retry exactly once.
+14. An edit and a delete appear in the other browser within a second; only the author has Edit.
+15. A reply shows its quote, and pressing it reaches the original.
+16. A picture, a PDF and a voice note each arrive and open in the other browser; a 30 MB file is refused.
+17. A voice note recorded in Chrome plays in Safari, and one recorded in Safari plays in Chrome.
+18. After five minutes offline, a device shows every message it missed, in order, with no duplicates.
+
+**Staying organized**
+
+19. Unread counts rise live, clear on opening, and agree across two devices of the same person.
+20. A mention raises the mention count and, at the Mentions only level, a notification; a muted channel raises neither.
+21. A notification pressed on a phone opens the right channel.
+22. Search finds a message by an unaccented word and a file by part of its name, and never returns anything from a channel I am not in.
+23. A task made from a message has its owner, due date and status, shows live to the other member, and appears in its owner's `/tasks`.
+
+**Platform**
+
+24. Installed on an iPhone and on an Android phone, the app opens without browser bars and receives a push with the app closed.
+25. The whole flow (sign in, open a channel, send text, a picture and a voice note, make a task, search) works on a phone at 360 px and with the keyboard alone on a desktop.
+26. Every label changes when the language is switched, and the notification arrives in the receiver's language.
+27. Every speed budget passes on the deployed build.
+28. `npm run typecheck`, `npm run lint`, `npm test`, `npm run size`, `npm run build`, `npm run e2e` and `supabase test db` pass, and the advisors report nothing open.
+
+---
+
+## How I want you to work
+
+- **Teach while building.** When you use something from my gap list, explain the decision and the alternative you rejected. Two or three sentences, not a lecture. Compare with Next.js, Express or MongoDB where that shortens the explanation.
+- **Verify against the docs, don't guess.** Supabase, TanStack and the browser's push and media APIs change. Read the real page, or the installed package, before writing code against it.
+- **The data model section is the meeting point.** A change to a table, a fixed set, a function, a topic or a permission is made there first, then in a migration, then in the generated types, in the same task.
+- **Keep the feature list honest.** Tick a box only when its Done-when check has really passed. If a feature needs to change, edit it here and tell me.
+- **Measure before and after.** A task that touches the entry bundle, the message list or a query reports the numbers, not an impression.
+- Small commits, conventional commit messages, on a branch per task. Ask before pushing.
+- Write the test alongside the code, not after. pgTAP for every access rule, Vitest for logic and components, Playwright for the flows two people share.
+- If something in this file is wrong, say so in one or two sentences and then keep building under a stated assumption. Don't stop and wait unless the answer changes what gets built.
+- Don't add dependencies, services or abstraction layers I didn't ask for. If the browser or Postgres already does it, use that.
+- Ask me before: creating anything in the cloud, running anything against the cloud project, sending an email to a real address, deleting data, installing a program on my Mac, spending money, or publishing anything public.
+- Spanish is fine in conversation; code, comments, commits and docs in English.
+
+---
+
+## Technical decisions already made
+
+- **One repo, two folders:** `web/` (the app) and `supabase/` (migrations, functions, database tests).
+- **A single-page app, no server rendering.** Static files from a CDN; the service worker keeps the shell on the device.
+- **The browser talks to Supabase directly.** Table access through row-level security, five database functions, three Edge Functions. Nothing sits in between.
+- **Security lives in the database.** Hiding a button is a courtesy; the policy is the rule. Every rule has a pgTAP test.
+- **Removal is enforced by the row, not the token.** Every policy checks `profiles.status`, so a person is cut off while their token is still valid.
+- **Live updates are Broadcast on private topics, sent by triggers.** They patch the cache; a refetch after each reconnect is what guarantees nothing is missed.
+- **Local first for reading.** The query cache is persisted; a screen seen before paints from the device.
+- **Messages carry ids.** The member directory is loaded once and cached.
+- **The browser makes the message id,** so a send can be repeated safely and the optimistic message and the stored one are the same row.
+- **A direct message is a channel** of kind `dm` with two members, so there is one messaging path.
+- **Replies are a quote,** one level deep. Threads are in Later.
+- **Sign-in is email and password.** The username is the handle shown and mentioned, not what a person signs in with.
+- **Thumbnails are made in the browser,** so nothing depends on a paid image service.
+- **Search is Postgres full-text search** with accents removed and no language stemming, because the team writes in Spanish and English.
+- **Push is plain Web Push,** decided and sent on the server.
+- **Two languages from typed dictionaries;** no i18n library.
+- **Styling:** tokens in `src/styles/globals.css`; no color codes inside components.
+- **One cloud project.** Development and tests use the local stack.
+
+### Open questions to resolve as we go
+
+- **Is my gap list right?** See the note above it.
+- **Can a company admin read a private channel they are not in?** Written as no: they can manage it and add themselves, which its members see. Change the permission table if FMR wants otherwise.
+- **Hosting.** Written as Cloudflare. Vercel is what I know, but its free plan is for personal use; say so if I prefer to pay for it.
+- **The email sender and the domain.** Invitations need a sender on a domain FMR controls. Which domain, and who can add its DNS records? Needed by P1.
+- **FMR's colors and logo.** Needed by D1.
+- **The limits** (25 MB files, 5-minute voice notes, 4,000 characters) are my starting numbers.
+
+---
+
+## Reference docs
+
+- Supabase — https://supabase.com/docs (any page as markdown by adding `.md`) · changelog https://supabase.com/changelog.md
+- Supabase row-level security — https://supabase.com/docs/guides/database/postgres/row-level-security
+- Supabase Realtime: Broadcast and authorization — https://supabase.com/docs/guides/realtime
+- Supabase Auth — https://supabase.com/docs/guides/auth
+- Supabase Storage — https://supabase.com/docs/guides/storage
+- Supabase Edge Functions — https://supabase.com/docs/guides/functions
+- Supabase local development and testing — https://supabase.com/docs/guides/local-development
+- TanStack Router — https://tanstack.com/router/latest
+- TanStack Query — https://tanstack.com/query/latest
+- Vite — https://vite.dev
+- Vite PWA — https://vite-pwa-org.netlify.app
+- Tailwind CSS — https://tailwindcss.com/docs
+- Base UI — https://base-ui.com
+- Push API — https://developer.mozilla.org/en-US/docs/Web/API/Push_API
+- Service Worker API — https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API
+- MediaRecorder — https://developer.mozilla.org/en-US/docs/Web/API/MediaRecorder
+- Web apps on iPhone (push, Home Screen) — https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/
+- pgTAP — https://pgtap.org
+
+Operating manual:
+@AGENTS.md
+
+---
+
+## Commands
+
+The Supabase CLI changes between versions; confirm a command with `supabase <group> --help` before relying on it.
+
+```
+# backend — run from the project folder, with the Docker runtime running
+supabase start                    # local Postgres, Auth, Realtime, Storage and the mail catcher
+supabase status                   # local addresses and keys
+supabase migration new <name>     # a new migration file
+supabase db reset                 # rebuild the local database from the migrations and seed.sql
+supabase test db                  # pgTAP
+supabase db advisors              # security and performance findings
+supabase functions serve          # Edge Functions locally
+supabase stop
+
+# app — run from web/
+npm run dev          # http://localhost:5173
+npm run typecheck
+npm run lint
+npm test             # Vitest
+npm run build
+npm run preview      # the production build, for every speed measurement
+npm run size         # the budgets
+npm run e2e          # Playwright, against the local stack
+npm run types        # regenerate src/lib/database.types.ts
+```
+
+---
+
+## Project log
+
+Keep this current. Append one line per working session: date, what shipped, what was checked, what is next.
+
+- **2026-12-08** — Project context, stack and feature list written. Nothing built yet: the folder holds only `CLAUDE.md` and `AGENTS.md`, and it is not a git repository. Decided with me: an installable web app, Supabase, Spanish and English, the name FMRoom. Package names and majors were looked up on npm (Vite 8, React 19, TypeScript 7, Tailwind 4, TanStack Router 1, TanStack Query 5, supabase-js 2, vite-plugin-pwa 2, `@base-ui/react` 1, Zod 4, Vitest 5). On this Mac: Node 24.22.0; no Supabase CLI and no Docker runtime yet. Not verified against the docs yet: anything about Supabase's current behavior; each feature checks its own. Next: I install the two programs, then S1 (repo and tooling).
