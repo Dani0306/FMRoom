@@ -4,7 +4,7 @@
 -- an invited (IN) and a removed (RM) person.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(43);
+select plan(48);
 
 insert into auth.users (id, aud, role, email) values
   ('ec000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'at-au@test.test'),
@@ -125,6 +125,17 @@ select ok(current_setting('test.names')::jsonb ? 'ed000000-0000-4000-8000-000000
 select ok(not (current_setting('test.names')::jsonb ? 'ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000009/ef000000-0000-4000-8000-000000000009.pdf'), 'not one an hour old (it may still be sent)');
 select ok(not (current_setting('test.names')::jsonb ? 'ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000004/ef000000-0000-4000-8000-000000000004.pdf'), 'nor a recent one of another person');
 select is((select count(*)::int from cron.job where jobname = 'cleanup-attachments' and schedule = '0 4 * * *'), 1, 'the sweep runs daily at 04:00 UTC');
+
+-- ---------------------------------------------------------------- Voice notes (M7)
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"ec000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+insert into storage.objects (bucket_id, name, owner_id, metadata) values ('attachments', 'ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000005/ef000000-0000-4000-8000-0000000000a1.m4a', 'ec000000-0000-4000-8000-000000000001', '{"size": 24000, "mimetype": "audio/mp4"}');
+select throws_ok($$select public.send_message('ee000000-0000-4000-8000-000000000005', 'ed000000-0000-4000-8000-000000000001', '', null, '[{"id":"ef000000-0000-4000-8000-0000000000a1","kind":"voice","storage_path":"ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000005/ef000000-0000-4000-8000-0000000000a1.m4a","file_name":"nota-de-voz.m4a","mime_type":"audio/mp4","duration_ms":3000,"waveform":null}]')$$, '23514', null, 'a voice note without its peaks is refused');
+select throws_ok($$select public.send_message('ee000000-0000-4000-8000-000000000005', 'ed000000-0000-4000-8000-000000000001', '', null, ('[{"id":"ef000000-0000-4000-8000-0000000000a1","kind":"voice","storage_path":"ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000005/ef000000-0000-4000-8000-0000000000a1.m4a","file_name":"nota-de-voz.m4a","mime_type":"audio/mp4","duration_ms":3000,"waveform":' || (select jsonb_agg(1) from generate_series(1, 201))::text || '}]')::jsonb)$$, '23514', null, 'nor with more than 200');
+select throws_ok($$select public.send_message('ee000000-0000-4000-8000-000000000005', 'ed000000-0000-4000-8000-000000000001', '', null, '[{"id":"ef000000-0000-4000-8000-0000000000a1","kind":"voice","storage_path":"ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000005/ef000000-0000-4000-8000-0000000000a1.m4a","file_name":"nota-de-voz.m4a","mime_type":"audio/mp4","waveform":[1,2,3]}]')$$, '23514', null, 'nor without its length');
+select lives_ok($$select public.send_message('ee000000-0000-4000-8000-000000000005', 'ed000000-0000-4000-8000-000000000001', '', null, '[{"id":"ef000000-0000-4000-8000-0000000000a1","kind":"voice","storage_path":"ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000005/ef000000-0000-4000-8000-0000000000a1.m4a","file_name":"nota-de-voz.m4a","mime_type":"audio/mp4","duration_ms":3000,"waveform":[10,60,100,40]}]')$$, 'a voice note with its length and peaks is sent');
+select results_eq($$select kind::text, duration_ms, jsonb_array_length(waveform) from public.attachments where message_id = 'ee000000-0000-4000-8000-000000000005'$$, $$values ('voice', 3000, 4)$$, 'stored with them');
+reset role;
 
 select * from finish();
 rollback;
