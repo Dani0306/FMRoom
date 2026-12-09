@@ -123,8 +123,10 @@ web/
       tasks/
       search/
       notifications/      unread, levels, push subscription
-        api.ts            in each feature: the only file that talks to Supabase
-        queries.ts        in each feature: query keys, hooks, cache updates
+        api.ts            in each feature: the only file that talks to Supabase (reads)
+        api-writes.ts     where needed: the writes made only after a press, kept out of the shell
+        queries.ts        in each feature: query keys, read hooks, live updates, cache updates
+        mutations.ts      where needed: the mutation hooks, beside api-writes.ts
         components/       in each feature: presentational pieces
     components/ui/        the design system
     lib/
@@ -152,14 +154,14 @@ Unit and component tests sit beside the file they test (`composer.test.tsx`). Cr
 - **Database functions** (`supabase/migrations/`). The five in `CLAUDE.md`: several writes that must happen together, or a screen's data in one request.
 - **Edge Functions** (`supabase/functions/`). Only what needs the secret key: inviting, removing, sending pushes. Each checks the caller and reads the role from `profiles`.
 - **The client** (`web/src/lib/supabase.ts`). Created once. The only file that reads the address and the key.
-- **Feature API** (`features/*/api.ts`). Plain async functions: arguments in, typed rows out, errors thrown as one `AppError` shape. No React, no cache.
+- **Feature API** (`features/*/api.ts`, and `api-writes.ts` where a feature's writes happen only after a press). Plain async functions: arguments in, typed rows out, errors thrown as one `AppError` shape. No React, no cache. A module lands whole in one chunk, so what the app shell imports (`api.ts`, `queries.ts`) holds only what every page needs; writes and their mutation hooks (`api-writes.ts`, `mutations.ts`) load with the pages that make them.
 - **Feature queries** (`features/*/queries.ts`). Query keys, `useQuery` and `useMutation` hooks, optimistic updates. The only place that writes to the query cache, together with `lib/realtime.ts`.
 - **Realtime** (`web/src/lib/realtime.ts`). The one socket. It joins topics, survives reconnects, and hands each event to the feature that owns that part of the cache. It draws nothing.
 - **Components** (`features/*/components/`, `components/ui/`). Display only.
 - **Routes** (`web/src/routes/`). Read the address, guard access, render a feature's screen. No data logic.
 - **Service worker** (`web/src/sw.ts`). Precaches the shell, shows pushes, opens the right channel on a press. It never caches a Supabase response.
 
-**Boundaries that never bend.** Only `lib/` and `features/*/api.ts` import the Supabase client. Components never import `api.ts`. A feature does not import another feature's `api.ts` or `components/`; it uses the other's `queries.ts`. Nothing in `web/` holds the secret key. The schema changes only through a migration file. No user-facing string exists outside `lib/i18n/`.
+**Boundaries that never bend.** Only `lib/` and `features/*/api.ts` (and `api-writes.ts`) import the Supabase client. Components never import them (types excepted). A feature does not import another feature's `api.ts` or `components/`; it uses the other's `queries.ts` or `mutations.ts`. Pieces two features share go to `lib/` (logic, such as `use-username-check.ts`) or `components/` (screens' parts, such as `UsernameField.tsx`). Nothing in `web/` holds the secret key. The schema changes only through a migration file. No user-facing string exists outside `lib/i18n/`.
 
 ---
 
@@ -262,7 +264,7 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **supabase-js trusts the token's own expiry,** not only `expires_at` in storage: a test cannot fake an expired session by editing `expires_at` (a failed refresh of a still-valid token keeps the session). Test the session-ends path by signing out in a second tab.
 - **`redirect` after sign-in goes through `safeRedirect()`:** a path inside the app only; another site, `//host`, a backslash or a sign-in page becomes `/`.
 - **A token outlives the person's access.** Removing or blocking someone does not cancel a token already issued; it works until it expires. That is why every policy checks `profiles.status` through the helper, why `remove-member` also ends the sessions, and why the token lifetime in Auth is kept short. Check the current way to end another person's sessions from a function.
-- **Realtime remembers a join.** A socket that joined a private topic keeps receiving until its authorization is checked again. `access_revoked` makes an honest app sign out; for a held socket, find out in the Realtime docs when authorization is re-evaluated, set the token lifetime so that bound is acceptable, and write the bound here: _not yet measured (A6)_.
+- **Realtime remembers a join.** A socket that joined a private topic keeps receiving until its authorization is checked again. `access_revoked` makes an honest app sign out; for a held socket, find out in the Realtime docs when authorization is re-evaluated, set the token lifetime so that bound is acceptable, and write the bound here: _not yet measured (A6)_. What the docs say (read in A5): authorization is checked when a channel is joined and again when the socket receives a new token (supabase-js sends one on every refresh), not per message.
 - **Never authorize from user metadata.** A person can edit their own `user_metadata`. The company role lives in `profiles.role`, which no policy lets them write.
 - **Sign-up is off, so the first admin cannot sign up.** Create that person by hand (the dashboard or the CLI) and set `role` to `admin` in SQL. The seed does this locally.
 - **Supabase's built-in email is for trying things out.** It sends a few messages per hour and only to addresses in the Supabase organization. Real invitations need the sender set up in P1. Locally, mail lands in the mail catcher whose address `supabase status` prints.
@@ -341,7 +343,7 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 
 - **Toasts load after the first paint.** `showToast()` (from `components/ui/toast-manager.ts`, 0.3 kB) is what code calls; the toaster that draws them (`Toast.tsx`, about 11 kB) is a lazy chunk mounted beside the page in `__root.tsx`. Do not wrap the app in a toast provider: it puts those 11 kB back in the first screen.
 - **The worker precaches only what the app needs offline.** `includeManifestIcons: false` and `globIgnores` keep the install icons out (the browser fetches them itself); a new image type the app shows offline (as `webp` was) must be added to `globPatterns`.
-- **Budget 1 is read from Vite's build manifest** (`dist/.vite/manifest.json`, `build.manifest: true`). `.size-limit.js` adds up the entry and the channel page's chunk with their static imports. If the channel route's file is renamed, change the key in `.size-limit.js`, or the check fails with "Not in the build manifest".
+- **Budget 1 is read from Vite's build manifest** (`dist/.vite/manifest.json`, `build.manifest: true`). `.size-limit.js` adds up the entry, the app shell's chunk (`_app.tsx`, since A5 gave the layout a component) and the channel page's chunk with their static imports. If the channel route's file is renamed, change the key in `.size-limit.js`, or the check fails with "Not in the build manifest".
 - **Two build warnings are expected:** Vite's "chunks larger than 500 kB" (minified, before gzip; the size check is the real guard) and the PWA plugin's "`inlineDynamicImports` is deprecated" from its own worker build.
 - **The dev server tells you nothing about speed.** Measure the production build, throttled.
 - **One import can break the budget.** A whole-library import (`import * as`, a barrel file, a date library) lands in the entry chunk. Run `npm run size` before committing a new import.
@@ -379,6 +381,15 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **"Sign out other devices" revokes refresh tokens, not access tokens.** `signOut({ scope: 'others' })` after a password reset stops every other session from renewing; an access token already issued works until it expires. Anything that must stop at once is enforced by the database (`profiles.status`), not by sessions.
 - **Tests that change a password use a fresh person.** `createActivePerson()` in `e2e/local-stack.ts` makes one through the real invitation path over the API; the seeded people's passwords never change. Auth limits recovery emails per address, so each run needs its own address anyway.
 - **`Vinyl` has `role="status"`** (it announces loading). A test looking for a neutral `InlineAlert` on a page with the record finds two statuses: match the text instead.
+- **`realtime.send()` never fails loudly.** It runs with the caller's rights and turns any error into a `WARNING`, so a trigger that calls it as the signed-in person loses every event without a sign. Each broadcast trigger's function lives in `private`, `security definer`, `search_path = ''`, doing that one write; a pgTAP test reads `realtime.messages` to prove the event is written.
+- **Testing a Realtime policy in pgTAP:** set `realtime.topic` with `set_config('realtime.topic', '<topic>', true)` and read `realtime.messages` as the person; that is what Realtime asks when a socket joins. `anon` keeps Supabase's own grant on `realtime.messages` (that schema is Supabase's and locked since 2026-07); with no policy for it, it receives nothing.
+- **Storage refuses a direct SQL delete** (`storage.protect_delete()`), unless `storage.allow_delete_query` is `true`, which the Storage API sets. pgTAP tests of delete policies set it the same way.
+- **Safari cannot encode WebP from a canvas.** `toBlob(…, 'image/webp')` returns a PNG there, silently. Check `blob.type` after every encode and fall back to JPEG (`features/members/avatar-image.ts`). WebP also does badly on noise: a test picture must look like a photo, or Chrome falls back to JPEG too.
+- **The language lives in the profile (A5).** Switching it saves to `profiles.locale`, and the profile's language wins when the app opens. A test that switches the language or edits a profile uses a fresh person (`createActivePerson()`), or the seeded people change for every later test.
+- **The language radio moves only after the dictionary loads** (English is its own chunk). A test clicks it and waits for the new text; Playwright's `check()` looks at once and fails.
+- **Colours ease for 200 ms when the theme changes.** A screenshot right after the switch catches them half-way; wait out the transition.
+- **A test reads another browser's cache from IndexedDB:** `cachedQuery(page, key)` in `e2e/helpers.ts`. The persister writes about once a second, so poll.
+- **`supabase db advisors` is marked for deprecation** (CLI 3.5 says so on every run, suggesting `supabase issues`). It still works; check `supabase issues --help` when it stops.
 - **Mailpit's API** (`http://127.0.0.1:54324/api/v1/search?query=to:"…"`, then `/api/v1/message/<ID>`) is how tests read local email; `e2e/local-stack.ts` wraps it. Its HTML escapes `&` as `&amp;`.
 - **zsh is the shell:** `$var:flags` is read as a modifier on `$var` (write `${var}`), and `${1:+-H "…"}` passes one malformed argument to `curl`. Spell headers out.
 - **Edge Functions run on Deno, not Node.** Imports, environment variables and available packages differ; check that a package runs there before depending on it.

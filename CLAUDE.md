@@ -154,7 +154,7 @@ The database schema is the meeting point of the app. Change this section first, 
 
 | Table | Holds | Fields |
 | --- | --- | --- |
-| `profiles` | One row per person; `id` is the Auth user's id. Created by the database when the Auth user is created; deleted with it | `id`, `email` (copied from Auth and kept in step), `username` (unique without regard to case; empty until the invitation is accepted; required once `active`), `display_name`, `avatar_path`, `role`, `status`, `locale`, `created_at` |
+| `profiles` | One row per person; `id` is the Auth user's id. Created by the database when the Auth user is created; deleted with it | `id`, `email` (copied from Auth and kept in step), `username` (unique without regard to case; empty until the invitation is accepted; required once `active`), `display_name`, `avatar_path` (empty, or a file in the person's own folder of `avatars`), `role`, `status`, `locale` (the person's language on every device; push text uses it), `created_at` |
 | `channels` | Channels and direct messages | `id`, `kind`, `name` (unique without regard to case; empty for `dm`), `topic`, `dm_key` (for `dm`: the two ids in order, unique), `created_by`, `created_at`, `archived_at`, `last_message_at` |
 | `channel_members` | Who is in which channel | `channel_id`, `user_id`, `role`, `notify`, `last_read_at`, `joined_at` |
 | `messages` | Every message | `id` (made by the browser), `channel_id`, `author_id`, `body`, `reply_to_id`, `created_at`, `edited_at`, `deleted_at`, `search` (never sent to the browser) |
@@ -178,7 +178,7 @@ The database schema is the meeting point of the app. Change this section first, 
 
 **Limits.** Message body up to 4,000 characters. Up to 10 attachments per message, 25 MB each. Voice notes up to 5 minutes. Username 3 to 20 characters: lowercase letters, digits, `.` and `_`. Display name 1 to 60 characters. Channel name up to 50 characters. Task title up to 200.
 
-**A message as the app holds it.** Messages carry ids, not people: the member directory (`profiles`) is loaded once and cached, so no message waits on a join.
+**A message as the app holds it.** Messages carry ids, not people: the member directory (`profiles`: id, username, display name, picture, role, status) is loaded once, cached, and kept current by the `directory` topic, so no message waits on a join.
 
 ```json
 {
@@ -252,21 +252,22 @@ Nobody changes a profile's `role`, `status`, `email` or `id` through the API, a 
 | `username_available(username)` | Whether a username has the right form and is free; for any signed-in person, an invited one included (A3) |
 | `accept_invitation(username, display_name)` | For the caller only, while invited and after setting a password: sets the username and display name and makes them `active` (A3) |
 
-**Live topics.** One WebSocket per tab. Every topic is private and is authorized by policies on `realtime.messages`. The app joins `user:<my id>` and the topic of every channel it is in.
+**Live topics.** One WebSocket per tab. Every topic is private and is authorized by policies on `realtime.messages`. The app joins `directory`, `user:<my id>` and the topic of every channel it is in. Events are sent by database triggers through functions in `private`; no browser sends on any topic.
 
 | Topic | Events | Payload |
 | --- | --- | --- |
 | `channel:<channel_id>` | `message_created`, `message_updated` (an edit or a delete), `task_changed` | The full message or task |
+| `directory` | `profile_changed` (a name, username, picture, role or status changed; an accepted invitation; a removal) | The profile's `id`, `username`, `display_name`, `avatar_path`, `role`, `status`; never the email or the language. Every active person receives it |
 | `user:<user_id>` | `membership_changed` (added to or removed from a channel, a role change, a new direct message), `access_revoked` | The channel id; nothing for `access_revoked` |
 
-Live events are a speed-up, never the source of truth. After every reconnect and every return to the tab, the app asks for `my_channels()` again and refetches the newest page of the open channel.
+Live events are a speed-up, never the source of truth. After every reconnect and every return to the tab, the app asks for `my_channels()` and the directory again and refetches the newest page of the open channel.
 
 **Storage.**
 
 | Bucket | Public | Path | Who |
 | --- | --- | --- | --- |
 | `attachments` | No | `<channel_id>/<message_id>/<attachment_id>.<ext>`, and the same with `-thumb` for a picture's small copy | Members of the channel in the first folder. Read through signed addresses asked for in one batch |
-| `avatars` | Yes | `<user_id>/<random>.webp` | Anyone can read (so the CDN caches it); only the owner writes. It holds a face and nothing else |
+| `avatars` | Yes | `<user_id>/<uuid>.webp`, or `.jpg` where the browser cannot make WebP (Safari) | Anyone can read (so the CDN caches it); only the owner, while active, adds and removes files in their folder, and nothing is overwritten (each picture gets a new name). 100 kB, WebP or JPEG only: it holds a face and nothing else |
 
 Pictures get their small copy in the browser before upload, and their width and height are stored, so the list reserves the space.
 
@@ -340,10 +341,11 @@ Pictures get their small copy in the browser before upload, and their width and 
   - The emailed link opens `/reset-password` to set a new one. Other devices are signed out.
   - **Done when:** a seeded person resets their password through the local mail catcher and signs in with the new one, and the old one fails.
 
-- [ ] **A5 — My profile and settings** (`features/members/`, `routes/settings.tsx`)
-  - Change username, display name, picture and language. The picture is cut to a square and shrunk in the browser to a WebP under 100 kB before upload.
-  - Theme (device, light, dark). Sign out.
-  - **Done when:** each change shows at once in my own app and, in a second browser, on my messages and in the directory without a reload.
+- [x] **A5 — My profile and settings** (`features/members/`, `routes/settings.tsx`)
+  - Change username, display name, picture and language. The picture is cut to a square and shrunk in the browser to a WebP (a JPEG on Safari, which cannot make WebP) under 100 kB before upload. The language is kept in the profile, so it follows the person to every device.
+  - Theme (device, light, dark), kept on the device. Sign out.
+  - The `directory` topic and `lib/realtime.ts` (the one socket, refetch after a reconnect) start here, so profile changes reach every open app.
+  - **Done when:** each change shows at once in my own app; a second signed-in client receives it live within a second, and the second browser's cached directory holds it without a reload; a person who is not active is refused the topic. (Changed 2026-12-09 with my approval: seeing it on messages is checked in M2, in the member panel in C5.)
 
 - [ ] **A6 — Company admin** (`routes/admin.tsx`, `supabase/functions/remove-member/`)
   - `/admin`, shown only to company admins: every person with status and role, the invite form, "Send again" for invited people, make admin, make member, remove.
@@ -379,7 +381,7 @@ Pictures get their small copy in the browser before upload, and their width and 
   - A panel opened from the channel header: the members with their role; add people from the directory; remove a person; make admin or member; leave.
   - Channel settings for its admins: rename, topic, switch public and private, archive. An archived channel is read-only and leaves Browse.
   - A person added to a channel sees it in their sidebar at once (`membership_changed`); a person removed is taken out of it at once.
-  - **Done when:** each row of "Who can do what" about members is shown working with two browsers: a member of a private channel has no Add control, the last admin cannot leave, and a removed person's open conversation closes with a message.
+  - **Done when:** each row of "Who can do what" about members is shown working with two browsers: a member of a private channel has no Add control, the last admin cannot leave, and a removed person's open conversation closes with a message; a name or picture changed in a second browser shows in the member panel without a reload.
 
 ### Messaging
 
@@ -394,7 +396,7 @@ Pictures get their small copy in the browser before upload, and their width and 
   - Sending is optimistic: the message is on screen in the next frame as `sending`, then `sent`. A failure shows "Not sent" with Retry and Discard, and survives a reload.
   - `lib/realtime.ts` owns the one socket and writes events into the query cache; after a reconnect it refetches as the data model section says.
   - Links in a message are clickable; nothing else in the body is treated as markup.
-  - **Done when:** two browsers exchange messages that appear in the other within a second; a message sent with the network off shows "Not sent" and goes out on Retry; a reload with the network off shows the conversation; budgets 5, 6, 7 and 9 pass.
+  - **Done when:** two browsers exchange messages that appear in the other within a second; a message sent with the network off shows "Not sent" and goes out on Retry; a reload with the network off shows the conversation; a name or picture changed in the second browser shows on that person's messages without a reload; budgets 5, 6, 7 and 9 pass.
 
 - [ ] **M3 — Direct messages** (`open_dm()`)
   - Start one from the directory or from a person's name. It opens the same conversation screen; the header shows the other person.
@@ -468,6 +470,7 @@ Pictures get their small copy in the browser before upload, and their width and 
 
 - [ ] **P1 — Deploy**
   - With my approval at each step: the cloud Supabase project in the measured-fastest region; the migrations pushed; the email sender connected and the two email templates in both languages; the static build on Cloudflare with the app's address in Auth's redirect list; the first company admin created by hand.
+  - Realtime's "Allow public access" turned off in the cloud project, so only private topics exist (every topic the app uses is private).
   - Security and performance advisors run clean against the cloud project.
   - `README.md`: what it is, the installs, how to run it locally, how to deploy, how to create the first admin.
   - **Done when:** I sign in at the public address as the first admin, invite a second real address, and that person gets the email and completes the invitation.
@@ -609,7 +612,7 @@ Not done until every feature box above is ticked and all of these pass. "Two bro
 - **Removal is enforced by the row, not the token.** Every policy checks `profiles.status`, so a person is cut off while their token is still valid.
 - **Live updates are Broadcast on private topics, sent by triggers.** They patch the cache; a refetch after each reconnect is what guarantees nothing is missed.
 - **Local first for reading.** The query cache is persisted; a screen seen before paints from the device.
-- **Messages carry ids.** The member directory is loaded once and cached.
+- **Messages carry ids.** The member directory is loaded once, cached, and kept current by the `directory` topic.
 - **The browser makes the message id,** so a send can be repeated safely and the optimistic message and the stored one are the same row.
 - **A direct message is a channel** of kind `dm` with two members, so there is one messaging path.
 - **Replies are a quote,** one level deep. Threads are in Later.
@@ -701,3 +704,4 @@ Keep this current. Append one line per working session: date, what shipped, what
 - **2026-12-09** — The FMRoom name on the sign-in page is now a wordmark in Saira Stencil, FMR's display face (my pick of four rendered candidates). It is an SVG of the lettering, about 2 kB inline, not a web font: no download, the same on every device, the text colour in both themes, read as "FMRoom". Chrome set the word with the font's own kerning and fontTools drew the outlines at weight 800 and width 80, as on forestmr.com; the generator and the font's license (SIL OFL) are in `web/scripts/wordmark/`. Added to the design system and `/design-system`. Checked: typecheck, lint, `npm test` (180), `npm run e2e` (24), `npm run size` (first screen unchanged at 166.7 kB); the page looked at in both themes.
 - **2026-12-09** — A3 shipped: invitations. The first Edge Function, `invite-member` (`withSupabase` with `auth: 'user'`, `@supabase/server` 1.10.0, Zod 4.6.7, type-checked with `deno check`): only an active admin (read from `profiles`) invites; 409 for an active or removed email; called again for someone still invited, Auth's own invite sends the email again (checked against the running server). The bilingual email (`supabase/templates/invite.html`, Spanish then English) links to `/accept-invite?token_hash=…&type=invite`, which verifies only when "Aceptar invitación" is pressed, so an email scanner cannot use it up. Then the person chooses a name, a username (checked as typed: the rule at once, availability after a pause) and a password (now at least 8 characters); the password is set first, then `accept_invitation()` makes them active. Two narrow `security definer` functions (`username_available`, `accept_invitation`) act only for the caller and are refused to `anon`. `/admin` is for active admins (the first `features/members` query) and has the invite form; the rest of the page is A6's. Links last 24 hours (my answer). Checked: `supabase db reset`; `supabase test db` 69 (23 new); advisors clean at every level; `deno check`; the function over HTTP (401, 403, 400, 409, 200 and again 200 with a second email); typecheck, lint, `npm test` (196), `npm run size` (first screen 168.7 kB of 220, +2 kB for the `/admin` guard in the route tree; CSS 7.03 kB), `npm run e2e` (31): the Done when (Ana invites a fresh `.test` address, the bilingual email arrives in Mailpit, its link → accept → `beto` refused as taken → a free username → in the app → signs out and back in with the new password), a member sent away from `/admin`, a made-up link, direct sign-up refused (`signup_disabled`), no sideways scroll at 360 and 1280. Also once by hand in a browser, no console warning. The stack was restarted once so the runtime serves the function. Next: A4 (password recovery).
 - **2026-12-09** — A4 shipped: password recovery. "¿Olvidaste tu contraseña?" opens `/forgot-password` (the record, the wordmark, one email field, "Enviar enlace"); after any answer from Auth it shows the same message ("Si ese correo tiene cuenta en FMRoom, te enviamos un enlace. Vale 24 horas."), and only no connection or too many requests say anything else. The bilingual email (`supabase/templates/recovery.html`, set in `config.jsonc`) links to `/reset-password?token_hash=…&type=recovery`, which verifies only when "Continuar" is pressed; then a new password (at least 8; the same one as before is refused with its own message), saved with `updateUser` and followed by `signOut({ scope: 'others' })`, which revokes the other devices' refresh tokens (their current access token lives until it expires). A reload between the two steps keeps the form (a flag in session storage). A3's press-to-verify step became the shared `EmailLinkStart`, and the password field `NewPasswordField`. Checked: `/auth/v1/recover` answers `200 {}` for a known and an unknown email; typecheck, lint, `npm test` (216), `npm run build`, `npm run size` (first screen 169.3 kB of 220, +0.6 kB for the two pages' search rules in the route tree; CSS 7.03 kB), `npm run e2e` (37, 6 new): the Done when on a fresh person made through the real invitation path (ask from `/login` → the email in Mailpit → its link → Continuar → the same password refused → a new one → in the app → signed out, the old password refused with the usual message, the new one works), a session made before the reset can no longer renew, an unknown email gets the same message and no email, a made-up link offers a new one, no link points to asking for one, no sideways scroll at 360 and 1280; `supabase test db` 69 (no schema change). Also once by hand in a browser, reload included, with no console warning. Seeded passwords never change in tests. Next: A5 (my profile and settings).
+- **2026-12-09** — A5 shipped: my profile and settings, and the first live topic. Settings has Perfil (picture, name, username checked as typed, "Guardar cambios"), Idioma, Tema and Cuenta. A picture is cut to its middle square in the browser, drawn at 384 px and encoded as WebP, or JPEG where the browser cannot make WebP (Safari returns a PNG instead, silently), stepped down in quality under 100 kB; only pixels leave the device, never the photo's metadata. It goes to a new public `avatars` bucket (100 kB, WebP or JPEG; an active person adds and removes files only in their own folder; no overwrites, each picture gets a new name), and a database rule keeps `avatar_path` inside the person's own folder. The language is saved in the profile and wins when the app opens, so it follows the person. The new `directory` topic: a trigger sends `profile_changed` (id, username, name, picture, role, status; never the email or the language) when one of those changes, through a `security definer` function in `private`, because `realtime.send()` turns any failure into a warning; active people may receive it, nobody may send. `lib/realtime.ts` is the one socket (topics joined private, events handed to features, a resync after every rejoin); the app shell starts it and loads the cached directory. The Done when was changed with my approval: the on-screen check moves to M2 (messages) and C5 (member panel). Checked: `supabase db reset`; `supabase test db` 105 (36 new: the bucket, uploads and removals for each kind of person, the path rule, the trigger's payload, who receives the topic); advisors clean; typecheck, lint, `npm test` (245), `npm run build`, `npm run size` (first screen 172.1 kB of 220, now counting the app shell's chunk; +2.9 kB, mostly `useQuery` entering the shell, which the sidebar needs anyway; the writes were moved to `api-writes.ts` and `mutations.ts` to keep 1.2 kB of upload and invitation code out of it; CSS 7.05 kB), `npm run e2e` (43, 6 new): a second client receives a change in under a second without the email; an invited person is refused the topic; in two browsers a new name, username and picture show at once and reach the other browser's cached directory with no reload; the picture is stored as WebP under 100 kB in Chrome, a second one removes the first, "Quitar foto" removes the file; English holds after a reload and on a second device; a text file is refused with a message; no sideways scroll at 360 and 1280 in both themes. Once by hand with Caro in a browser and Beto as a second client: each visible change arrived within a second, language changes sent nothing, no console warning. The A2 language test now uses a fresh person, because the language is saved in the profile. Next: A6 (company admin).
