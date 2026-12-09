@@ -5,6 +5,7 @@ import { Field } from '@/components/ui/Field.tsx'
 import { InlineAlert } from '@/components/ui/InlineAlert.tsx'
 import { Input } from '@/components/ui/Input.tsx'
 import { Vinyl } from '@/components/ui/Vinyl.tsx'
+import { Wordmark } from '@/components/ui/Wordmark.tsx'
 import { useT, type Key } from '@/lib/i18n/index.ts'
 import type { AuthErrorKind } from '../api.ts'
 
@@ -24,7 +25,7 @@ type LoginFormProps = {
 }
 
 /**
- * FMR's record and the name, email, password, one button. The record turns while signing in
+ * FMR's record and the stencil wordmark, email, password, one button. The record turns while signing in
  * (the one loading sign). A wrong pair gets one message that never says which field.
  */
 export function LoginForm({ onSubmit, initialError = null }: LoginFormProps) {
@@ -64,7 +65,7 @@ export function LoginForm({ onSubmit, initialError = null }: LoginFormProps) {
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
       <div className="mb-4 flex flex-col items-center gap-3">
         <Vinyl size="lg" spinning={pending} label={t('common.loading')} />
-        <span className="text-heading font-semibold tracking-tight">{t('app.name')}</span>
+        <Wordmark />
       </div>
       {error ? <InlineAlert>{t(errorMessage[error])}</InlineAlert> : null}
       <Field label={t('auth.email')} error={missing.email ? t('auth.emailMissing') : undefined}>

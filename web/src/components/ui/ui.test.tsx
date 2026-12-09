@@ -211,3 +211,12 @@ describe('Input with an icon', () => {
     expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   })
 })
+
+describe('Wordmark', () => {
+  it('is read as the name, and takes the text colour', async () => {
+    const { Wordmark } = await import('./Wordmark.tsx')
+    render(<Wordmark />)
+    const mark = screen.getByRole('img', { name: 'FMRoom' })
+    expect(mark).toHaveAttribute('fill', 'currentColor')
+  })
+})

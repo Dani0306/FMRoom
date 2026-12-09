@@ -52,6 +52,7 @@ import { Textarea } from '@/components/ui/Textarea.tsx'
 import { showToast } from '@/components/ui/toast-manager.ts'
 import { Tooltip } from '@/components/ui/Tooltip.tsx'
 import { Vinyl } from '@/components/ui/Vinyl.tsx'
+import { Wordmark } from '@/components/ui/Wordmark.tsx'
 import { contrast } from '@/lib/contrast.ts'
 
 export default function Showcase() {
@@ -414,7 +415,7 @@ function Overlays() {
 function Brand() {
   return (
     <Section
-      title="FMR's record"
+      title="FMR's record and wordmark"
       note="The sign-in page's logo, and the loading sign: it turns at 33⅓ rpm while something loads. Never under 32 px, where it vanishes on black; the monogram tile is the small mark."
     >
       <div className="flex flex-wrap items-end gap-6">
@@ -429,6 +430,10 @@ function Brand() {
         <div className="flex flex-col items-center gap-1">
           <Mark size="sm" />
           <span className="text-caption text-muted">small mark: the monogram</span>
+        </div>
+        <div className="flex flex-col items-center gap-2">
+          <Wordmark />
+          <span className="text-caption text-muted">wordmark: Saira Stencil, as outlines</span>
         </div>
       </div>
     </Section>
