@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { CHANNELS, PASSWORD, PEOPLE, signIn } from './helpers.ts'
+import { CHANNELS, PASSWORD, PEOPLE, signIn, signInWith } from './helpers.ts'
+import { API_URL, createActivePerson, PUBLISHABLE_KEY } from './local-stack.ts'
 
 test('A2: signed out, a page leads to sign-in and back; reload keeps you in; sign-out ends it', async ({ page }) => {
   await page.goto(`/c/${CHANNELS.general}`)
@@ -45,6 +46,40 @@ test('a session that ends in another tab sends this tab to the sign-in page, the
 
   // The first tab hears SIGNED_OUT, re-runs its guard, and keeps where it was.
   await expect(page).toHaveURL(new RegExp(`/login\\?redirect=%2Fc%2F${CHANNELS.general}$`))
+})
+
+test('a session refused for good while the app starts sends the tab to sign-in, the page kept', async ({ page }) => {
+  const person = await createActivePerson('refused')
+  await signInWith(page, { ...person, next: '/browse' })
+  await expect(page.getByRole('heading', { level: 1, name: 'Explorar canales' })).toBeVisible()
+
+  // "Sign out everywhere" with this device's own token: its refresh token is revoked.
+  const stored = JSON.parse((await page.evaluate(() => localStorage.getItem('fmroom-auth')))!) as { access_token: string; expires_at: number }
+  const revoked = await fetch(`${API_URL}/auth/v1/logout?scope=global`, {
+    method: 'POST',
+    headers: { apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${stored.access_token}` },
+  })
+  expect(revoked.status).toBe(204)
+
+  // The device now holds what it would after the token's 5 minutes: an expired access token
+  // (supabase-js reads its expiry without checking the signature; the server refuses it anyway).
+  const past = Math.floor(Date.now() / 1000) - 120
+  const [header, payload, signature] = stored.access_token.split('.') as [string, string, string]
+  const claims = { ...JSON.parse(Buffer.from(payload, 'base64url').toString()), exp: past }
+  const expired = `${header}.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.${signature}`
+  await page.evaluate(
+    (value) => localStorage.setItem('fmroom-auth', value),
+    JSON.stringify({ ...stored, access_token: expired, expires_at: past }),
+  )
+
+  await page.reload()
+  await expect(page).toHaveURL(/\/login\?redirect=%2Fbrowse$/, { timeout: 3000 })
+  await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible()
+  // And back where they were after signing in again.
+  await page.getByLabel('Correo').fill(person.email)
+  await page.getByLabel('Contraseña').fill(person.password)
+  await page.getByRole('button', { name: 'Entrar' }).click()
+  await expect(page).toHaveURL(/\/browse$/)
 })
 
 test("FMR's record turns while signing in, and stops once in", async ({ page }) => {
