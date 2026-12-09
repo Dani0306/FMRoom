@@ -373,6 +373,11 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **The local stack needs the Docker runtime running,** and holds its own data: `supabase stop` keeps it, `supabase db reset` rebuilds it.
 - **npm 11 holds back packages' install scripts** until they are approved with `npm install-scripts approve <pkg>`, and warns on every install. `fsevents` is left unapproved on purpose: it ships a ready-built binary. Approve a new one only after reading what its script does.
 - **`web/.npmrc` has `save-exact=true`,** so every install pins its version. Do not add `^` ranges by hand.
+- **Edge Functions use `withSupabase` from `npm:@supabase/server`** (pinned, as is every `npm:` import). `auth: 'user'` accepts only a user token and answers CORS itself; the caller is `ctx.userClaims.id`; `ctx.supabaseAdmin` bypasses every policy, so every admin query filters by the caller's id or by an explicit target. Read the caller's role from `profiles`, never from the token. Type-check with `deno check` (Deno 2.9 is installed). Log nothing about people.
+- **The local runtime reads the list of functions only when the stack starts.** A new function answers 404 until `supabase stop` then `supabase start` (data kept), or while `supabase functions serve` runs.
+- **Invitation and recovery links are verified on a button press, never on page load** (`verifyOtp({ token_hash, type })`), because email scanners open links and would use them up. The email template builds the link from `{{ .SiteURL }}` and `{{ .TokenHash }}`.
+- **Mailpit's API** (`http://127.0.0.1:54324/api/v1/search?query=to:"…"`, then `/api/v1/message/<ID>`) is how tests read local email; `e2e/local-stack.ts` wraps it. Its HTML escapes `&` as `&amp;`.
+- **zsh is the shell:** `$var:flags` is read as a modifier on `$var` (write `${var}`), and `${1:+-H "…"}` passes one malformed argument to `curl`. Spell headers out.
 - **Edge Functions run on Deno, not Node.** Imports, environment variables and available packages differ; check that a package runs there before depending on it.
 
 ---
