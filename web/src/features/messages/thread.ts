@@ -1,4 +1,4 @@
-import type { Message } from './api.ts'
+import type { Cursor, Message, Quote } from './api.ts'
 
 // Plain functions over the cached pages and the outbox. Tested on their own.
 
@@ -23,11 +23,16 @@ export function newerFirst(a: Pick<Message, 'created_at' | 'id'>, b: Pick<Messag
 export function withMessage(data: InfinitePages | undefined, message: Message): InfinitePages | undefined {
   if (!data) return data
   let found = false
+  const quote = quoteOf(message)
   const pages = data.pages.map((page) =>
     page.map((item) => {
-      if (item.id !== message.id) return item
-      found = true
-      return message
+      if (item.id === message.id) {
+        found = true
+        return message
+      }
+      // A reply to it shows its quote as it is now: edited, or "Mensaje original eliminado" (M5).
+      if (item.reply_to?.id === message.id) return { ...item, reply_to: quote }
+      return item
     }),
   )
   if (found) return { ...data, pages }
@@ -53,4 +58,31 @@ export function mergeForDisplay(
 /** After a reload, a send that was on its way has no request any more: show it as not sent. */
 export function restoredOutbox(outbox: OutboxEntry[]): OutboxEntry[] {
   return outbox.map((entry) => (entry.state === 'sending' ? { ...entry, state: 'failed' } : entry))
+}
+
+/** The quote a reply carries of a message, as the database builds it (M5). */
+export function quoteOf(message: Message): Quote {
+  const deleted = message.deleted_at !== null
+  return { id: message.id, author_id: message.author_id, body: deleted ? '' : message.body.slice(0, 140), created_at: message.created_at, deleted }
+}
+
+/** Whether a message is among the cached pages. */
+export function hasMessage(data: InfinitePages | undefined, id: string): boolean {
+  return data?.pages.some((page) => page.some((message) => message.id === id)) ?? false
+}
+
+/**
+ * Older messages fetched in one go (newest first, whole pages of 50) appended as pages after the
+ * ones loaded, each with the cursor that would have fetched it, so "load older" and a refetch go on
+ * from there as if they had been fetched one page at a time.
+ */
+export function withOlderPages(data: InfinitePages, rows: Message[], pageSize: number): InfinitePages {
+  const pages = [...data.pages]
+  const pageParams = [...data.pageParams]
+  for (let start = 0; start < rows.length; start += pageSize) {
+    const previous = pages.at(-1)?.at(-1)
+    pageParams.push(previous ? ({ created_at: previous.created_at, id: previous.id } satisfies Cursor) : null)
+    pages.push(rows.slice(start, start + pageSize))
+  }
+  return { pages, pageParams }
 }

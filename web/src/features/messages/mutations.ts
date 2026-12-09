@@ -1,6 +1,6 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import { ChangeFailed, deleteMessage, editMessage, sendMessage, type ChangedRow, type Message } from './api.ts'
+import { ChangeFailed, deleteMessage, editMessage, sendMessage, type ChangedRow, type Message, type Quote } from './api.ts'
 import { applyMessage, readOutbox, writeOutbox, type OutboxEntry } from './queries.ts'
 
 // Sending. Not a useMutation: several messages can be on their way at once, and what matters
@@ -35,14 +35,16 @@ export function resendFailed(client: QueryClient): void {
 export function useSending(myId: string | null) {
   const client = useQueryClient()
   const send = useCallback(
-    (channelId: string, body: string, replyToId: string | null = null) => {
+    (channelId: string, body: string, replyTo: Quote | null = null) => {
       if (!myId) return
       const entry: OutboxEntry = {
         id: crypto.randomUUID(),
         channel_id: channelId,
         author_id: myId,
         body,
-        reply_to_id: replyToId,
+        reply_to_id: replyTo?.id ?? null,
+        // The quote on screen at once; the stored message brings the database's own (M5).
+        reply_to: replyTo,
         // Only for its place in the list until the server answers with its own time.
         created_at: new Date().toISOString(),
         edited_at: null,

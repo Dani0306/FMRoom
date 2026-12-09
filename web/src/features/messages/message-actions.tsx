@@ -1,4 +1,4 @@
-import { Copy, Pencil, Trash2 } from 'lucide-react'
+import { Copy, Pencil, Reply, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button.tsx'
 import { Dialog } from '@/components/ui/Dialog.tsx'
@@ -17,13 +17,14 @@ type MessageActionsProps = {
   anchor: HTMLElement | null
   actions: MessageAction[]
   onClose: () => void
+  onReply: (message: Message) => void
   onCopy: (message: Message) => void
   onEdit: (message: Message) => void
   /** Called once the person confirmed. */
   onDelete: (message: Message) => void
 }
 
-export default function MessageActions({ message, anchor, actions, onClose, onCopy, onEdit, onDelete }: MessageActionsProps) {
+export default function MessageActions({ message, anchor, actions, onClose, onReply, onCopy, onEdit, onDelete }: MessageActionsProps) {
   const t = useT()
   // Kept here: the menu closes (and forgets its message) before the person answers.
   const [toDelete, setToDelete] = useState<Message | null>(null)
@@ -52,6 +53,7 @@ export default function MessageActions({ message, anchor, actions, onClose, onCo
   }
 
   const byAction: Record<MessageAction, MenuItem> = {
+    reply: { label: t('messages.reply'), icon: Reply, onSelect: () => pick(onReply) },
     copy: { label: t('messages.copy'), icon: Copy, onSelect: () => pick(onCopy) },
     edit: { label: t('messages.edit'), icon: Pencil, onSelect: () => pick(onEdit) },
     delete: { label: t('messages.delete'), icon: Trash2, tone: 'danger', onSelect: () => pick(askToDelete) },

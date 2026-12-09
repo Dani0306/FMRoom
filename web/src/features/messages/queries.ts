@@ -2,8 +2,8 @@ import { infiniteQueryOptions, useInfiniteQuery, useIsRestoring, useQuery, type 
 import { useEffect, useRef } from 'react'
 import { noteMessage, refreshMyChannels } from '@/features/channels/queries.ts'
 import { listen, onResync } from '@/lib/realtime.ts'
-import { getPage, PAGE_SIZE, type Cursor, type Message } from './api.ts'
-import { restoredOutbox, withMessage, type InfinitePages, type OutboxEntry } from './thread.ts'
+import { getPage, getThrough, PAGE_SIZE, type Cursor, type Message } from './api.ts'
+import { hasMessage, restoredOutbox, withMessage, withOlderPages, type InfinitePages, type OutboxEntry } from './thread.ts'
 
 export type { Message, OutboxEntry }
 
@@ -23,6 +23,24 @@ export const messagesQuery = (channelId: string) =>
 
 export function useMessages(channelId: string, enabled: boolean) {
   return useInfiniteQuery({ ...messagesQuery(channelId), enabled })
+}
+
+/**
+ * Makes sure a quoted original is in the conversation's cache: there already, or fetched with
+ * everything between it and the oldest loaded message in one request (M5). Says whether it is
+ * there now ('tooFar' past 1,000 messages; 'missing' when it cannot be read).
+ */
+export async function loadThrough(client: QueryClient, channelId: string, messageId: string): Promise<'here' | 'tooFar' | 'missing'> {
+  const key = messagesQuery(channelId).queryKey
+  const data = client.getQueryData<InfinitePages>(key)
+  if (!data) return 'missing'
+  if (hasMessage(data, messageId)) return 'here'
+  const oldest = data.pages.at(-1)?.at(-1)
+  if (!oldest) return 'missing'
+  const rows = await getThrough(channelId, { created_at: oldest.created_at, id: oldest.id }, messageId)
+  if (rows.length === 0) return 'missing'
+  client.setQueryData<InfinitePages>(key, (current) => (current ? withOlderPages(current, rows, PAGE_SIZE) : current))
+  return rows.some((row) => row.id === messageId) ? 'here' : 'tooFar'
 }
 
 // --- The outbox: my sends the server has not confirmed, persisted with the cache ---

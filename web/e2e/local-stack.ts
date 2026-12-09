@@ -180,20 +180,31 @@ export async function freshChannel(creator: { email: string; password: string },
   return { id, name }
 }
 
-/** Sends messages as one person through send_message(), a few at a time. */
-export async function sendMessages(person: { email: string; password: string }, channelId: string, bodies: string[]) {
+/**
+ * Sends messages as one person through send_message(), in order, and returns their ids. With
+ * `replyEvery: n`, every nth message answers the one before it (M5).
+ */
+export async function sendMessages(
+  person: { email: string; password: string },
+  channelId: string,
+  bodies: string[],
+  { replyEvery = 0, replyTo = null }: { replyEvery?: number; replyTo?: string | null } = {},
+): Promise<string[]> {
   const headers = await headersFor(person)
-  for (let start = 0; start < bodies.length; start += 20) {
-    // One batch at a time, each awaited in order, so their times keep the order of `bodies`.
-    for (const body of bodies.slice(start, start + 20)) {
-      const sent = await fetch(`${API_URL}/rest/v1/rpc/send_message`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ p_id: crypto.randomUUID(), p_channel_id: channelId, p_body: body }),
-      })
-      if (!sent.ok) throw new Error(`not sent: ${sent.status}`)
-    }
+  const ids: string[] = []
+  // One at a time, each awaited, so their times keep the order of `bodies`.
+  for (const [index, body] of bodies.entries()) {
+    const id = crypto.randomUUID()
+    const answers = replyEvery > 0 && index % replyEvery === replyEvery - 1 && index > 0 ? ids[index - 1] : replyTo
+    const sent = await fetch(`${API_URL}/rest/v1/rpc/send_message`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ p_id: id, p_channel_id: channelId, p_body: body, ...(answers ? { p_reply_to_id: answers } : {}) }),
+    })
+    if (!sent.ok) throw new Error(`not sent: ${sent.status}`)
+    ids.push(id)
   }
+  return ids
 }
 
 /** How many stored messages of a channel have exactly this body, read as a member. */

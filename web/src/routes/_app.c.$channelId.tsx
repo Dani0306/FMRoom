@@ -15,10 +15,10 @@ import { MessageList } from '@/features/messages/components/MessageList.tsx'
 import type { Author } from '@/features/messages/components/MessageRow.tsx'
 import { toListItems } from '@/features/messages/group.ts'
 import { messageActions } from '@/features/messages/actions.ts'
-import type { Message } from '@/features/messages/api.ts'
+import type { Message, Quote } from '@/features/messages/api.ts'
 import { useChanges, useSending } from '@/features/messages/mutations.ts'
-import { useMessages, useOutbox } from '@/features/messages/queries.ts'
-import { mergeForDisplay } from '@/features/messages/thread.ts'
+import { loadThrough, useMessages, useOutbox } from '@/features/messages/queries.ts'
+import { mergeForDisplay, quoteOf } from '@/features/messages/thread.ts'
 import { getDraft, setDraft } from '@/lib/drafts.ts'
 import { useOnline } from '@/lib/use-online.ts'
 import { useT } from '@/lib/i18n/index.ts'
@@ -88,12 +88,30 @@ function ChannelPage() {
     const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 1500))
     idle(() => void loadMessageActions())
   }, [])
-  // Another conversation: whatever was being edited or opened belonged to the last one.
+  // Answering a message (M5): the composer shows it; the send carries its quote.
+  const [replying, setReplying] = useState<{ quote: Quote; name: string } | null>(null)
+  // A quote was pressed: its original, loaded if it was not, is gone to (a new nonce each press).
+  const [goTo, setGoTo] = useState<{ id: string; nonce: number } | null>(null)
+  const openQuote = useCallback(
+    async (messageId: string) => {
+      try {
+        const where = await loadThrough(client, channelId, messageId)
+        if (where === 'here') setGoTo({ id: messageId, nonce: Date.now() })
+        else if (where === 'tooFar') showToast({ title: t('messages.quoteTooFar') })
+      } catch {
+        showToast({ title: t('auth.error.network'), tone: 'danger' })
+      }
+    },
+    [client, channelId, t],
+  )
+  // Another conversation: whatever was being edited, answered or opened belonged to the last one.
   const [editingIn, setEditingIn] = useState(channelId)
   if (editingIn !== channelId) {
     setEditingIn(channelId)
     setEditing(null)
+    setReplying(null)
     setActionsFor(null)
+    setGoTo(null)
   }
 
   // Was this channel mine while I was looking at it? Then losing it means I was taken out.
@@ -139,6 +157,7 @@ function ChannelPage() {
         myId: me?.id ?? null,
         canModerate: channel.kind !== 'dm' && (channel.role === 'admin' || (me?.role === 'admin' && me.status === 'active')),
         readOnly: channel.archived_at !== null,
+        canWrite: channel.archived_at === null && person?.status !== 'removed',
       })
     : []
 
@@ -198,6 +217,8 @@ function ChannelPage() {
         onDiscard={sending.discard}
         onOpenPerson={openPerson}
         onActions={openActions}
+        onOpenQuote={openQuote}
+        goTo={goTo}
       />
       {channel.archived_at ? (
         <p className="flex items-center gap-2 border-t border-divider px-4 py-3 text-small text-muted">
@@ -213,9 +234,18 @@ function ChannelPage() {
           toPerson={channel.kind === 'dm'}
           initialDraft={editing ? editing.text : getDraft(channel.id)}
           onDraftChange={editing ? () => {} : (text) => setDraft(channel.id, text)}
-          onSend={editing ? (body) => void saveEdit(editing.message, body) : (body) => sending.send(channel.id, body)}
+          onSend={
+            editing
+              ? (body) => void saveEdit(editing.message, body)
+              : (body) => {
+                  sending.send(channel.id, body, replying?.quote ?? null)
+                  setReplying(null)
+                }
+          }
           editing={editing !== null}
           onCancelEdit={() => setEditing(null)}
+          replyingTo={replying ? { id: replying.quote.id, name: replying.name, body: replying.quote.body } : null}
+          onCancelReply={() => setReplying(null)}
         />
       )}
       {panel.loaded ? (
@@ -240,7 +270,14 @@ function ChannelPage() {
             actions={actions}
             onClose={() => setActionsFor(null)}
             onCopy={(message) => void navigator.clipboard?.writeText(message.body).then(() => showToast({ title: t('messages.copied') }))}
-            onEdit={(message) => setEditing({ message, text: message.body })}
+            onReply={(message) => {
+              setEditing(null)
+              setReplying({ quote: quoteOf(message), name: authorOf(message.author_id).name })
+            }}
+            onEdit={(message) => {
+              setReplying(null)
+              setEditing({ message, text: message.body })
+            }}
             onDelete={(message) => void remove(message)}
           />
         </Suspense>

@@ -89,7 +89,8 @@ test('budget 7: no layout shift while older pages load; budget 9: 500 messages b
   test.setTimeout(180_000)
   const [ana] = await Promise.all([createActivePerson('b9')])
   const { id } = await freshChannel(ana, 'public')
-  await sendMessages(ana, id, Array.from({ length: 500 }, (_, index) => `Mensaje número ${index + 1} de quinientos, para medir el desplazamiento`))
+  // Every fifth answers the one before it, so rows with a quote are measured too (M5).
+  await sendMessages(ana, id, Array.from({ length: 500 }, (_, index) => `Mensaje número ${index + 1} de quinientos, para medir el desplazamiento`), { replyEvery: 5 })
   await openUnderWorker(page, ana, id)
   await expect(log(page).getByText('Mensaje número 500 de quinientos', { exact: false })).toBeVisible()
   await throttle(page)

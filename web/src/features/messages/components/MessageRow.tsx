@@ -26,18 +26,47 @@ type MessageRowProps = {
   onOpenPerson?: (personId: string, trigger: HTMLElement) => void
   /** Its "…" opens the message's actions (M4). One callback for every row. */
   onActions?: (messageId: string, trigger: HTMLElement) => void
+  /** Who wrote the message this one answers (M5), from the same directory map as `author`. */
+  quoteAuthor?: Author
+  /** Pressing the quote goes to the original. One callback for every row. */
+  onOpenQuote?: (messageId: string) => void
+  /** Just reached from a quote: marked for a moment. */
+  highlighted?: boolean
 }
 
 /** One message. Memoized by its props: a new message re-renders one row, not the list (budget 9). */
-export const MessageRow = memo(function MessageRow({ message, startsRun, author, time, onRetry, onDiscard, onOpenPerson, onActions }: MessageRowProps) {
+export const MessageRow = memo(function MessageRow({
+  message,
+  startsRun,
+  author,
+  time,
+  onRetry,
+  onDiscard,
+  onOpenPerson,
+  onActions,
+  quoteAuthor,
+  onOpenQuote,
+  highlighted = false,
+}: MessageRowProps) {
   const t = useT()
   const deleted = message.deleted_at !== null
   const authorId = message.author_id
+  const quote = message.reply_to ?? null
   return (
+    // Focusable from code only (a quote's press lands here), never in the tab order.
     <li
       data-message-id={message.id}
-      className={cx('group no-callout relative flex gap-3 px-4', startsRun ? 'pt-3' : 'pt-0.5', message.state === 'sending' && 'opacity-60')}
+      tabIndex={-1}
+      className={cx('group no-callout relative isolate flex gap-3 px-4', startsRun ? 'pt-3' : 'pt-0.5', message.state === 'sending' && 'opacity-60')}
     >
+      {/* The mark of a message reached from a quote: fades with opacity only, none under reduced motion. */}
+      <span
+        aria-hidden="true"
+        className={cx(
+          'pointer-events-none absolute inset-0 -z-10 bg-surface-selected transition-opacity duration-(--duration) motion-reduce:transition-none',
+          highlighted ? 'opacity-100' : 'opacity-0',
+        )}
+      />
       {onActions && hasActions(message) ? (
         // A mouse sees it on hover, a keyboard on focus; a phone uses a long press instead.
         <IconButton
@@ -67,6 +96,23 @@ export const MessageRow = memo(function MessageRow({ message, startsRun, author,
             {author.former ? <Badge>{t('messages.former')}</Badge> : null}
             <span className="text-caption text-muted tabular-nums">{time}</span>
           </p>
+        ) : null}
+        {quote && !deleted ? (
+          quote.deleted ? (
+            <p className="mt-0.5 mb-1 border-s-2 border-border ps-2 text-small text-muted italic">{t('messages.quoteDeleted')}</p>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onOpenQuote?.(quote.id)}
+              className="mt-0.5 mb-1 flex max-w-full min-w-0 flex-col items-start self-start rounded-e-control border-s-2 border-border bg-surface-soft py-1 ps-2 pe-3 text-left text-small hover:bg-surface-hover"
+            >
+              <span className="sr-only">{t('messages.goToQuote', { name: quoteAuthor?.name ?? '' })}: </span>
+              <span aria-hidden="true" className="font-semibold text-text">
+                {quoteAuthor?.name}
+              </span>
+              <span className="line-clamp-2 text-muted wrap-anywhere">{quote.body}</span>
+            </button>
+          )
         ) : null}
         {deleted ? (
           <p className="text-body text-muted italic">{t('messages.deleted')}</p>

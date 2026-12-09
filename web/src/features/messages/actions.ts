@@ -3,7 +3,7 @@ import type { Message } from './api.ts'
 // What may be done to a message, decided in one place. A courtesy only: the database decides
 // (M1's guard, M4's policy).
 
-export type MessageAction = 'copy' | 'edit' | 'delete'
+export type MessageAction = 'reply' | 'copy' | 'edit' | 'delete'
 
 export type ActionContext = {
   myId: string | null
@@ -11,13 +11,15 @@ export type ActionContext = {
   canModerate: boolean
   /** An archived channel: read-only. */
   readOnly: boolean
+  /** I may write here (M5's Responder): not read-only, and not a direct message with someone removed. */
+  canWrite: boolean
 }
 
 /** The actions on a message, in menu order. None while it is sending, not sent, or deleted. */
 export function messageActions(message: Message & { state?: 'sending' | 'failed' }, context: ActionContext): MessageAction[] {
   if (message.state || message.deleted_at) return []
   const mine = message.author_id !== null && message.author_id === context.myId
-  const actions: MessageAction[] = ['copy']
+  const actions: MessageAction[] = context.canWrite && !context.readOnly ? ['reply', 'copy'] : ['copy']
   if (context.readOnly) return actions
   if (mine) actions.push('edit')
   if (mine || context.canModerate) actions.push('delete')

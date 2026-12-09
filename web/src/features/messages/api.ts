@@ -5,11 +5,17 @@ import { supabase } from '@/lib/supabase.ts'
 
 type MessageRow = Database['public']['Tables']['messages']['Row']
 
-/** A message as the app holds it (private.message_json): the row, its files (M6), its mentions (O2). */
+/** The short quote a reply carries of what it answers (M5): built by the database. */
+export type Quote = { id: string; author_id: string | null; body: string; created_at: string; deleted: boolean }
+
+/**
+ * A message as the app holds it (private.message_json): the row, the quote of what it answers
+ * (M5; absent in a copy cached before M5, read as none), its files (M6), its mentions (O2).
+ */
 export type Message = Pick<
   MessageRow,
   'id' | 'channel_id' | 'author_id' | 'body' | 'reply_to_id' | 'created_at' | 'edited_at' | 'deleted_at'
-> & { attachments: unknown[]; mentions: string[] }
+> & { reply_to?: Quote | null; attachments: unknown[]; mentions: string[] }
 
 /** Where a page ends: the next one starts just before this message. */
 export type Cursor = { created_at: string; id: string }
@@ -21,6 +27,21 @@ export async function getPage(channelId: string, before: Cursor | null): Promise
   const { data, error } = await supabase.rpc('channel_messages', {
     p_channel_id: channelId,
     ...(before ? { p_before_created_at: before.created_at, p_before_id: before.id } : {}),
+  })
+  if (error) throw error
+  return data as unknown as Message[]
+}
+
+/**
+ * Everything older than the cursor down to and including a quoted original, in whole pages of 50,
+ * at most 1,000, newest first: one request however far back it is (M5). Empty when it cannot be read.
+ */
+export async function getThrough(channelId: string, before: Cursor, throughId: string): Promise<Message[]> {
+  const { data, error } = await supabase.rpc('channel_messages_through', {
+    p_channel_id: channelId,
+    p_before_created_at: before.created_at,
+    p_before_id: before.id,
+    p_through_id: throughId,
   })
   if (error) throw error
   return data as unknown as Message[]

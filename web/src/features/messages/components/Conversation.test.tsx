@@ -121,6 +121,53 @@ describe('MessageRow actions', () => {
   })
 })
 
+describe('a reply', () => {
+  const quote = { id: 'o', author_id: 'beto', body: 'el original', created_at: new Date().toISOString(), deleted: false }
+  const beto = { name: 'Beto', avatarUrl: null, former: false }
+  it('shows its quote, which goes to the original', async () => {
+    const onOpenQuote = vi.fn()
+    inList(<MessageRow {...row} message={message({ reply_to_id: 'o', reply_to: quote, body: 'mi respuesta' })} quoteAuthor={beto} onOpenQuote={onOpenQuote} />)
+    const button = screen.getByRole('button', { name: /^Ir al mensaje de Beto/ })
+    expect(button).toHaveTextContent('el original')
+    await userEvent.click(button)
+    expect(onOpenQuote).toHaveBeenCalledWith('o')
+  })
+  it('a deleted original reads as deleted, and goes nowhere', () => {
+    inList(<MessageRow {...row} message={message({ reply_to_id: 'o', reply_to: { ...quote, body: '', deleted: true } })} quoteAuthor={beto} onOpenQuote={() => {}} />)
+    expect(screen.getByText('Mensaje original eliminado')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Ir al mensaje/ })).not.toBeInTheDocument()
+  })
+  it('a message cached before M5 (no quote at all) draws as before', () => {
+    const { reply_to: _none, ...old } = message({ body: 'antiguo' })
+    inList(<MessageRow {...row} message={old} />)
+    expect(screen.getByText('antiguo')).toBeInTheDocument()
+  })
+})
+
+describe('Composer while replying', () => {
+  it('shows what is answered, keeps the draft, and Escape or ✕ gives up', async () => {
+    const onCancelReply = vi.fn()
+    render(
+      <Composer
+        channelName="general"
+        initialDraft="a medias"
+        onDraftChange={() => {}}
+        onSend={() => {}}
+        replyingTo={{ id: 'o', name: 'Beto', body: 'el original' }}
+        onCancelReply={onCancelReply}
+      />,
+    )
+    expect(screen.getByText('Respondiendo a Beto')).toBeInTheDocument()
+    expect(screen.getByText(/el original/)).toBeInTheDocument()
+    const field = screen.getByRole('textbox', { name: 'Escribe un mensaje' })
+    expect(field).toHaveFocus()
+    expect(field).toHaveValue('a medias')
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar respuesta' }))
+    expect(onCancelReply).toHaveBeenCalledTimes(2)
+  })
+})
+
 describe('Composer while editing', () => {
   const editing = { channelName: 'general', initialDraft: 'texto viejo', onDraftChange: () => {}, editing: true }
   it('holds the message, focused, says so, and saves with Enter', async () => {

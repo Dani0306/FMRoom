@@ -15,23 +15,26 @@ const message = (over: Partial<Message> & { state?: 'sending' | 'failed' } = {})
   mentions: [],
   ...over,
 })
-const member = { myId: 'beto', canModerate: false, readOnly: false }
+const member = { myId: 'beto', canModerate: false, readOnly: false, canWrite: true }
 
 describe('messageActions', () => {
   it('my own message: copy, edit, delete', () => {
-    expect(messageActions(message(), { ...member, myId: 'ana' })).toEqual(['copy', 'edit', 'delete'])
+    expect(messageActions(message(), { ...member, myId: 'ana' })).toEqual(['reply', 'copy', 'edit', 'delete'])
   })
-  it("another's message, as a member: only copy", () => {
-    expect(messageActions(message(), member)).toEqual(['copy'])
+  it("another's message, as a member: reply and copy", () => {
+    expect(messageActions(message(), member)).toEqual(['reply', 'copy'])
+  })
+  it('a direct message with someone removed: no reply, but my own can still be edited and deleted', () => {
+    expect(messageActions(message(), { ...member, myId: 'ana', canWrite: false })).toEqual(['copy', 'edit', 'delete'])
   })
   it("another's message, as the channel's admin: copy and delete, never edit", () => {
-    expect(messageActions(message(), { ...member, canModerate: true })).toEqual(['copy', 'delete'])
+    expect(messageActions(message(), { ...member, canModerate: true })).toEqual(['reply', 'copy', 'delete'])
   })
   it('an archived channel: only copy, even my own', () => {
-    expect(messageActions(message(), { myId: 'ana', canModerate: true, readOnly: true })).toEqual(['copy'])
+    expect(messageActions(message(), { myId: 'ana', canModerate: true, readOnly: true, canWrite: false })).toEqual(['copy'])
   })
   it('a former member\'s message (no author) is never mine', () => {
-    expect(messageActions(message({ author_id: null }), { ...member, myId: null })).toEqual(['copy'])
+    expect(messageActions(message({ author_id: null }), { ...member, myId: null })).toEqual(['reply', 'copy'])
   })
   it('nothing while sending, not sent, or deleted', () => {
     expect(messageActions(message({ state: 'sending' }), { ...member, myId: 'ana' })).toEqual([])

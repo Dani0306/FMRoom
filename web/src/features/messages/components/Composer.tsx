@@ -1,4 +1,4 @@
-import { Check, Pencil, SendHorizontal } from 'lucide-react'
+import { Check, Pencil, Reply, SendHorizontal, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/Button.tsx'
 import { Icon } from '@/components/ui/Icon.tsx'
@@ -22,13 +22,26 @@ type ComposerProps = {
    */
   editing?: boolean
   onCancelEdit?: () => void
+  /** Answering a message (M5): its author and text, on one line above the field. */
+  replyingTo?: { id: string; name: string; body: string } | null
+  onCancelReply?: () => void
 }
 
 /**
  * Where a message is written. Grows to six lines, then scrolls. With a keyboard, Enter sends and
  * Shift+Enter breaks the line; on a phone Enter breaks the line and the button sends.
  */
-export function Composer({ channelName, toPerson = false, initialDraft, onDraftChange, onSend, editing = false, onCancelEdit }: ComposerProps) {
+export function Composer({
+  channelName,
+  toPerson = false,
+  initialDraft,
+  onDraftChange,
+  onSend,
+  editing = false,
+  onCancelEdit,
+  replyingTo = null,
+  onCancelReply,
+}: ComposerProps) {
   const t = useT()
   const [text, setText] = useState(initialDraft)
   const field = useRef<HTMLTextAreaElement>(null)
@@ -51,6 +64,12 @@ export function Composer({ channelName, toPerson = false, initialDraft, onDraftC
     element.setSelectionRange(element.value.length, element.value.length)
   }, [editing])
 
+  // Answering starts here: the field takes the focus, the draft stays.
+  const replyingId = replyingTo?.id ?? null
+  useEffect(() => {
+    if (replyingId) field.current?.focus()
+  }, [replyingId])
+
   function change(next: string) {
     setText(next)
     onDraftChange(next)
@@ -72,6 +91,9 @@ export function Composer({ channelName, toPerson = false, initialDraft, onDraftC
     } else if (event.key === 'Escape' && editing) {
       event.preventDefault()
       onCancelEdit?.()
+    } else if (event.key === 'Escape' && replyingTo) {
+      event.preventDefault()
+      onCancelReply?.()
     }
   }
 
@@ -90,6 +112,14 @@ export function Composer({ channelName, toPerson = false, initialDraft, onDraftC
           <Button variant="ghost" size="sm" onClick={onCancelEdit}>
             {t('common.cancel')}
           </Button>
+        </div>
+      ) : replyingTo ? (
+        <div className="flex min-w-0 items-center gap-2 text-small text-muted">
+          <Icon icon={Reply} size="sm" />
+          <p className="min-w-0 flex-1 truncate">
+            <span className="font-semibold text-text">{t('composer.replyingTo', { name: replyingTo.name })}</span> {replyingTo.body}
+          </p>
+          <IconButton icon={X} label={t('composer.cancelReply')} size="sm" onClick={onCancelReply} />
         </div>
       ) : null}
       <div className="flex items-end gap-2">

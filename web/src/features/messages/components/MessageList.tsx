@@ -25,7 +25,14 @@ type MessageListProps = {
   onOpenPerson?: (personId: string, trigger: HTMLElement) => void
   /** A message's "…" or a long press on it: its actions (M4). Stable, so the rows stay memoized. */
   onActions?: (messageId: string, trigger: HTMLElement) => void
+  /** A quote was pressed (M5): the page loads the original if needed, then sets `goTo`. */
+  onOpenQuote?: (messageId: string) => void
+  /** A message to go to once it is in the list: scrolled to the middle, focused, marked. */
+  goTo?: { id: string; nonce: number } | null
 }
+
+/** How long a message reached from a quote stays marked. */
+export const MARK_MS = 1500
 
 const NEAR_BOTTOM_PX = 48
 
@@ -46,6 +53,8 @@ export function MessageList({
   onDiscard,
   onOpenPerson,
   onActions,
+  onOpenQuote,
+  goTo = null,
 }: MessageListProps) {
   const t = useT()
   const locale = useLocale()
@@ -97,6 +106,25 @@ export function MessageList({
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
+
+  // Going to a message (a quote's original): once it is in the list, after the position above was
+  // kept, it comes to the middle, takes the focus and is marked for a moment.
+  const [marked, setMarked] = useState<string | null>(null)
+  const reached = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    if (!goTo || reached.current === goTo.nonce) return
+    const element = scroller.current?.querySelector<HTMLElement>(`[data-message-id="${goTo.id}"]`)
+    if (!element) return
+    reached.current = goTo.nonce
+    element.scrollIntoView({ block: 'center' })
+    element.focus({ preventScroll: true })
+    setMarked(goTo.id)
+  }, [goTo, items])
+  useEffect(() => {
+    if (!marked) return
+    const timer = setTimeout(() => setMarked(null), MARK_MS)
+    return () => clearTimeout(timer)
+  }, [marked])
 
   // The top of the list in view: ask for the page before it.
   useEffect(() => {
@@ -179,6 +207,9 @@ export function MessageList({
                     // My own name opens nothing; nor a name the directory does not know.
                     onOpenPerson={item.message.author_id && item.message.author_id !== myId ? onOpenPerson : undefined}
                     onActions={onActions}
+                    quoteAuthor={item.message.reply_to ? authorOf(item.message.reply_to.author_id) : undefined}
+                    onOpenQuote={onOpenQuote}
+                    highlighted={item.message.id === marked}
                   />
                 )
               })}

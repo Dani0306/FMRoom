@@ -8,7 +8,7 @@ import { clearLastChannel } from '@/lib/last-channel.ts'
 const WEEK = 7 * 24 * 60 * 60 * 1000
 
 /** Raise this whenever the shape of anything cached changes: old caches are then discarded. */
-export const CACHE_VERSION = 'v2'
+export const CACHE_VERSION = 'v3'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
