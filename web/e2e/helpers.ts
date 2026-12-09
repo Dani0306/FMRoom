@@ -8,6 +8,14 @@ export const PEOPLE = {
 } as const
 export const PASSWORD = 'fmroom-local'
 
+// The seed's channels (supabase/seed.sql). Beto is in both; Ana and Caro in direccion, Beto not.
+export const CHANNELS = {
+  general: 'c0000000-0000-4000-8000-000000000001',
+  produccion: 'c0000000-0000-4000-8000-000000000002',
+  direccion: 'c0000000-0000-4000-8000-000000000003',
+  anaBeto: 'c0000000-0000-4000-8000-000000000004',
+} as const
+
 /** Signs in through the sign-in page and waits to land on `next`. */
 export async function signIn(page: Page, { who = 'beto' as keyof typeof PEOPLE, next = '/' } = {}) {
   await page.goto(`/login?redirect=${encodeURIComponent(next)}`)
@@ -47,4 +55,19 @@ export async function cachedQuery(page: Page, key: readonly unknown[]): Promise<
     const cache = JSON.parse(raw) as { clientState: { queries: { queryKey: unknown[]; state: { data: unknown } }[] } }
     return cache.clientState.queries.find((query) => JSON.stringify(query.queryKey) === JSON.stringify(wanted))?.state.data
   }, key)
+}
+
+/**
+ * Resolves once this page's socket has joined a topic whose name contains `fragment` (the
+ * server's `phx_reply` with status ok). Start it before the page opens the app.
+ */
+export function joinedTopic(page: Page, fragment: string): Promise<void> {
+  return new Promise((resolve) => {
+    page.on('websocket', (socket) => {
+      socket.on('framereceived', (frame) => {
+        const text = String(frame.payload)
+        if (text.includes('phx_reply') && text.includes(fragment) && text.includes('"status":"ok"')) resolve()
+      })
+    })
+  })
 }

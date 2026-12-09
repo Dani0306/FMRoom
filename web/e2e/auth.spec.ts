@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { PASSWORD, PEOPLE, signIn } from './helpers.ts'
+import { CHANNELS, PASSWORD, PEOPLE, signIn } from './helpers.ts'
 
 test('A2: signed out, a page leads to sign-in and back; reload keeps you in; sign-out ends it', async ({ page }) => {
-  await page.goto('/c/anything')
+  await page.goto(`/c/${CHANNELS.general}`)
   await expect(page).toHaveURL(/\/login\?redirect=/)
   await expect(page.getByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeVisible()
 
@@ -10,12 +10,12 @@ test('A2: signed out, a page leads to sign-in and back; reload keeps you in; sig
   await page.getByLabel('Contraseña').fill(PASSWORD)
   await page.getByRole('button', { name: 'Entrar' }).click()
 
-  await expect(page).toHaveURL(/\/c\/anything$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Canal' })).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`/c/${CHANNELS.general}$`))
+  await expect(page.getByRole('heading', { level: 1, name: 'general' })).toBeVisible()
 
   await page.reload()
-  await expect(page).toHaveURL(/\/c\/anything$/)
-  await expect(page.getByRole('heading', { level: 1, name: 'Canal' })).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`/c/${CHANNELS.general}$`))
+  await expect(page.getByRole('heading', { level: 1, name: 'general' })).toBeVisible()
 
   await page.goto('/settings')
   await expect(page.getByText(`Sesión iniciada como ${PEOPLE.beto}`)).toBeVisible()
@@ -30,13 +30,13 @@ test('A2: signed out, a page leads to sign-in and back; reload keeps you in; sig
   }))
   expect(kept).toEqual({ owner: null, lastChannel: null, session: null })
 
-  await page.goto('/c/anything')
+  await page.goto(`/c/${CHANNELS.general}`)
   await expect(page).toHaveURL(/\/login\?redirect=/)
 })
 
 test('a session that ends in another tab sends this tab to the sign-in page, the page kept', async ({ page, context }) => {
-  await signIn(page, { next: '/c/kept' })
-  await expect(page.getByRole('heading', { level: 1, name: 'Canal' })).toBeVisible()
+  await signIn(page, { next: `/c/${CHANNELS.general}` })
+  await expect(page.getByRole('heading', { level: 1, name: 'general' })).toBeVisible()
 
   const other = await context.newPage()
   await other.goto('/settings')
@@ -44,7 +44,7 @@ test('a session that ends in another tab sends this tab to the sign-in page, the
   await expect(other).toHaveURL(/\/login$/)
 
   // The first tab hears SIGNED_OUT, re-runs its guard, and keeps where it was.
-  await expect(page).toHaveURL(/\/login\?redirect=%2Fc%2Fkept$/)
+  await expect(page).toHaveURL(new RegExp(`/login\\?redirect=%2Fc%2F${CHANNELS.general}$`))
 })
 
 test("FMR's record turns while signing in, and stops once in", async ({ page }) => {

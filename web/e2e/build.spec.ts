@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { signIn } from './helpers.ts'
+import { cachedQuery, CHANNELS, signIn } from './helpers.ts'
 
 // Runs against the production build (`npm run preview`): the service worker exists only there.
 
@@ -12,6 +12,8 @@ async function signInUnderWorker(page: Page) {
   })
   await page.reload()
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
+  // The cache is written to the device about once a second: wait until the sidebar is in it.
+  await expect.poll(() => cachedQuery(page, ['channels', 'mine'])).toBeTruthy()
 }
 
 test('the built app opens a second time with the network off', async ({ page, context }) => {
@@ -28,9 +30,17 @@ test('the built app opens a second time with the network off', async ({ page, co
   await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'Explorar canales' })).toBeVisible()
 
-  // Any address of the app opens offline, including one never visited.
-  await page.goto('/c/anything')
-  await expect(page.getByRole('heading', { level: 1, name: 'Canal' })).toBeVisible()
+  // The sidebar paints from the device: the seeded channels are there with the network off (C2).
+  const sidebar = page.getByRole('navigation', { name: 'Tus canales' })
+  await expect(sidebar.getByRole('link', { name: 'general' })).toBeVisible()
+  // How long the list took to paint from the device after the reload (recorded in the log).
+  const paintedAt = await page.evaluate(() => Math.round(performance.now()))
+  console.log(`sidebar from the device, network off: visible ${paintedAt} ms after navigation start`)
+  await expect(sidebar.getByRole('link', { name: 'produccion' })).toBeVisible()
+
+  // Any address of the app opens offline, including a channel never opened on this device.
+  await page.goto(`/c/${CHANNELS.produccion}`)
+  await expect(page.getByRole('heading', { level: 1, name: 'produccion' })).toBeVisible()
 
   await context.setOffline(false)
 })
@@ -47,8 +57,8 @@ test('offline with an expired token, the app opens instead of asking to sign in'
   })
   await context.setOffline(true)
 
-  await page.goto('/c/anything')
-  await expect(page.getByRole('heading', { level: 1, name: 'Canal' })).toBeVisible()
+  await page.goto(`/c/${CHANNELS.general}`)
+  await expect(page.getByRole('heading', { level: 1, name: 'general' })).toBeVisible()
   await expect(page).not.toHaveURL(/\/login/)
 
   await context.setOffline(false)

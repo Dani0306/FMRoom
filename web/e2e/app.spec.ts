@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { signIn, signInWith } from './helpers.ts'
+import { CHANNELS, signIn, signInWith } from './helpers.ts'
 import { createActivePerson } from './local-stack.ts'
 
 test('/ goes to Browse while there is no last channel, with a clean console', async ({ page }) => {
@@ -22,12 +22,12 @@ test('/ goes to Browse while there is no last channel, with a clean console', as
 
 test('/ goes back to the last channel opened', async ({ page }) => {
   await signIn(page)
-  await page.goto('/c/some-channel')
-  await expect(page.getByRole('heading', { level: 1, name: 'Canal' })).toBeVisible()
+  await page.goto(`/c/${CHANNELS.produccion}`)
+  await expect(page.getByRole('heading', { level: 1, name: 'produccion' })).toBeVisible()
 
   await page.goto('/')
 
-  await expect(page).toHaveURL(/\/c\/some-channel$/)
+  await expect(page).toHaveURL(new RegExp(`/c/${CHANNELS.produccion}$`))
 })
 
 test('the language switch changes a label and is remembered', async ({ page }) => {
