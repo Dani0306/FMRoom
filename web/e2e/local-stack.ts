@@ -293,3 +293,25 @@ export async function sendPicture(person: { email: string; password: string }, c
   if (!sent.ok) throw new Error(`not sent: ${sent.status}`)
   return { messageId, path, thumb }
 }
+
+/** A voice note sent through the API (M7): for the list's layout only, its bytes are not audio. */
+export async function sendVoiceNote(person: { email: string; password: string }, channelId: string, durationMs = 7000) {
+  const messageId = crypto.randomUUID()
+  const id = crypto.randomUUID()
+  const path = `${channelId}/${messageId}/${id}.m4a`
+  await uploadAs(person, path, Buffer.alloc(2048, 1), 'audio/mp4')
+  const sent = await fetch(`${API_URL}/rest/v1/rpc/send_message`, {
+    method: 'POST',
+    headers: await headersFor(person),
+    body: JSON.stringify({
+      p_id: messageId,
+      p_channel_id: channelId,
+      p_body: '',
+      p_attachments: [
+        { id, kind: 'voice', storage_path: path, file_name: 'nota-de-voz.m4a', mime_type: 'audio/mp4', duration_ms: durationMs, waveform: Array.from({ length: 48 }, (_, index) => 10 + ((index * 17) % 90)) },
+      ],
+    }),
+  })
+  if (!sent.ok) throw new Error(`not sent: ${sent.status}`)
+  return { messageId, path }
+}

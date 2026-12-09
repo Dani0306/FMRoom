@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { cachedQuery, signInWith } from './helpers.ts'
-import { countMessages, createActivePerson, freshChannel, sendMessages, sendPicture } from './local-stack.ts'
+import { countMessages, createActivePerson, freshChannel, sendMessages, sendPicture, sendVoiceNote } from './local-stack.ts'
 
 // On the production build (`npm run preview`, port 4173): the service worker for the offline
 // tests, and React in production mode for the speed budgets.
@@ -90,10 +90,13 @@ test('budget 7: no layout shift while older pages load; budget 9: 500 messages b
   const [ana] = await Promise.all([createActivePerson('b9')])
   const { id } = await freshChannel(ana, 'public')
   // Every fifth answers the one before it, so rows with a quote are measured too (M5); a picture
-  // after each 125, so pictures load in the older pages while they are measured (M6).
+  // after each 125, so pictures load in the older pages while they are measured (M6), and two voice
+  // notes (M7): 506 messages, so the oldest page is short too.
   for (let start = 0; start < 500; start += 125) {
     await sendMessages(ana, id, Array.from({ length: 125 }, (_, index) => `Mensaje número ${start + index + 1} de quinientos, para medir el desplazamiento`), { replyEvery: 5 })
     await sendPicture(ana, id, `Imagen después del ${start + 125}`, { width: 1200, height: 800 })
+    // And a voice note (M7): its row has a fixed height, drawn from stored peaks.
+    if (start % 250 === 0) await sendVoiceNote(ana, id)
   }
   await openUnderWorker(page, ana, id)
   await expect(log(page).getByText('Mensaje número 500 de quinientos', { exact: false })).toBeVisible()
