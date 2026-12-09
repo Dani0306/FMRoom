@@ -17,8 +17,9 @@ type DialogProps = {
   onOpenChange?: (open: boolean) => void
   /** Where focus goes on opening (the first field, say). Default: the first focusable element. */
   initialFocus?: RefObject<HTMLElement | null>
-  /** Where focus goes on closing: an element, or `false` to leave it (the caller moves it). */
-  finalFocus?: RefObject<HTMLElement | null> | boolean
+  /** Where focus goes on closing: an element, `false` to leave it (the caller moves it), or a
+   *  function asked at that moment. */
+  finalFocus?: BaseDialog.Popup.Props['finalFocus']
 }
 
 /** For a task that must not be interrupted or needs protected focus; otherwise use a Sheet or the page. */

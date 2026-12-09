@@ -80,7 +80,9 @@ export default function MessageActions({ message, anchor, actions, onClose, onRe
         onOpenChange={(open) => (open ? undefined : setToDelete(null))}
         title={t('messages.deleteTitle')}
         description={t('messages.deleteBody')}
-        finalFocus={returnFocus}
+        // Cancelled: back to the "…". Deleted: left alone, since the page focuses the heading and the
+        // row (focusable since M5) must not take it back.
+        finalFocus={() => returnFocus.current ?? false}
         footer={
           <>
             <Button variant="secondary" onClick={() => setToDelete(null)}>
