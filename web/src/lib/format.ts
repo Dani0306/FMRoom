@@ -67,3 +67,25 @@ export function dayLabel(iso: string, now: Date, locale: Locale): { relative: 't
   }
   return { text: format.format(date) }
 }
+
+/** A file's size in the person's language: "840 kB", "12,4 MB" (M6). */
+export function formatSize(bytes: number, locale: Locale): string {
+  const units = [
+    { unit: 'megabyte', size: 1000 * 1000 },
+    { unit: 'kilobyte', size: 1000 },
+  ] as const
+  for (const { unit, size } of units) {
+    if (bytes >= size) {
+      const value = bytes / size
+      return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: value < 10 ? 1 : 0 }).format(value)
+    }
+  }
+  return new Intl.NumberFormat(locale, { style: 'unit', unit: 'byte', unitDisplay: 'short' }).format(bytes)
+}
+
+/** A file's type as a person reads it: "PDF", "ZIP"; the extension when the type says little (M6). */
+export function fileTypeLabel(mimeType: string, fileName: string): string {
+  const extension = /\.([a-z0-9]{1,8})$/i.exec(fileName)?.[1]
+  if (mimeType === 'application/pdf') return 'PDF'
+  return (extension ?? mimeType.split('/')[1] ?? '').toUpperCase()
+}

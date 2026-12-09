@@ -1,8 +1,8 @@
-import { infiniteQueryOptions, useInfiniteQuery, useIsRestoring, useQuery, type QueryClient } from '@tanstack/react-query'
+import { infiniteQueryOptions, keepPreviousData, useInfiniteQuery, useIsRestoring, useQuery, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { noteMessage, refreshMyChannels } from '@/features/channels/queries.ts'
 import { listen, onResync } from '@/lib/realtime.ts'
-import { getPage, getThrough, PAGE_SIZE, type Cursor, type Message } from './api.ts'
+import { getPage, getThrough, PAGE_SIZE, signFiles, type Cursor, type Message } from './api.ts'
 import { hasMessage, restoredOutbox, withMessage, withOlderPages, type InfinitePages, type OutboxEntry } from './thread.ts'
 
 export type { Message, OutboxEntry }
@@ -144,4 +144,33 @@ export function startMessagesResync(client: QueryClient): () => void {
   return onResync(() => {
     void client.invalidateQueries({ queryKey: ['messages'], predicate: (query) => query.queryKey[1] !== 'outbox' }, { cancelRefetch: false })
   })
+}
+
+// --- File addresses (M6): signed per page in one request, in memory only ---
+
+/** What a message shows at once: its pictures' small copies. Files are signed on a press. */
+export function pathsToSign(messages: Message[]): string[] {
+  return messages.flatMap((message) =>
+    message.deleted_at ? [] : (message.attachments ?? []).flatMap((file) => (file.kind === 'image' ? [file.thumb_path ?? file.storage_path] : [])),
+  )
+}
+
+const NO_URLS: Record<string, string> = {}
+
+/**
+ * Addresses for the pictures the conversation shows, in one request (budget 8), kept 50 of their
+ * 60 minutes. A new picture signs the batch again, the old addresses staying on screen meanwhile.
+ * The persister never writes `['files', …]`: they expire.
+ */
+export function useFileUrls(messages: Message[]): Record<string, string> {
+  const paths = [...new Set(pathsToSign(messages))].sort()
+  const { data } = useQuery({
+    queryKey: ['files', ...paths],
+    queryFn: () => signFiles(paths),
+    enabled: paths.length > 0,
+    staleTime: 50 * 60 * 1000,
+    gcTime: 55 * 60 * 1000,
+    placeholderData: keepPreviousData,
+  })
+  return data ?? NO_URLS
 }

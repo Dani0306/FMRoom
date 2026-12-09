@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button.tsx'
 import { Skeleton } from '@/components/ui/Skeleton.tsx'
 import { dayLabel, formatTime } from '@/lib/format.ts'
 import { useLocale, useT } from '@/lib/i18n/index.ts'
+import type { Attachment } from '../api.ts'
 import type { ListItem } from '../group.ts'
 import { useLongPress } from '../use-long-press.ts'
 import { MessageRow, type Author } from './MessageRow.tsx'
@@ -29,6 +30,9 @@ type MessageListProps = {
   onOpenQuote?: (messageId: string) => void
   /** A message to go to once it is in the list: scrolled to the middle, focused, marked. */
   goTo?: { id: string; nonce: number } | null
+  /** Signed addresses of the pictures shown (M6). */
+  fileUrls?: Record<string, string>
+  onOpenFile?: (messageId: string, file: Attachment, trigger: HTMLElement) => void
 }
 
 /** How long a message reached from a quote stays marked. */
@@ -55,6 +59,8 @@ export function MessageList({
   onActions,
   onOpenQuote,
   goTo = null,
+  fileUrls,
+  onOpenFile,
 }: MessageListProps) {
   const t = useT()
   const locale = useLocale()
@@ -210,6 +216,9 @@ export function MessageList({
                     quoteAuthor={item.message.reply_to ? authorOf(item.message.reply_to.author_id) : undefined}
                     onOpenQuote={onOpenQuote}
                     highlighted={item.message.id === marked}
+                    // Only a message with files gets the addresses: the others' props stay the same.
+                    fileUrls={item.message.attachments?.length ? fileUrls : undefined}
+                    onOpenFile={onOpenFile}
                   />
                 )
               })}

@@ -149,6 +149,9 @@
   --composer-max-height: 9rem;
   --dialog-width: 28rem;
   --dialog-list-max-height: min(24rem, 55dvh);
+  /* M6: a message's pictures (two columns of tiles) and file cards. */
+  --picture-grid-width: 20rem;
+  --file-card-width: 22rem;
   --sheet-width: 24rem;
   --sheet-max-height: 85dvh;
   --menu-min-width: 12rem;

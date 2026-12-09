@@ -1,9 +1,24 @@
-import type { Database } from '@/lib/database.types.ts'
+import type { Database, Json } from '@/lib/database.types.ts'
 import { supabase } from '@/lib/supabase.ts'
 
 // The only messages file that talks to Supabase.
 
 type MessageRow = Database['public']['Tables']['messages']['Row']
+
+/** A file of a message (M6), as message_json() gives it: what the list needs to draw it. */
+export type Attachment = {
+  id: string
+  kind: 'image' | 'file' | 'voice'
+  storage_path: string
+  thumb_path: string | null
+  file_name: string
+  mime_type: string
+  size_bytes: number
+  width: number | null
+  height: number | null
+  duration_ms: number | null
+  waveform: number[] | null
+}
 
 /** The short quote a reply carries of what it answers (M5): built by the database. */
 export type Quote = { id: string; author_id: string | null; body: string; created_at: string; deleted: boolean }
@@ -15,7 +30,7 @@ export type Quote = { id: string; author_id: string | null; body: string; create
 export type Message = Pick<
   MessageRow,
   'id' | 'channel_id' | 'author_id' | 'body' | 'reply_to_id' | 'created_at' | 'edited_at' | 'deleted_at'
-> & { reply_to?: Quote | null; attachments: unknown[]; mentions: string[] }
+> & { reply_to?: Quote | null; attachments: Attachment[]; mentions: string[] }
 
 /** Where a page ends: the next one starts just before this message. */
 export type Cursor = { created_at: string; id: string }
@@ -56,12 +71,19 @@ export class SendFailed extends Error {
 }
 
 /** Sends a message with an id made here; the same id twice is stored once (M1). */
-export async function sendMessage(input: { id: string; channelId: string; body: string; replyToId: string | null }): Promise<Message> {
+export async function sendMessage(input: {
+  id: string
+  channelId: string
+  body: string
+  replyToId: string | null
+  attachments?: Attachment[]
+}): Promise<Message> {
   const { data, error } = await supabase.rpc('send_message', {
     p_id: input.id,
     p_channel_id: input.channelId,
     p_body: input.body,
     ...(input.replyToId ? { p_reply_to_id: input.replyToId } : {}),
+    ...(input.attachments?.length ? { p_attachments: input.attachments as unknown as Json } : {}),
   })
   if (!error) return data as unknown as Message
   if (error.message.includes('Failed to fetch')) throw new SendFailed('network')
@@ -103,4 +125,27 @@ export function editMessage(id: string, body: string): Promise<ChangedRow> {
 /** Deletes a message: the database stamps the time with its own clock and empties the body. */
 export function deleteMessage(id: string): Promise<ChangedRow> {
   return change(id, { deleted_at: new Date().toISOString() })
+}
+
+/** How long a signed address lives; the app keeps it 50 minutes of that, in memory only. */
+export const SIGNED_SECONDS = 60 * 60
+
+/**
+ * Addresses for files a page of messages shows, in one request (budget 8). The database decides
+ * who may have one (M6): a non-member gets none. Never persisted: they expire.
+ */
+export async function signFiles(paths: string[]): Promise<Record<string, string>> {
+  if (paths.length === 0) return {}
+  const { data, error } = await supabase.storage.from('attachments').createSignedUrls(paths, SIGNED_SECONDS)
+  if (error) throw error
+  const urls: Record<string, string> = {}
+  for (const item of data) if (item.path && item.signedUrl) urls[item.path] = item.signedUrl
+  return urls
+}
+
+/** One address, asked on a press: a picture's full copy, or a file to download under its name. */
+export async function signFile(path: string, download?: string): Promise<string> {
+  const { data, error } = await supabase.storage.from('attachments').createSignedUrl(path, 300, download ? { download } : undefined)
+  if (error) throw error
+  return data.signedUrl
 }

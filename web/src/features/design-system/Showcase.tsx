@@ -40,6 +40,7 @@ import { Input } from '@/components/ui/Input.tsx'
 import { InlineAlert } from '@/components/ui/InlineAlert.tsx'
 import { Mark } from '@/components/ui/Mark.tsx'
 import { Mention } from '@/components/ui/Mention.tsx'
+import { Lightbox } from '@/components/ui/Lightbox.tsx'
 import { Menu } from '@/components/ui/Menu.tsx'
 import { NavItem } from '@/components/ui/NavItem.tsx'
 import { Popover } from '@/components/ui/Popover.tsx'
@@ -388,6 +389,7 @@ function Overlays() {
           ]}
         />
         <MenuFromCode />
+        <LightboxDemo />
         <Popover trigger={<Button variant="secondary">Popover</Button>} title="Notificaciones">
           <p className="text-small text-muted">Solo menciones en este canal.</p>
         </Popover>
@@ -576,6 +578,22 @@ function MenuFromCode() {
           { label: 'Eliminar', icon: Trash2, onSelect: () => {}, tone: 'danger' },
         ]}
       />
+    </>
+  )
+}
+
+/** A picture at full size (M6), here a drawn one: no request leaves the page. */
+function LightboxDemo() {
+  const [open, setOpen] = useState(false)
+  const picture =
+    'data:image/svg+xml;utf8,' +
+    encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000"><rect width="1600" height="1000" fill="#6A2FD6"/><circle cx="800" cy="500" r="320" fill="#FF5A11"/></svg>')
+  return (
+    <>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        Imagen grande
+      </Button>
+      <Lightbox open={open} onOpenChange={setOpen} src={picture} alt="Portada de ejemplo" width={1600} height={1000} />
     </>
   )
 }

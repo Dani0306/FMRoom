@@ -18,7 +18,7 @@ const message = {
   created_at: '2026-12-09T10:00:00.000Z',
   edited_at: null,
   deleted_at: null,
-  attachments: ['file'],
+  attachments: [{ id: 'f', kind: 'file' as const, storage_path: 'c/m1/f.pdf', thumb_path: null, file_name: 'a.pdf', mime_type: 'application/pdf', size_bytes: 1, width: null, height: null, duration_ms: null, waveform: null }],
   mentions: [],
 }
 
@@ -45,7 +45,7 @@ describe('useChanges', () => {
     const { attachments: _files, mentions: _mentions, ...row } = message
     answer({ data: { ...row, body: 'hola de nuevo', edited_at: '2026-12-09T10:05:00.000Z' }, error: null })
     expect(await done).toBeNull()
-    expect(cached()).toMatchObject({ body: 'hola de nuevo', edited_at: '2026-12-09T10:05:00.000Z', attachments: ['file'] })
+    expect(cached()).toMatchObject({ body: 'hola de nuevo', edited_at: '2026-12-09T10:05:00.000Z', attachments: [expect.objectContaining({ id: 'f' })] })
   })
 
   it('a refused edit puts the message back and says why', async () => {

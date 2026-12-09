@@ -8,8 +8,9 @@ import { IconButton } from '@/components/ui/IconButton.tsx'
 import { cx } from '@/lib/cx.ts'
 import { useT } from '@/lib/i18n/index.ts'
 import { hasActions } from '../actions.ts'
-import type { Message } from '../api.ts'
+import type { Attachment, Message } from '../api.ts'
 import { linkify } from '../linkify.ts'
+import { MessageFiles } from './MessageFiles.tsx'
 import type { SendState } from '../thread.ts'
 
 export type Author = { name: string; avatarUrl: string | null; former: boolean }
@@ -32,7 +33,13 @@ type MessageRowProps = {
   onOpenQuote?: (messageId: string) => void
   /** Just reached from a quote: marked for a moment. */
   highlighted?: boolean
+  /** Its pictures' small copies' addresses (M6); only given to a message with files. */
+  fileUrls?: Record<string, string>
+  /** A picture or file was pressed: the viewer, or a download. One callback for every row. */
+  onOpenFile?: (messageId: string, file: Attachment, trigger: HTMLElement) => void
 }
+
+const NO_URLS: Record<string, string> = {}
 
 /** One message. Memoized by its props: a new message re-renders one row, not the list (budget 9). */
 export const MessageRow = memo(function MessageRow({
@@ -47,6 +54,8 @@ export const MessageRow = memo(function MessageRow({
   quoteAuthor,
   onOpenQuote,
   highlighted = false,
+  fileUrls,
+  onOpenFile,
 }: MessageRowProps) {
   const t = useT()
   const deleted = message.deleted_at !== null
@@ -117,7 +126,7 @@ export const MessageRow = memo(function MessageRow({
         ) : null}
         {deleted ? (
           <p className="text-body text-muted italic">{t('messages.deleted')}</p>
-        ) : (
+        ) : message.body === '' ? null : (
           <p className="text-body whitespace-pre-wrap wrap-anywhere">
             {linkify(message.body).map((part, index) =>
               part.kind === 'link' ? (
@@ -131,6 +140,9 @@ export const MessageRow = memo(function MessageRow({
             {message.edited_at ? <span className="ml-1 text-caption text-muted">({t('messages.edited')})</span> : null}
           </p>
         )}
+        {!deleted && message.attachments?.length ? (
+          <MessageFiles files={message.attachments} urls={fileUrls ?? NO_URLS} onOpen={(file, trigger) => onOpenFile?.(message.id, file, trigger)} />
+        ) : null}
         {message.state === 'sending' ? <span className="sr-only">{t('messages.sending')}</span> : null}
         {message.state === 'failed' ? (
           <div className="flex flex-wrap items-center gap-2 pt-1">

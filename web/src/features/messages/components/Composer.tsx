@@ -1,5 +1,5 @@
-import { Check, Pencil, Reply, SendHorizontal, X } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { Check, Paperclip, Pencil, Reply, SendHorizontal, X } from 'lucide-react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/Button.tsx'
 import { Icon } from '@/components/ui/Icon.tsx'
 import { IconButton } from '@/components/ui/IconButton.tsx'
@@ -7,6 +7,10 @@ import { fieldBase } from '@/components/ui/Input.tsx'
 import { cx } from '@/lib/cx.ts'
 import { useT } from '@/lib/i18n/index.ts'
 import { useMediaQuery } from '@/lib/use-media-query.ts'
+import type { Attachments } from '../attachments/use-attachments.ts'
+
+// The tray of attached files loads with the first one (M6).
+const AttachmentTray = lazy(() => import('./AttachmentTray.tsx').then((module) => ({ default: module.AttachmentTray })))
 
 type ComposerProps = {
   channelName: string
@@ -25,6 +29,8 @@ type ComposerProps = {
   /** Answering a message (M5): its author and text, on one line above the field. */
   replyingTo?: { id: string; name: string; body: string } | null
   onCancelReply?: () => void
+  /** The files attached to the message being written (M6); none while editing. */
+  files?: Attachments
 }
 
 /**
@@ -41,6 +47,7 @@ export function Composer({
   onCancelEdit,
   replyingTo = null,
   onCancelReply,
+  files,
 }: ComposerProps) {
   const t = useT()
   const [text, setText] = useState(initialDraft)
@@ -75,12 +82,45 @@ export function Composer({
     onDraftChange(next)
   }
 
-  function send() {
-    const body = text.replace(/\s+$/, '')
-    if (!body.trim()) return
+  const picker = useRef<HTMLInputElement>(null)
+  const attached = files?.uploads.length ?? 0
+  // Pressed while files are still uploading: it goes when they are done (M6).
+  const [waiting, setWaiting] = useState(false)
+  // The text when a waiting send finally goes (it may have changed meanwhile).
+  const latestText = useRef(text)
+  useEffect(() => {
+    latestText.current = text
+  }, [text])
+
+  function go(body: string) {
+    setWaiting(false)
     onSend(body)
     change('')
     field.current?.focus()
+  }
+
+  function send() {
+    const body = text.replace(/\s+$/, '')
+    if (!body.trim() && attached === 0) return
+    if (files && attached > 0 && !files.ready) {
+      setWaiting(true)
+      files.whenReady(() => go(latestText.current.replace(/\s+$/, '')))
+      return
+    }
+    go(body)
+  }
+
+  // Nothing left to send (every file removed, no text): stop waiting.
+  if (waiting && attached === 0 && !text.trim()) {
+    setWaiting(false)
+    files?.stopWaiting()
+  }
+
+  function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const pasted = Array.from(event.clipboardData.files)
+    if (!files || editing || pasted.length === 0) return
+    event.preventDefault()
+    files.add(pasted)
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -122,7 +162,32 @@ export function Composer({
           <IconButton icon={X} label={t('composer.cancelReply')} size="sm" onClick={onCancelReply} />
         </div>
       ) : null}
+      {files && attached > 0 && !editing ? (
+        <Suspense fallback={null}>
+          <AttachmentTray uploads={files.uploads} onRemove={files.remove} onRetry={files.retry} />
+        </Suspense>
+      ) : null}
+      {waiting ? (
+        <p role="status" className="text-caption text-muted">
+          {t('attach.waiting')}
+        </p>
+      ) : null}
       <div className="flex items-end gap-2">
+        {files && !editing ? (
+          <>
+            <IconButton icon={Paperclip} label={t('attach.open')} onClick={() => picker.current?.click()} />
+            <input
+              ref={picker}
+              type="file"
+              multiple
+              hidden
+              onChange={(event) => {
+                files.add(Array.from(event.target.files ?? []))
+                event.target.value = ''
+              }}
+            />
+          </>
+        ) : null}
         <textarea
           ref={field}
           rows={1}
@@ -131,6 +196,7 @@ export function Composer({
           value={text}
           onChange={(event) => change(event.target.value)}
           onKeyDown={onKeyDown}
+          onPaste={onPaste}
           className={cx(fieldBase, 'max-h-(--composer-max-height) min-h-(--control-height) flex-1 resize-none overflow-y-auto py-2.5')}
         />
         <IconButton
@@ -138,7 +204,7 @@ export function Composer({
           icon={editing ? Check : SendHorizontal}
           label={t(editing ? 'composer.save' : 'composer.send')}
           variant="primary"
-          disabled={!text.trim()}
+          disabled={!text.trim() && (editing || attached === 0)}
         />
       </div>
     </form>

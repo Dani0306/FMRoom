@@ -1,6 +1,6 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import { ChangeFailed, deleteMessage, editMessage, sendMessage, type ChangedRow, type Message, type Quote } from './api.ts'
+import { ChangeFailed, deleteMessage, editMessage, sendMessage, type Attachment, type ChangedRow, type Message, type Quote } from './api.ts'
 import { applyMessage, readOutbox, writeOutbox, type OutboxEntry } from './queries.ts'
 
 // Sending. Not a useMutation: several messages can be on their way at once, and what matters
@@ -15,7 +15,13 @@ export async function deliver(client: QueryClient, entry: OutboxEntry): Promise<
   }
   writeOutbox(client, (outbox) => outbox.map((item) => (item.id === entry.id ? { ...item, state: 'sending' } : item)))
   try {
-    const stored = await sendMessage({ id: entry.id, channelId: entry.channel_id, body: entry.body, replyToId: entry.reply_to_id })
+    const stored = await sendMessage({
+      id: entry.id,
+      channelId: entry.channel_id,
+      body: entry.body,
+      replyToId: entry.reply_to_id,
+      attachments: entry.attachments,
+    })
     // The stored message into the conversation first, then out of the outbox: never a gap.
     applyMessage(client, stored)
     writeOutbox(client, (outbox) => outbox.filter((item) => item.id !== entry.id))
@@ -35,10 +41,11 @@ export function resendFailed(client: QueryClient): void {
 export function useSending(myId: string | null) {
   const client = useQueryClient()
   const send = useCallback(
-    (channelId: string, body: string, replyTo: Quote | null = null) => {
+    (channelId: string, body: string, replyTo: Quote | null = null, files: { messageId: string; attachments: Attachment[] } | null = null) => {
       if (!myId) return
       const entry: OutboxEntry = {
-        id: crypto.randomUUID(),
+        // With files, the id their folder was named after (M6); else a new one.
+        id: files?.messageId ?? crypto.randomUUID(),
         channel_id: channelId,
         author_id: myId,
         body,
@@ -49,7 +56,8 @@ export function useSending(myId: string | null) {
         created_at: new Date().toISOString(),
         edited_at: null,
         deleted_at: null,
-        attachments: [],
+        // Their rows (paths and sizes, never an address), so a retry sends them again.
+        attachments: files?.attachments ?? [],
         mentions: [],
         state: 'sending',
       }

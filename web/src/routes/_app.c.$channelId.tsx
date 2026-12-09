@@ -15,9 +15,11 @@ import { MessageList } from '@/features/messages/components/MessageList.tsx'
 import type { Author } from '@/features/messages/components/MessageRow.tsx'
 import { toListItems } from '@/features/messages/group.ts'
 import { messageActions } from '@/features/messages/actions.ts'
-import type { Message, Quote } from '@/features/messages/api.ts'
+import { signFile, type Attachment, type Message, type Quote } from '@/features/messages/api.ts'
 import { useChanges, useSending } from '@/features/messages/mutations.ts'
-import { loadThrough, useMessages, useOutbox } from '@/features/messages/queries.ts'
+import { loadThrough, useFileUrls, useMessages, useOutbox } from '@/features/messages/queries.ts'
+import { useAttachments } from '@/features/messages/attachments/use-attachments.ts'
+import type { Refusal } from '@/features/messages/attachments/limits.ts'
 import { mergeForDisplay, quoteOf } from '@/features/messages/thread.ts'
 import { getDraft, setDraft } from '@/lib/drafts.ts'
 import { useOnline } from '@/lib/use-online.ts'
@@ -32,6 +34,8 @@ const ChannelPanel = lazy(() => import('@/features/channels/channel-panel.tsx'))
 const PersonCardOpener = lazy(() => import('@/features/channels/person-card.tsx'))
 // A message's actions (one menu for the conversation) and the question before deleting (M4).
 const loadMessageActions = () => import('@/features/messages/message-actions.tsx')
+// A picture at full size (M6), on the first press of one.
+const Lightbox = lazy(() => import('@/components/ui/Lightbox.tsx').then((module) => ({ default: module.Lightbox })))
 const MessageActions = lazy(loadMessageActions)
 
 // The conversation pane: its header now, its messages in M2. Saves itself as the last channel
@@ -48,6 +52,8 @@ function ChannelPage() {
   const online = useOnline()
   const conversation = useMessages(channelId, channel !== undefined)
   const outbox = useOutbox(client)
+  // Addresses for the pictures shown, mine on their way included: one request (M6).
+  const fileUrls = useFileUrls([...(conversation.data?.pages.flat() ?? []), ...outbox.filter((entry) => entry.channel_id === channelId)])
   const sending = useSending(me?.id ?? null)
   const { fetchNextPage } = conversation
   const loadOlder = useCallback(() => void fetchNextPage(), [fetchNextPage])
@@ -104,6 +110,41 @@ function ChannelPage() {
     },
     [client, channelId, t],
   )
+  // The files attached to the message being written (M6); a refusal says why, before any upload.
+  const onRefused = useCallback(
+    (refusals: Refusal[]) => {
+      for (const refusal of refusals) {
+        showToast({ title: refusal.kind === 'tooBig' ? t('attach.tooBig', { name: refusal.name }) : t('attach.tooMany'), tone: 'danger' })
+      }
+    },
+    [t],
+  )
+  const files = useAttachments(channelId, onRefused)
+  // A file dragged over the conversation: the drop zone shows, and a drop attaches it.
+  const [dragging, setDragging] = useState(false)
+  // A picture at full size: its address is asked for on the press.
+  const [viewing, setViewing] = useState<{ file: Attachment; src: string | null; trigger: HTMLElement } | null>(null)
+  const openFile = useCallback(
+    async (_messageId: string, file: Attachment, trigger: HTMLElement) => {
+      try {
+        if (file.kind === 'image') {
+          setViewing({ file, src: null, trigger })
+          const src = await signFile(file.storage_path)
+          setViewing((current) => (current?.file.id === file.id ? { ...current, src } : current))
+          return
+        }
+        // Downloaded under its own name.
+        const link = document.createElement('a')
+        link.href = await signFile(file.storage_path, file.file_name)
+        link.rel = 'noopener'
+        link.click()
+      } catch {
+        setViewing(null)
+        showToast({ title: t('files.unavailable'), tone: 'danger' })
+      }
+    },
+    [t],
+  )
   // Another conversation: whatever was being edited, answered or opened belonged to the last one.
   const [editingIn, setEditingIn] = useState(channelId)
   if (editingIn !== channelId) {
@@ -112,6 +153,7 @@ function ChannelPage() {
     setReplying(null)
     setActionsFor(null)
     setGoTo(null)
+    setViewing(null)
   }
 
   // Was this channel mine while I was looking at it? Then losing it means I was taken out.
@@ -161,6 +203,9 @@ function ChannelPage() {
       })
     : []
 
+  // Files may be attached where I may write, and not while editing (M6).
+  const canAttach = channel.archived_at === null && person?.status !== 'removed' && editing === null
+
   async function saveEdit(message: Message, text: string) {
     setEditing(null)
     if (text === message.body) return
@@ -180,7 +225,29 @@ function ChannelPage() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div
+      className="relative flex min-h-0 flex-1 flex-col"
+      // A file dropped anywhere on the conversation attaches to the message being written (M6).
+      onDragOver={(event) => {
+        if (!canAttach || !event.dataTransfer.types.includes('Files')) return
+        event.preventDefault()
+        if (!dragging) setDragging(true)
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false)
+      }}
+      onDrop={(event) => {
+        if (!canAttach || !event.dataTransfer.types.includes('Files')) return
+        event.preventDefault()
+        setDragging(false)
+        files.add(Array.from(event.dataTransfer.files))
+      }}
+    >
+      {dragging ? (
+        <div className="pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-overlay border-2 border-dashed border-action bg-surface/90">
+          <p className="text-body font-semibold text-text">{t('attach.drop')}</p>
+        </div>
+      ) : null}
       <ChannelHeader
         name={channelName}
         kind={channel.kind}
@@ -219,6 +286,8 @@ function ChannelPage() {
         onActions={openActions}
         onOpenQuote={openQuote}
         goTo={goTo}
+        fileUrls={fileUrls}
+        onOpenFile={openFile}
       />
       {channel.archived_at ? (
         <p className="flex items-center gap-2 border-t border-divider px-4 py-3 text-small text-muted">
@@ -238,7 +307,9 @@ function ChannelPage() {
             editing
               ? (body) => void saveEdit(editing.message, body)
               : (body) => {
-                  sending.send(channel.id, body, replying?.quote ?? null)
+                  const { messageId, attachments } = files.current()
+                  sending.send(channel.id, body, replying?.quote ?? null, messageId && attachments.length ? { messageId, attachments } : null)
+                  files.sent()
                   setReplying(null)
                 }
           }
@@ -246,6 +317,7 @@ function ChannelPage() {
           onCancelEdit={() => setEditing(null)}
           replyingTo={replying ? { id: replying.quote.id, name: replying.name, body: replying.quote.body } : null}
           onCancelReply={() => setReplying(null)}
+          files={canAttach ? files : undefined}
         />
       )}
       {panel.loaded ? (
@@ -279,6 +351,19 @@ function ChannelPage() {
               setEditing({ message, text: message.body })
             }}
             onDelete={(message) => void remove(message)}
+          />
+        </Suspense>
+      ) : null}
+      {viewing ? (
+        <Suspense fallback={null}>
+          <Lightbox
+            open
+            onOpenChange={(open) => (open ? undefined : setViewing(null))}
+            src={viewing.src}
+            alt={viewing.file.file_name}
+            width={viewing.file.width ?? 1}
+            height={viewing.file.height ?? 1}
+            finalFocus={() => viewing.trigger}
           />
         </Suspense>
       ) : null}

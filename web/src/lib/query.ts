@@ -32,13 +32,16 @@ export const persister = createAsyncStoragePersister({
 
 type Persisted = Parameters<NonNullable<Parameters<typeof createAsyncStoragePersister>[0]['serialize']>>[0]
 
-/** Every `['messages', channelId]` infinite query cut to its first (newest) page. */
+/**
+ * Every `['messages', channelId]` infinite query cut to its first (newest) page; file addresses
+ * (`['files', …]`, M6) left out entirely: they expire, and must never be written to the device.
+ */
 export function keepNewestPages(client: Persisted): Persisted {
   return {
     ...client,
     clientState: {
       ...client.clientState,
-      queries: client.clientState.queries.map((query) => {
+      queries: client.clientState.queries.filter((query) => query.queryKey[0] !== 'files').map((query) => {
         const data = query.state.data as { pages?: unknown[]; pageParams?: unknown[] } | undefined
         if (query.queryKey[0] !== 'messages' || !data?.pages || !data.pageParams) return query
         return { ...query, state: { ...query.state, data: { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) } } }
