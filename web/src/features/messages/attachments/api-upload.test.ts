@@ -90,6 +90,22 @@ describe('uploadObject', () => {
     expect(sent[1]!.url).toBe('http://api.test/storage/v1/upload/resumable/abc')
   })
 
+  it('once finished, a later abort (the message was sent) never ends the stored upload', async () => {
+    const size = CHUNK + 10
+    const fetched = vi.fn(async () => new Response(null))
+    vi.stubGlobal('fetch', fetched)
+    answers = [
+      { status: 201, headers: { Location: '/storage/v1/upload/resumable/xyz' } },
+      { status: 204, headers: { 'Upload-Offset': String(CHUNK) } },
+      { status: 204, headers: { 'Upload-Offset': String(size) } },
+    ]
+    const controller = new AbortController()
+    await uploadObject('c/m/done.mov', new Blob([new Uint8Array(size)]), 'video/quicktime', () => {}, controller.signal)
+    controller.abort()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(fetched).not.toHaveBeenCalled()
+  })
+
   it('a refused upload fails; a cancelled one says it was cancelled', async () => {
     answers = [{ status: 403 }]
     await expect(uploadObject('c/m/f.pdf', new Blob(['x']), 'application/pdf', () => {}, new AbortController().signal)).rejects.toMatchObject({ aborted: false })

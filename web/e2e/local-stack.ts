@@ -232,3 +232,64 @@ export async function removePerson(id: string) {
   })
   if (response.status !== 200) throw new Error(`remove-member failed: ${response.status}`)
 }
+
+/** A query to the local database, as its owner, through the container (local stack only). */
+export async function sql(query: string): Promise<string> {
+  const { execFileSync } = await import('node:child_process')
+  return execFileSync('docker', ['exec', 'supabase_db_fmroom', 'psql', '-U', 'postgres', '-d', 'postgres', '-tAc', query], { encoding: 'utf8' }).trim()
+}
+
+/** A plain PNG of the given size, made here: tests never use a real picture. */
+export async function pngBuffer(width: number, height: number): Promise<Buffer> {
+  const zlib = await import('node:zlib')
+  const chunk = (type: string, data: Buffer) => {
+    const length = Buffer.alloc(4)
+    length.writeUInt32BE(data.length)
+    const body = Buffer.concat([Buffer.from(type), data])
+    const crc = Buffer.alloc(4)
+    crc.writeUInt32BE(zlib.crc32(body))
+    return Buffer.concat([length, body, crc])
+  }
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(width, 0)
+  header.writeUInt32BE(height, 4)
+  header[8] = 8 // bit depth
+  header[9] = 2 // truecolour
+  const row = Buffer.alloc(1 + width * 3)
+  for (let x = 0; x < width; x++) row.set([(x * 7) % 256, 90, 200], 1 + x * 3)
+  const raw = Buffer.concat(Array.from({ length: height }, () => row))
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
+}
+
+/** Uploads a file as a person into the attachments bucket, as the app does for small files. */
+export async function uploadAs(person: { email: string; password: string }, path: string, body: Buffer, type: string) {
+  const { Authorization } = await headersFor(person)
+  const response = await fetch(`${API_URL}/storage/v1/object/attachments/${path}`, {
+    method: 'POST',
+    headers: { Authorization, apikey: PUBLISHABLE_KEY, 'Content-Type': type, 'x-upsert': 'false' },
+    body: new Uint8Array(body),
+  })
+  if (!response.ok) throw new Error(`upload refused: ${response.status}`)
+}
+
+/** Sends a message with a picture (its small copy too) as the app would, and returns their ids. */
+export async function sendPicture(person: { email: string; password: string }, channelId: string, body: string, size = { width: 1200, height: 800 }) {
+  const messageId = crypto.randomUUID()
+  const id = crypto.randomUUID()
+  const path = `${channelId}/${messageId}/${id}.png`
+  const thumb = `${channelId}/${messageId}/${id}-thumb.png`
+  await uploadAs(person, path, await pngBuffer(size.width, size.height), 'image/png')
+  await uploadAs(person, thumb, await pngBuffer(Math.round(size.width / 4), Math.round(size.height / 4)), 'image/png')
+  const sent = await fetch(`${API_URL}/rest/v1/rpc/send_message`, {
+    method: 'POST',
+    headers: await headersFor(person),
+    body: JSON.stringify({
+      p_id: messageId,
+      p_channel_id: channelId,
+      p_body: body,
+      p_attachments: [{ id, kind: 'image', storage_path: path, thumb_path: thumb, file_name: 'imagen.png', mime_type: 'image/png', width: size.width, height: size.height }],
+    }),
+  })
+  if (!sent.ok) throw new Error(`not sent: ${sent.status}`)
+  return { messageId, path, thumb }
+}
