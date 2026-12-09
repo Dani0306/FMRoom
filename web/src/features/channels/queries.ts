@@ -85,3 +85,21 @@ export function useChannelTopics(client: QueryClient, channels: MyChannel[] | un
     }
   }, [])
 }
+
+/**
+ * A message arrived live: its channel's row in the sidebar takes the preview, author and time at
+ * once, so the list reorders without asking the server (messages feature, M2).
+ */
+export function noteMessage(
+  client: QueryClient,
+  message: { channel_id: string; body: string; author_id: string | null; created_at: string; deleted_at: string | null },
+): void {
+  if (message.deleted_at) return
+  client.setQueryData<MyChannel[]>(myChannelsQuery.queryKey, (list) =>
+    list?.map((channel) =>
+      channel.id === message.channel_id
+        ? { ...channel, last_message_at: message.created_at, last_message_preview: message.body.slice(0, 140), last_message_author_id: message.author_id }
+        : channel,
+    ),
+  )
+}

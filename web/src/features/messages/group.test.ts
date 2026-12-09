@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest'
+import type { Message } from './api.ts'
+import { toListItems } from './group.ts'
+import { linkify } from './linkify.ts'
+import { mergeForDisplay, restoredOutbox, withMessage, type InfinitePages, type OutboxEntry } from './thread.ts'
+
+const at = (time: string) => new Date(time).toISOString()
+const message = (over: Partial<Message>): Message => ({
+  id: 'x',
+  channel_id: 'c',
+  author_id: 'ana',
+  body: 'hola',
+  reply_to_id: null,
+  created_at: at('2026-12-08T10:00:00'),
+  edited_at: null,
+  deleted_at: null,
+  attachments: [],
+  mentions: [],
+  ...over,
+})
+
+describe('toListItems', () => {
+  it('starts a run on a new author, after 5 minutes, and on a new day, with a day separator', () => {
+    const items = toListItems([
+      message({ id: '1', created_at: at('2026-12-08T10:00:00') }),
+      message({ id: '2', created_at: at('2026-12-08T10:04:00') }),
+      message({ id: '3', created_at: at('2026-12-08T10:10:00') }),
+      message({ id: '4', author_id: 'beto', created_at: at('2026-12-08T10:11:00') }),
+      message({ id: '5', author_id: 'beto', created_at: at('2026-12-09T09:00:00') }),
+    ])
+    expect(items.map((item) => (item.kind === 'day' ? 'day' : `${item.message.id}${item.startsRun ? '*' : ''}`))).toEqual([
+      'day',
+      '1*',
+      '2',
+      '3*',
+      '4*',
+      'day',
+      '5*',
+    ])
+  })
+})
+
+describe('toListItems at a page boundary', () => {
+  it('the oldest message of a loaded page always starts a run, so an older page never changes it', () => {
+    const items = toListItems(
+      [message({ id: 'older' }), message({ id: 'boundary', created_at: at('2026-12-08T10:01:00') })],
+      new Set(['boundary']),
+    )
+    expect(items.filter((item) => item.kind === 'message').map((item) => item.kind === 'message' && item.startsRun)).toEqual([true, true])
+  })
+})
+
+describe('linkify', () => {
+  it('turns http(s) addresses into links and leaves the rest as text', () => {
+    expect(linkify('mira https://forestmr.com/x, y <b>hola</b>')).toEqual([
+      { kind: 'text', text: 'mira ' },
+      { kind: 'link', text: 'https://forestmr.com/x', href: 'https://forestmr.com/x' },
+      { kind: 'text', text: ', y <b>hola</b>' },
+    ])
+  })
+  it('keeps a closing parenthesis that belongs to the address', () => {
+    expect(linkify('(https://es.wikipedia.org/wiki/Salsa_(música))')[1]).toMatchObject({ href: 'https://es.wikipedia.org/wiki/Salsa_(música)' })
+  })
+  it('does not turn other schemes into links', () => {
+    expect(linkify('javascript:alert(1) ftp://x')).toEqual([{ kind: 'text', text: 'javascript:alert(1) ftp://x' }])
+  })
+})
+
+describe('withMessage', () => {
+  const data: InfinitePages = { pages: [[message({ id: 'b', created_at: at('2026-12-08T10:01:00') }), message({ id: 'a' })]], pageParams: [null] }
+  it('adds a new message to the newest page, in order', () => {
+    const next = withMessage(data, message({ id: 'c', created_at: at('2026-12-08T10:02:00') }))
+    expect(next!.pages[0]!.map((m) => m.id)).toEqual(['c', 'b', 'a'])
+  })
+  it('replaces by id: my own echo or an edit never duplicates', () => {
+    const next = withMessage(data, message({ id: 'a', body: 'editado' }))
+    expect(next!.pages[0]!.map((m) => m.body)).toEqual(['hola', 'editado'])
+  })
+  it('leaves an uncached conversation alone', () => {
+    expect(withMessage(undefined, message({}))).toBeUndefined()
+  })
+})
+
+describe('the outbox', () => {
+  const entry = (over: Partial<OutboxEntry>): OutboxEntry => ({ ...message({}), state: 'sending', ...over })
+  it('shows my unconfirmed messages after the stored ones, and a confirmed one once', () => {
+    const data: InfinitePages = { pages: [[message({ id: 'stored' })]], pageParams: [null] }
+    const shown = mergeForDisplay(
+      data,
+      [entry({ id: 'stored', created_at: at('2026-12-08T10:05:00') }), entry({ id: 'mine', created_at: at('2026-12-08T10:06:00') }), entry({ id: 'other', channel_id: 'elsewhere' })],
+      'c',
+    )
+    expect(shown.map((m) => `${m.id}:${m.state ?? 'sent'}`)).toEqual(['stored:sent', 'mine:sending'])
+  })
+  it('a send that was on its way when the page went away is shown as not sent', () => {
+    expect(restoredOutbox([entry({ state: 'sending' }), entry({ id: 'f', state: 'failed' })]).map((e) => e.state)).toEqual(['failed', 'failed'])
+  })
+})

@@ -1,0 +1,119 @@
+import { infiniteQueryOptions, useInfiniteQuery, useQuery, type QueryClient } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
+import { noteMessage } from '@/features/channels/queries.ts'
+import { listen, onResync } from '@/lib/realtime.ts'
+import { getPage, PAGE_SIZE, type Cursor, type Message } from './api.ts'
+import { restoredOutbox, withMessage, type InfinitePages, type OutboxEntry } from './thread.ts'
+
+export type { Message, OutboxEntry }
+
+/** A conversation: pages of 50, newest first, older ones on demand (1,000 kept in memory). */
+export const messagesQuery = (channelId: string) =>
+  infiniteQueryOptions({
+    queryKey: ['messages', channelId],
+    queryFn: ({ pageParam }) => getPage(channelId, pageParam),
+    initialPageParam: null as Cursor | null,
+    getNextPageParam: (last: Message[]): Cursor | undefined => {
+      const oldest = last.at(-1)
+      return last.length === PAGE_SIZE && oldest ? { created_at: oldest.created_at, id: oldest.id } : undefined
+    },
+    maxPages: 20,
+    staleTime: 30_000,
+  })
+
+export function useMessages(channelId: string, enabled: boolean) {
+  return useInfiniteQuery({ ...messagesQuery(channelId), enabled })
+}
+
+// --- The outbox: my sends the server has not confirmed, persisted with the cache ---
+
+export const OUTBOX_KEY = ['messages', 'outbox'] as const
+
+export function readOutbox(client: QueryClient): OutboxEntry[] {
+  return client.getQueryData<OutboxEntry[]>(OUTBOX_KEY) ?? []
+}
+
+export function writeOutbox(client: QueryClient, update: (outbox: OutboxEntry[]) => OutboxEntry[]): void {
+  client.setQueryData<OutboxEntry[]>(OUTBOX_KEY, (outbox) => update(outbox ?? []))
+}
+
+/** The outbox as a query, so the list re-renders when it changes. It never asks the server. */
+export function useOutbox(client: QueryClient): OutboxEntry[] {
+  const { data } = useQuery({
+    queryKey: OUTBOX_KEY,
+    queryFn: () => readOutbox(client),
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: Number.POSITIVE_INFINITY,
+    initialData: () => readOutbox(client),
+  })
+  return data
+}
+
+/** Once, at start: sends that were on their way when the page went away become "No enviado". */
+export function useRestoreOutbox(client: QueryClient) {
+  const done = useRef(false)
+  useEffect(() => {
+    if (done.current) return
+    done.current = true
+    writeOutbox(client, restoredOutbox)
+  }, [client])
+}
+
+/** A message from the server (sent, received live, edited, deleted) into its conversation. */
+export function applyMessage(client: QueryClient, message: Message): void {
+  client.setQueryData<InfinitePages>(['messages', message.channel_id], (data) => withMessage(data, message))
+}
+
+function isMessage(value: unknown): value is Message {
+  return typeof value === 'object' && value !== null && typeof (value as { id?: unknown }).id === 'string' && typeof (value as { channel_id?: unknown }).channel_id === 'string'
+}
+
+/**
+ * Listens for new and changed messages on the channel topics the shell joins (the same at most
+ * 90 as the sidebar's, C2). Only the difference is joined or left. Returns nothing: it cleans up
+ * on unmount.
+ */
+export function useMessageTopics(client: QueryClient, channelIds: string[], enabled: boolean) {
+  const joined = useRef(new Map<string, () => void>())
+  const key = enabled ? channelIds.slice().sort().join(',') : ''
+
+  useEffect(() => {
+    const wanted = new Set(key ? key.split(',') : [])
+    for (const [id, stop] of joined.current) {
+      if (!wanted.has(id)) {
+        stop()
+        joined.current.delete(id)
+      }
+    }
+    for (const id of wanted) {
+      if (joined.current.has(id)) continue
+      const stopCreated = listen(`channel:${id}`, 'message_created', (payload) => {
+        if (!isMessage(payload)) return
+        applyMessage(client, payload)
+        noteMessage(client, payload)
+      })
+      const stopUpdated = listen(`channel:${id}`, 'message_updated', (payload) => {
+        if (isMessage(payload)) applyMessage(client, payload)
+      })
+      joined.current.set(id, () => {
+        stopCreated()
+        stopUpdated()
+      })
+    }
+  }, [key, client])
+
+  useEffect(() => {
+    const current = joined.current
+    return () => {
+      for (const stop of current.values()) stop()
+      current.clear()
+    }
+  }, [])
+}
+
+/** After a reconnect: the open conversation asks again; the others are asked when opened. */
+export function startMessagesResync(client: QueryClient): () => void {
+  return onResync(() => {
+    void client.invalidateQueries({ queryKey: ['messages'], predicate: (query) => query.queryKey[1] !== 'outbox' }, { cancelRefetch: false })
+  })
+}

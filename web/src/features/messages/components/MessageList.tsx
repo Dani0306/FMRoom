@@ -1,0 +1,160 @@
+import { ArrowDown } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Button } from '@/components/ui/Button.tsx'
+import { Skeleton } from '@/components/ui/Skeleton.tsx'
+import { dayLabel, formatTime } from '@/lib/format.ts'
+import { useLocale, useT } from '@/lib/i18n/index.ts'
+import type { ListItem } from '../group.ts'
+import { MessageRow, type Author } from './MessageRow.tsx'
+
+type MessageListProps = {
+  /** Oldest first. */
+  items: ListItem[]
+  channelName: string
+  /** Nothing cached yet: a skeleton shaped like messages (only ever on a first open). */
+  loading: boolean
+  myId: string | null
+  authorOf: (id: string | null) => Author
+  hasOlder: boolean
+  loadingOlder: boolean
+  onLoadOlder: () => void
+  onRetry: (id: string) => void
+  onDiscard: (id: string) => void
+}
+
+const NEAR_BOTTOM_PX = 48
+
+/**
+ * The conversation, newest at the bottom. Older pages load at the top without moving what is
+ * being read; a new message keeps the view at the bottom only if it was there.
+ */
+export function MessageList({ items, channelName, loading, myId, authorOf, hasOlder, loadingOlder, onLoadOlder, onRetry, onDiscard }: MessageListProps) {
+  const t = useT()
+  const locale = useLocale()
+  const scroller = useRef<HTMLDivElement>(null)
+  const top = useRef<HTMLDivElement>(null)
+  const atBottom = useRef(true)
+  const previous = useRef<{ first: string | null; last: string | null; height: number } | null>(null)
+  const [unseen, setUnseen] = useState(0)
+  // "Today" for the day separators, taken once: a list open across midnight renders on the next visit.
+  const [now] = useState(() => new Date())
+
+  const messages = items.filter((item) => item.kind === 'message')
+  const first = messages[0]?.key ?? null
+  const lastItem = messages.at(-1)
+  const last = lastItem?.key ?? null
+  const lastIsMine = lastItem?.kind === 'message' && lastItem.message.author_id === myId
+
+  // Before paint: keep the view where it should be (budget 7).
+  useLayoutEffect(() => {
+    const element = scroller.current
+    if (!element) return
+    const before = previous.current
+    if (!before || before.last === null) {
+      // First paint of this conversation: the newest messages.
+      element.scrollTop = element.scrollHeight
+    } else if (first !== before.first && last === before.last) {
+      // Older messages came in above: move by what was added, so nothing moves on screen.
+      element.scrollTop += element.scrollHeight - before.height
+    } else if (last !== before.last) {
+      if (atBottom.current || lastIsMine) element.scrollTop = element.scrollHeight
+      else setUnseen((count) => count + 1)
+    }
+    previous.current = { first, last, height: element.scrollHeight }
+  }, [first, last, lastIsMine])
+
+  // The top of the list in view: ask for the page before it.
+  useEffect(() => {
+    const sentinel = top.current
+    const root = scroller.current
+    if (!sentinel || !root || !hasOlder) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting) && !loadingOlder) onLoadOlder()
+      },
+      { root, rootMargin: '400px 0px 0px 0px' },
+    )
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [hasOlder, loadingOlder, onLoadOlder])
+
+  function onScroll() {
+    const element = scroller.current
+    if (!element) return
+    atBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < NEAR_BOTTOM_PX
+    if (atBottom.current && unseen) setUnseen(0)
+  }
+
+  function toBottom() {
+    const element = scroller.current
+    if (element) element.scrollTop = element.scrollHeight
+    setUnseen(0)
+  }
+
+
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div ref={scroller} onScroll={onScroll} role="log" aria-label={t('messages.list', { name: channelName })} className="min-h-0 flex-1 overflow-y-auto pb-3">
+        {loading ? (
+          <div className="flex flex-col gap-4 px-4 pt-4" aria-hidden="true">
+            {['w-48', 'w-64', 'w-40'].map((width) => (
+              <div key={width} className="flex gap-3">
+                <Skeleton className="size-(--avatar-sm) rounded-full" />
+                <div className="flex flex-1 flex-col gap-2">
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className={`h-4 ${width}`} />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : messages.length === 0 ? (
+          <p className="px-4 pt-6 text-body text-muted">{t('messages.empty')}</p>
+        ) : (
+          <>
+            {/* Always the same height while there is more to load: showing "loading" must not push
+                the conversation down (budget 7). */}
+            {hasOlder ? (
+              <div ref={top} className="flex h-8 items-center justify-center text-small text-muted">
+                {loadingOlder ? t('messages.loadingOlder') : null}
+              </div>
+            ) : null}
+            <ul className="flex flex-col">
+              {items.map((item) => {
+                if (item.kind === 'day') {
+                  const label = dayLabel(item.at, now, locale)
+                  return (
+                    <li key={item.key} className="flex items-center gap-3 px-4 pt-4 pb-1">
+                      <span aria-hidden="true" className="h-px flex-1 bg-divider" />
+                      <span className="text-caption font-semibold text-muted first-letter:uppercase">
+                        {'text' in label ? label.text : t(label.relative === 'today' ? 'messages.today' : 'messages.yesterday')}
+                      </span>
+                      <span aria-hidden="true" className="h-px flex-1 bg-divider" />
+                    </li>
+                  )
+                }
+                return (
+                  <MessageRow
+                    key={item.key}
+                    message={item.message}
+                    startsRun={item.startsRun}
+                    author={authorOf(item.message.author_id)}
+                    time={formatTime(item.message.created_at, locale)}
+                    onRetry={onRetry}
+                    onDiscard={onDiscard}
+                  />
+                )
+              })}
+            </ul>
+          </>
+        )}
+      </div>
+      {unseen > 0 ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+          <Button size="sm" icon={ArrowDown} className="pointer-events-auto shadow-overlay" onClick={toBottom}>
+            {t('messages.newMessages')}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  )
+}

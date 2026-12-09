@@ -5,7 +5,9 @@ import { getAuthState } from '@/features/auth/api.ts'
 import { signOutRevoked, watchAccess } from '@/features/auth/access.ts'
 import { Sidebar, type SidebarPage } from '@/features/channels/components/Sidebar.tsx'
 import { startChannelsLive, useChannelTopics, useMyChannels } from '@/features/channels/queries.ts'
-import { sidebarRows } from '@/features/channels/sidebar.ts'
+import { sidebarRows, topicsToJoin } from '@/features/channels/sidebar.ts'
+import { resendFailed } from '@/features/messages/mutations.ts'
+import { startMessagesResync, useMessageTopics, useRestoreOutbox } from '@/features/messages/queries.ts'
 import { avatarUrl, startMembersLive, useDirectory, useMyProfile } from '@/features/members/queries.ts'
 import { cx } from '@/lib/cx.ts'
 import { currentLocale, setLocale } from '@/lib/i18n/index.ts'
@@ -38,6 +40,15 @@ function AppShell() {
   const { data: directory } = useDirectory({ enabled: active })
   const { data: channels, isPending: channelsPending } = useMyChannels({ enabled: active })
   useChannelTopics(client, channels, active)
+  // New and changed messages on the same topics (at most 90, C2); unsent messages from before a
+  // reload are shown as not sent, and sent again when the connection comes back.
+  useMessageTopics(client, channels ? topicsToJoin(channels) : [], active)
+  useRestoreOutbox(client)
+  useEffect(() => {
+    const back = () => resendFailed(client)
+    window.addEventListener('online', back)
+    return () => window.removeEventListener('online', back)
+  }, [client])
 
   // The one socket, while an active person is in the app. Leaving the shell (sign-out) closes it.
   useEffect(() => {
@@ -45,8 +56,10 @@ function AppShell() {
     const stopMembers = startMembersLive(client)
     const stopAccess = watchAccess(myId)
     const stopChannels = startChannelsLive(client, myId)
+    const stopMessages = startMessagesResync(client)
     startRealtime()
     return () => {
+      stopMessages()
       stopMembers()
       stopAccess()
       stopChannels()

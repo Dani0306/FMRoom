@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { Archive } from 'lucide-react'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Archive, WifiOff } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/components/ui/Icon.tsx'
 import { InlineAlert } from '@/components/ui/InlineAlert.tsx'
 import { Skeleton } from '@/components/ui/Skeleton.tsx'
@@ -8,6 +9,15 @@ import type { PanelView } from '@/features/channels/channel-panel.tsx'
 import { ChannelHeader } from '@/features/channels/components/ChannelHeader.tsx'
 import { useMyChannels } from '@/features/channels/queries.ts'
 import { avatarUrl, useDirectory, useMyProfile } from '@/features/members/queries.ts'
+import { Composer } from '@/features/messages/components/Composer.tsx'
+import { MessageList } from '@/features/messages/components/MessageList.tsx'
+import type { Author } from '@/features/messages/components/MessageRow.tsx'
+import { toListItems } from '@/features/messages/group.ts'
+import { useSending } from '@/features/messages/mutations.ts'
+import { useMessages, useOutbox } from '@/features/messages/queries.ts'
+import { mergeForDisplay } from '@/features/messages/thread.ts'
+import { getDraft, setDraft } from '@/lib/drafts.ts'
+import { useOnline } from '@/lib/use-online.ts'
 import { useT } from '@/lib/i18n/index.ts'
 import { clearLastChannel, getLastChannel, setLastChannel } from '@/lib/last-channel.ts'
 
@@ -26,6 +36,24 @@ function ChannelPage() {
   const { data: me } = useMyProfile()
   const channel = channels?.find((item) => item.id === channelId)
   const notMine = channels !== undefined && !channel
+  const client = useQueryClient()
+  const online = useOnline()
+  const conversation = useMessages(channelId, channel !== undefined)
+  const outbox = useOutbox(client)
+  const sending = useSending(me?.id ?? null)
+  const { fetchNextPage } = conversation
+  const loadOlder = useCallback(() => void fetchNextPage(), [fetchNextPage])
+  // One Author object per person, rebuilt only when the directory changes: the rows are memoized,
+  // and a new object per render would re-render every row on every new message (budget 9).
+  const authors = useMemo(() => {
+    const byId = new Map<string, Author>()
+    for (const person of directory ?? []) {
+      byId.set(person.id, { name: person.display_name ?? '', avatarUrl: avatarUrl(person.avatar_path), former: person.status === 'removed' })
+    }
+    return byId
+  }, [directory])
+  const someone = useMemo<Author>(() => ({ name: t('messages.someone'), avatarUrl: null, former: false }), [t])
+  const authorOf = useCallback((id: string | null): Author => (id ? authors.get(id) : undefined) ?? someone, [authors, someone])
   const [panel, setPanel] = useState<{ open: boolean; view: PanelView; loaded: boolean }>({ open: false, view: 'members', loaded: false })
   const membersButton = useRef<HTMLButtonElement>(null)
   const settingsButton = useRef<HTMLButtonElement>(null)
@@ -63,13 +91,14 @@ function ChannelPage() {
   }
 
   const person = channel.kind === 'dm' ? directory?.find((item) => item.id === channel.dm_user_id) : undefined
+  const channelName = channel.kind === 'dm' ? (person?.display_name ?? '') : (channel.name ?? '')
   const canEdit = channel.kind !== 'dm' && (channel.role === 'admin' || (me?.role === 'admin' && me.status === 'active'))
   const openPanel = (view: PanelView) => setPanel({ open: true, view, loaded: true })
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ChannelHeader
-        name={channel.kind === 'dm' ? (person?.display_name ?? '') : (channel.name ?? '')}
+        name={channelName}
         kind={channel.kind}
         topic={channel.topic}
         personAvatarUrl={avatarUrl(person?.avatar_path ?? null)}
@@ -79,18 +108,48 @@ function ChannelPage() {
         membersButtonRef={membersButton}
         settingsButtonRef={settingsButton}
       />
+      {online ? null : (
+        <p role="status" className="flex items-center gap-2 border-b border-divider bg-surface-soft px-4 py-1.5 text-small text-muted">
+          <Icon icon={WifiOff} size="sm" />
+          {t('offline.line')}
+        </p>
+      )}
+      <MessageList
+        key={`list-${channel.id}`}
+        items={toListItems(
+          mergeForDisplay(conversation.data, outbox, channel.id),
+          new Set(conversation.data?.pages.flatMap((page) => (page.length ? [page.at(-1)!.id] : [])) ?? []),
+        )}
+        channelName={channelName}
+        loading={conversation.data === undefined && conversation.isPending}
+        myId={me?.id ?? null}
+        authorOf={authorOf}
+        hasOlder={conversation.hasNextPage}
+        loadingOlder={conversation.isFetchingNextPage}
+        onLoadOlder={loadOlder}
+        onRetry={sending.retry}
+        onDiscard={sending.discard}
+      />
       {channel.archived_at ? (
-        <p className="flex items-center gap-2 border-b border-divider px-4 py-2 text-small text-muted">
+        <p className="flex items-center gap-2 border-t border-divider px-4 py-3 text-small text-muted">
           <Icon icon={Archive} size="sm" />
           {t('channel.archived')}
         </p>
-      ) : null}
-      {/* M2: the messages and the composer. */}
-      <div className="flex-1" />
+      ) : person?.status === 'removed' ? (
+        <p className="border-t border-divider px-4 py-3 text-small text-muted">{t('composer.dmRemoved', { name: person.display_name ?? '' })}</p>
+      ) : (
+        <Composer
+          key={`composer-${channel.id}`}
+          channelName={channelName}
+          initialDraft={getDraft(channel.id)}
+          onDraftChange={(text) => setDraft(channel.id, text)}
+          onSend={(body) => sending.send(channel.id, body)}
+        />
+      )}
       {panel.loaded ? (
         <Suspense fallback={null}>
           <ChannelPanel
-            key={channel.id}
+            key={`panel-${channel.id}`}
             channel={channel}
             open={panel.open}
             view={panel.view}
