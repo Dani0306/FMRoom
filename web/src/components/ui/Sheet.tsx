@@ -1,6 +1,6 @@
 import { Drawer } from '@base-ui/react/drawer'
 import { X } from 'lucide-react'
-import type { ReactElement, ReactNode } from 'react'
+import type { ReactElement, ReactNode, RefObject } from 'react'
 import { cx } from '@/lib/cx.ts'
 import { useT } from '@/lib/i18n/index.ts'
 import { useMediaQuery } from '@/lib/use-media-query.ts'
@@ -14,13 +14,17 @@ type SheetProps = {
   children?: ReactNode
   open?: boolean
   onOpenChange?: (open: boolean) => void
+  /** Where focus goes on opening. Default: the first focusable element. */
+  initialFocus?: RefObject<HTMLElement | null>
+  /** Where focus goes on closing: an element, or `false` to leave it (the caller moves it). */
+  finalFocus?: RefObject<HTMLElement | null> | boolean
 }
 
 /**
  * A panel over the conversation (members, tasks, settings). From the right on a wide screen,
  * from the bottom on a phone, where it can be swiped away.
  */
-export function Sheet({ trigger, title, description, children, open, onOpenChange }: SheetProps) {
+export function Sheet({ trigger, title, description, children, open, onOpenChange, initialFocus, finalFocus }: SheetProps) {
   const t = useT()
   const wide = useMediaQuery('(min-width: 48rem)')
   return (
@@ -34,6 +38,8 @@ export function Sheet({ trigger, title, description, children, open, onOpenChang
         <Drawer.Backdrop className={backdrop} />
         <Drawer.Viewport className={cx('fixed inset-0 flex', wide ? 'justify-end' : 'items-end')}>
           <Drawer.Popup
+            initialFocus={initialFocus}
+            finalFocus={finalFocus}
             className={cx(
               'flex w-full flex-col border-divider bg-surface-raised text-text shadow-overlay outline-none',
               'overscroll-contain transition-transform duration-(--duration) ease-out data-swiping:select-none',
