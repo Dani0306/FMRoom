@@ -3,7 +3,6 @@
 // for the developer and the owner reviewing it, not for the people of FMR, so they are not
 // in the dictionaries.
 import {
-  AtSign,
   Bell,
   Check,
   Ellipsis,
@@ -36,7 +35,9 @@ import { Icon } from '@/components/ui/Icon.tsx'
 import { IconButton } from '@/components/ui/IconButton.tsx'
 import { Input } from '@/components/ui/Input.tsx'
 import { Mark } from '@/components/ui/Mark.tsx'
+import { Mention } from '@/components/ui/Mention.tsx'
 import { Menu } from '@/components/ui/Menu.tsx'
+import { NavItem } from '@/components/ui/NavItem.tsx'
 import { Popover } from '@/components/ui/Popover.tsx'
 import { RadioGroup } from '@/components/ui/RadioGroup.tsx'
 import { Select } from '@/components/ui/Select.tsx'
@@ -75,6 +76,7 @@ function ThemePanel({ theme }: { theme: 'light' | 'dark' }) {
         <Buttons />
         <Forms />
         <Display />
+        <SidebarRows />
         <Overlays />
         <Sample />
       </div>
@@ -108,6 +110,7 @@ const SWATCHES: Swatch[] = [
   { role: 'attention', use: 'Mentions, live, due today', on: 'on-attention', min: 4.5 },
   { role: 'danger', use: 'Errors, overdue, delete', on: 'on-danger', min: 4.5 },
   { role: 'border', use: 'Control borders', on: 'surface', min: 3 },
+  { role: 'shell', use: 'Sidebar, both themes', on: 'iron', min: 4.5 },
 ]
 
 /** Reads the panel's own resolved tokens, so the numbers are the CSS, not a copy of it. */
@@ -300,12 +303,17 @@ function Display() {
   return (
     <Section title="Badges, avatars, placeholders" note="A dot or a count always carries a word for screen readers: color is never the only signal.">
       <Row label="Badges">
-        <Badge kind="count" tone="attention" count={3} label="3 sin leer" />
-        <Badge kind="count" tone="attention" count={128} label="128 sin leer" />
-        <Badge kind="count" tone="action" count={1} label="1 mención" />
-        <Badge kind="dot" tone="attention" label="Sin leer" />
+        <Badge kind="count" count={3} label="3 mensajes sin leer" />
+        <Badge kind="count" count={128} label="128 mensajes sin leer" />
+        <Badge kind="count" tone="attention" count={1} label="1 mención" />
+        <Badge kind="dot" tone="neutral" label="Menciones en un canal silenciado" />
         <Badge tone="danger">Vencida</Badge>
         <Badge>Editado</Badge>
+      </Row>
+      <Row label="Mentions: anyone's is a quiet tint; yours is ember, because it asks for you">
+        <p className="text-body">
+          <Mention username="caro" /> y <Mention username="beto" self /> revisen el minuto 2.
+        </p>
       </Row>
       <Row label="Avatars: picture or initials, space reserved">
         <Avatar name="Ana Restrepo" size="xs" />
@@ -388,13 +396,36 @@ function Overlays() {
   )
 }
 
+// --- The signature: sidebar rows on the forge-black shell ----------------
+
+function SidebarRows() {
+  return (
+    <Section
+      title="Sidebar rows"
+      note="On the forge-black shell in both themes. Purple marks where you are, an ember count asks for you, a neutral count is news. 44 px rows."
+    >
+      <div data-theme="dark" className="flex flex-col rounded-overlay bg-shell p-2 text-text">
+        <NavItem icon={Hash} label="general" href="#rows" />
+        <NavItem icon={Hash} label="eventos" href="#rows" unread={4} />
+        <NavItem icon={Hash} label="produccion" href="#rows" unread={3} mentions={1} />
+        <NavItem icon={Lock} label="masters-final" href="#rows" current description="Privado" />
+        <NavItem icon={Hash} label="diseno" href="#rows" muted unread={9} mentions={2} />
+        <NavItem icon={Hash} label="archivo" href="#rows" muted />
+      </div>
+      <p className="text-small text-muted">
+        Read · unread (neutral count) · mention (ember count) · current and private · muted with mentions (quiet dot) · muted.
+      </p>
+    </Section>
+  )
+}
+
 // --- In context: the sidebar and a conversation ---------------------------
 
 const CHANNELS = [
-  { name: 'general', unread: 0, mention: false, private: false, active: false },
-  { name: 'produccion', unread: 3, mention: true, private: false, active: true },
-  { name: 'masters-final', unread: 12, mention: false, private: true, active: false },
-  { name: 'eventos', unread: 0, mention: false, private: false, active: false },
+  { name: 'general', unread: 0, mentions: 0, private: false, current: false },
+  { name: 'produccion', unread: 3, mentions: 1, private: false, current: true },
+  { name: 'masters-final', unread: 12, mentions: 0, private: true, current: false },
+  { name: 'eventos', unread: 0, mentions: 0, private: false, current: false },
 ]
 
 function Sample() {
@@ -402,28 +433,20 @@ function Sample() {
     <Section title="In context" note="The sidebar is forge black in both themes: purple marks where you are, ember marks what needs you.">
       <div className="flex min-h-96 flex-col overflow-hidden rounded-overlay border border-divider sm:flex-row">
         {/* The sidebar is a dark island in both themes. */}
-        <nav data-theme="dark" aria-label="Canales" className="flex shrink-0 flex-col gap-1 border-divider bg-surface p-2 text-text max-sm:border-b sm:w-52 sm:border-r">
+        <nav data-theme="dark" aria-label="Canales" className="flex shrink-0 flex-col gap-1 border-divider bg-shell p-2 text-text max-sm:border-b sm:w-52 sm:border-r">
           <Mark size="sm" className="px-2 py-2" />
           <ul className="flex flex-col">
             {CHANNELS.map((channel) => (
               <li key={channel.name}>
-                <a
+                <NavItem
+                  icon={channel.private ? Lock : Hash}
+                  label={channel.name}
                   href="#sample"
-                  aria-current={channel.active ? 'page' : undefined}
-                  className={
-                    'flex min-h-10 items-center gap-2 rounded-control px-2 text-small text-muted no-underline hover:bg-surface-hover hover:text-text ' +
-                    'aria-[current=page]:bg-surface-selected aria-[current=page]:text-text ' +
-                    (channel.unread ? 'font-semibold text-text' : '')
-                  }
-                >
-                  <Icon icon={channel.private ? Lock : Hash} size="sm" />
-                  <span className="min-w-0 flex-1 truncate">{channel.name}</span>
-                  {channel.mention ? (
-                    <Badge kind="count" tone="attention" count={1} label="1 mención" />
-                  ) : channel.unread ? (
-                    <Badge kind="count" tone="neutral" count={channel.unread} label={`${channel.unread} sin leer`} />
-                  ) : null}
-                </a>
+                  current={channel.current}
+                  unread={channel.unread}
+                  mentions={channel.mentions}
+                  description={channel.private ? 'Privado' : undefined}
+                />
               </li>
             ))}
           </ul>
@@ -448,10 +471,7 @@ function Sample() {
                 </p>
                 <p className="text-body">
                   Master listo,{' '}
-                  <span className="inline-flex items-center gap-0.5 rounded-control bg-attention px-1 font-medium text-on-attention">
-                    <Icon icon={AtSign} size="sm" />
-                    beto
-                  </span>{' '}
+                  <Mention username="beto" self />{' '}
                   revisa el minuto 2.
                 </p>
               </div>

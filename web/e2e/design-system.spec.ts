@@ -9,7 +9,8 @@ test('the theme choice applies at once, survives a reload, and paints first time
   await page.getByRole('radio', { name: 'Oscuro' }).click()
   await expect(html).toHaveAttribute('data-theme', 'dark')
   const background = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)
-  expect(background).toBe('rgb(11, 11, 13)')
+  // The dark page sits one step above forge black (#131316); the shell keeps #0B0B0D.
+  expect(background).toBe('rgb(19, 19, 22)')
 
   // The inline script sets the theme before any app code runs: read it at the first moment.
   await page.addInitScript(() => {
