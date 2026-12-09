@@ -274,6 +274,12 @@ export const es = {
   'nav.muted': 'Silenciado',
   'nav.mutedMentions': 'Tienes menciones aquí',
   'nav.private': 'Privado',
+  'notify.all': 'Todos los mensajes',
+  'notify.mentions': 'Solo menciones',
+  'notify.none': 'Silenciado',
+  'notify.button': 'Notificaciones: {level}',
+  'notify.heading': 'Notificarme de',
+  'notify.failed': 'No se pudieron cambiar las notificaciones.',
 
   'common.cancel': 'Cancelar',
   'common.close': 'Cerrar',

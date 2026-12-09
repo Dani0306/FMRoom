@@ -275,6 +275,12 @@ export const en: Dictionary = {
   'nav.muted': 'Muted',
   'nav.mutedMentions': 'You have mentions here',
   'nav.private': 'Private',
+  'notify.all': 'All messages',
+  'notify.mentions': 'Mentions only',
+  'notify.none': 'Muted',
+  'notify.button': 'Notifications: {level}',
+  'notify.heading': 'Notify me about',
+  'notify.failed': 'Could not change the notifications.',
 
   'common.cancel': 'Cancel',
   'common.close': 'Close',

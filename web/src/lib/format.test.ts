@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companyRoleLabel, pluralForm, profileStatusLabel } from './format.ts'
+import { companyRoleLabel, notifyLabel, pluralForm, profileStatusLabel } from './format.ts'
 import { es } from './i18n/es.ts'
 import { en } from './i18n/en.ts'
 
@@ -16,6 +16,14 @@ describe('pluralForm', () => {
 })
 
 describe('labels for fixed values', () => {
+  it.each([
+    ['all', 'Todos los mensajes', 'All messages'],
+    ['mentions', 'Solo menciones', 'Mentions only'],
+    ['none', 'Silenciado', 'Muted'],
+  ] as const)('notification level %s', (level, spanish, english) => {
+    expect(es[notifyLabel(level)]).toBe(spanish)
+    expect(en[notifyLabel(level)]).toBe(english)
+  })
   it.each([
     ['admin', 'Administrador', 'Admin'],
     ['member', 'Miembro', 'Member'],

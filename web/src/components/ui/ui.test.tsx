@@ -11,6 +11,7 @@ import { EmptyState } from './EmptyState.tsx'
 import { Field } from './Field.tsx'
 import { IconButton } from './IconButton.tsx'
 import { Input } from './Input.tsx'
+import { Menu } from './Menu.tsx'
 
 describe('Button', () => {
   it('presses', async () => {
@@ -134,6 +135,35 @@ describe('Dialog', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+})
+
+describe('Menu with choices', () => {
+  it('checks the current choice, names the group, and closes with the one chosen', async () => {
+    const onChange = vi.fn()
+    render(
+      <Menu
+        trigger={<IconButton icon={Search} label="Notificaciones" />}
+        choices={{
+          label: 'Notificarme de',
+          value: 'mentions',
+          options: [
+            { value: 'all', label: 'Todos los mensajes' },
+            { value: 'mentions', label: 'Solo menciones' },
+            { value: 'none', label: 'Silenciado' },
+          ],
+          onChange,
+        }}
+      />,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Notificaciones' }))
+    const group = await screen.findByRole('group', { name: 'Notificarme de' })
+    expect(group).toBeInTheDocument()
+    expect(screen.getByRole('menuitemradio', { name: 'Solo menciones' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('menuitemradio', { name: 'Silenciado' })).toHaveAttribute('aria-checked', 'false')
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Silenciado' }))
+    expect(onChange).toHaveBeenCalledWith('none')
+    await vi.waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
   })
 })
 

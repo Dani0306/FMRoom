@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 const rpc = vi.hoisted(() => vi.fn(async () => ({ data: '2026-12-09T10:05:00.000Z', error: null })))
 vi.mock('@/lib/supabase.ts', () => ({ supabase: { rpc } }))
-const { applyRead, myChannelsQuery, noteMessage, readThrough, unreadTotal } = await import('./queries.ts')
+const { applyNotify, applyRead, myChannelsQuery, noteMessage, readThrough, unreadTotal } = await import('./queries.ts')
 
 const row = (over: object = {}) => ({
   id: 'g',
@@ -80,5 +80,30 @@ describe('readThrough', () => {
     expect(read(query).unread_count).toBe(0)
     expect(await readThrough(query, 'g', '2026-12-09T10:05:00.000Z')).toBe(false)
     expect(rpc).toHaveBeenCalledOnce()
+  })
+})
+
+describe('notification levels (O3)', () => {
+  it('a new level changes that row only; the counts stay, hidden by the row when muted', () => {
+    const query = client([row({ unread_count: 4, mention_count: 1 }), row({ id: 'p', name: 'produccion' })])
+    applyNotify(query, 'g', 'none')
+    const [general, produccion] = query.getQueryData(myChannelsQuery.queryKey) as ReturnType<typeof row>[]
+    expect(general).toMatchObject({ notify: 'none', unread_count: 4, mention_count: 1 })
+    expect(produccion).toMatchObject({ notify: 'mentions' })
+  })
+
+  it('a muted conversation leaves the icon badge, and comes back when unmuted', () => {
+    const query = client([row({ unread_count: 4 }), row({ id: 'p', unread_count: 2 })])
+    applyNotify(query, 'g', 'none')
+    expect(unreadTotal(query.getQueryData(myChannelsQuery.queryKey))).toBe(2)
+    applyNotify(query, 'g', 'all')
+    expect(unreadTotal(query.getQueryData(myChannelsQuery.queryKey))).toBe(6)
+  })
+
+  it('an unknown conversation changes nothing', () => {
+    const query = client([row()])
+    const before = query.getQueryData(myChannelsQuery.queryKey)
+    applyNotify(query, 'nope', 'none')
+    expect(query.getQueryData(myChannelsQuery.queryKey)).toBe(before)
   })
 })

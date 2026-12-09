@@ -126,6 +126,22 @@ export async function setChannelRole(channelId: string, userId: string, role: 'a
   if (error) fail(error)
 }
 
+/**
+ * My notification level in a conversation (O3). Only my own row: the guard trigger refuses anyone
+ * else's, and the policy does not even show it to them. A row that did not change (I am no longer
+ * in it, or not active) is a refusal.
+ */
+export async function setNotify(channelId: string, myId: string, notify: 'all' | 'mentions' | 'none'): Promise<void> {
+  const { data, error } = await supabase
+    .from('channel_members')
+    .update({ notify })
+    .eq('channel_id', channelId)
+    .eq('user_id', myId)
+    .select('notify')
+  if (error) fail(error)
+  if (!data || data.length === 0) throw new ChannelActionFailed('refused')
+}
+
 export type ChannelChanges = { name: string; topic: string | null; kind: 'public' | 'private' }
 
 export async function updateChannel(channelId: string, changes: ChannelChanges): Promise<void> {

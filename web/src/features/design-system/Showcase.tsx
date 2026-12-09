@@ -3,7 +3,9 @@
 // for the developer and the owner reviewing it, not for the people of FMR, so they are not
 // in the dictionaries.
 import {
+  AtSign,
   Bell,
+  BellOff,
   Check,
   Copy,
   Ellipsis,
@@ -389,6 +391,7 @@ function Overlays() {
           ]}
         />
         <MenuFromCode />
+        <MenuChoicesDemo />
         <LightboxDemo />
         <Popover trigger={<Button variant="secondary">Popover</Button>} title="Notificaciones">
           <p className="text-small text-muted">Solo menciones en este canal.</p>
@@ -579,6 +582,27 @@ function MenuFromCode() {
         ]}
       />
     </>
+  )
+}
+
+/** One choice among a few, the current one checked (a conversation's notification level, O3). */
+function MenuChoicesDemo() {
+  const [level, setLevel] = useState('mentions')
+  const icons: Record<string, typeof Bell> = { all: Bell, mentions: AtSign, none: BellOff }
+  return (
+    <Menu
+      trigger={<IconButton icon={icons[level] ?? Bell} label="Notificaciones" variant="secondary" />}
+      choices={{
+        label: 'Notificarme de',
+        value: level,
+        options: [
+          { value: 'all', label: 'Todos los mensajes', icon: Bell },
+          { value: 'mentions', label: 'Solo menciones', icon: AtSign },
+          { value: 'none', label: 'Silenciado', icon: BellOff },
+        ],
+        onChange: setLevel,
+      }}
+    />
   )
 }
 

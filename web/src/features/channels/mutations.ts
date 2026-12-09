@@ -16,13 +16,14 @@ import {
   OpenDmFailed,
   removeFromChannel,
   setChannelRole,
+  setNotify,
   updateChannel,
   type ChannelChanges,
   type NewChannel,
   type OpenDmErrorKind,
 } from './api-writes.ts'
 import type { BrowseChannel, MyChannel } from './api.ts'
-import { browseQuery, myChannelsQuery } from './queries.ts'
+import { applyNotify, browseQuery, myChannelsQuery } from './queries.ts'
 
 // The channels mutations, loaded with what uses them, not with the app shell.
 
@@ -128,4 +129,30 @@ export function useOpenDm() {
   }
 
   return { open, pendingId: mutation.isPending ? (mutation.variables ?? null) : null }
+}
+
+export type NotifyLevel = 'all' | 'mentions' | 'none'
+
+/**
+ * My notification level in a conversation (O3): the sidebar takes it at once, the database
+ * stores it, my other devices hear `notify_changed`. A refusal puts the old level back. Run now
+ * or fail: a choice kept offline and replayed later could undo a newer one made elsewhere.
+ */
+export function useSetNotify(channelId: string, myId: string | null) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async (notify: NotifyLevel) => {
+      if (!myId) throw new ChannelActionFailed('refused')
+      await setNotify(channelId, myId, notify)
+    },
+    networkMode: 'always',
+    onMutate: (notify) => {
+      const before = client.getQueryData<MyChannel[]>(myChannelsQuery.queryKey)?.find((row) => row.id === channelId)?.notify
+      applyNotify(client, channelId, notify)
+      return { before }
+    },
+    onError: (_error, _notify, context) => {
+      if (context?.before) applyNotify(client, channelId, context.before)
+    },
+  })
 }

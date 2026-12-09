@@ -26,6 +26,10 @@ export function channelKindLabel(kind: 'public' | 'private'): Key {
   return kind === 'public' ? 'channel.kind.public' : 'channel.kind.private'
 }
 
+export function notifyLabel(level: 'all' | 'mentions' | 'none'): Key {
+  return level === 'all' ? 'notify.all' : level === 'mentions' ? 'notify.mentions' : 'notify.none'
+}
+
 // --- Times and days (M2) ---
 
 const timeFormats = new Map<Locale, Intl.DateTimeFormat>()

@@ -122,6 +122,25 @@ describe('ChannelHeader', () => {
     expect(screen.queryByText('Antiguo miembro')).not.toBeInTheDocument()
   })
 
+  it('has a bell that names the level and hands itself to the opener (O3)', async () => {
+    const onOpenNotify = vi.fn()
+    await withRouter(<ChannelHeader name="general" kind="public" topic={null} memberCount={3} notify="mentions" onOpenNotify={onOpenNotify} />)
+    const bell = screen.getByRole('button', { name: 'Notificaciones: Solo menciones' })
+    expect(bell).toHaveAttribute('aria-haspopup', 'menu')
+    await userEvent.click(bell)
+    expect(onOpenNotify).toHaveBeenCalledWith(bell)
+  })
+
+  it('has a bell in a direct message too', async () => {
+    await withRouter(<ChannelHeader name="Beto" kind="dm" topic={null} notify="none" onOpenNotify={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Notificaciones: Silenciado' })).toBeInTheDocument()
+  })
+
+  it('has no bell without a level (an archived channel)', async () => {
+    await withRouter(<ChannelHeader name="general" kind="public" topic={null} onOpenNotify={() => {}} />)
+    expect(screen.queryByRole('button', { name: /^Notificaciones/ })).not.toBeInTheDocument()
+  })
+
   it('marks a direct message with someone who left FMRoom', async () => {
     await withRouter(<ChannelHeader name="Beto" kind="dm" topic={null} personUsername="beto" personRemoved />)
     expect(screen.getByText('Antiguo miembro')).toBeInTheDocument()

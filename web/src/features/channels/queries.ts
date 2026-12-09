@@ -45,10 +45,16 @@ export function startChannelsLive(client: QueryClient, myId: string): () => void
     const read = payload as { channel_id?: unknown; last_read_at?: unknown }
     if (typeof read.channel_id === 'string' && typeof read.last_read_at === 'string') applyRead(client, read.channel_id, read.last_read_at)
   })
+  // A notification level I chose on another of my devices (O3).
+  const stopNotify = listen(`user:${myId}`, 'notify_changed', (payload) => {
+    const changed = payload as { channel_id?: unknown; notify?: unknown }
+    if (typeof changed.channel_id === 'string' && isNotifyLevel(changed.notify)) applyNotify(client, changed.channel_id, changed.notify)
+  })
   const stopResync = onResync(() => refresh(client))
   return () => {
     stopMembership()
     stopRead()
+    stopNotify()
     stopResync()
   }
 }
@@ -143,6 +149,19 @@ export function applyRead(client: QueryClient, channelId: string, lastReadAt: st
     }),
   )
   if (unsure) refresh(client)
+}
+
+const notifyLevels = ['all', 'mentions', 'none'] as const
+
+function isNotifyLevel(value: unknown): value is MyChannel['notify'] {
+  return typeof value === 'string' && (notifyLevels as readonly string[]).includes(value)
+}
+
+/** My level in one conversation changed, here or on another of my devices (O3): that row only. */
+export function applyNotify(client: QueryClient, channelId: string, notify: MyChannel['notify']): void {
+  client.setQueryData<MyChannel[]>(myChannelsQuery.queryKey, (list) =>
+    list?.map((channel) => (channel.id === channelId && channel.notify !== notify ? { ...channel, notify } : channel)),
+  )
 }
 
 /** The unread total for the app's icon: every conversation's, but those I muted (O3) or archived. */

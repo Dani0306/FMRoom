@@ -39,6 +39,8 @@ const loadMessageActions = () => import('@/features/messages/message-actions.tsx
 // A picture at full size (M6), on the first press of one.
 const Lightbox = lazy(() => import('@/components/ui/Lightbox.tsx').then((module) => ({ default: module.Lightbox })))
 const MessageActions = lazy(loadMessageActions)
+// The bell's choice of notification level (O3), loaded on its first press.
+const NotifyMenu = lazy(() => import('@/features/channels/notify-menu.tsx'))
 
 // The conversation pane: its header now, its messages in M2. Saves itself as the last channel
 // once it is known to be mine, here and not in `beforeLoad` (a hover preload runs that too).
@@ -97,6 +99,9 @@ function ChannelPage() {
   const [panel, setPanel] = useState<{ open: boolean; view: PanelView; loaded: boolean }>({ open: false, view: 'members', loaded: false })
   const membersButton = useRef<HTMLButtonElement>(null)
   const settingsButton = useRef<HTMLButtonElement>(null)
+  // The bell pressed, while its menu is open; `notifyLoaded` keeps the menu mounted once loaded.
+  const [notifyAnchor, setNotifyAnchor] = useState<HTMLButtonElement | null>(null)
+  const [notifyLoaded, setNotifyLoaded] = useState(false)
   // One callback for every row (memoized rows, budget 9); the name pressed gets the focus back.
   const [card, setCard] = useState<{ open: boolean; personId: string | null; key: number }>({ open: false, personId: null, key: 0 })
   const cardTrigger = useRef<HTMLElement | null>(null)
@@ -326,6 +331,11 @@ function ChannelPage() {
         onOpenSettings={canEdit ? () => openPanel('settings') : undefined}
         membersButtonRef={membersButton}
         settingsButtonRef={settingsButton}
+        notify={channel.archived_at === null ? channel.notify : undefined}
+        onOpenNotify={(bell) => {
+          setNotifyLoaded(true)
+          setNotifyAnchor(bell)
+        }}
       />
       {online ? null : (
         <p role="status" className="flex items-center gap-2 border-b border-divider bg-surface-soft px-4 py-1.5 text-small text-muted">
@@ -424,6 +434,18 @@ function ChannelPage() {
               setEditing({ message, text: message.body })
             }}
             onDelete={(message) => void remove(message)}
+          />
+        </Suspense>
+      ) : null}
+      {notifyLoaded ? (
+        <Suspense fallback={null}>
+          <NotifyMenu
+            key={`notify-${channel.id}`}
+            channelId={channel.id}
+            myId={me?.id ?? null}
+            level={channel.notify}
+            anchor={notifyAnchor}
+            onClose={() => setNotifyAnchor(null)}
           />
         </Suspense>
       ) : null}

@@ -7,7 +7,8 @@ import { Icon } from '@/components/ui/Icon.tsx'
 import { IconButton } from '@/components/ui/IconButton.tsx'
 import { IconLink } from '@/components/ui/IconLink.tsx'
 import type { Ref } from 'react'
-import { pluralForm } from '@/lib/format.ts'
+import { notifyLabel, pluralForm } from '@/lib/format.ts'
+import { notifyIcon } from '../notify-icons.ts'
 import { useLocale, useT } from '@/lib/i18n/index.ts'
 
 type ChannelHeaderProps = {
@@ -27,6 +28,9 @@ type ChannelHeaderProps = {
   onOpenSettings?: () => void
   membersButtonRef?: Ref<HTMLButtonElement>
   settingsButtonRef?: Ref<HTMLButtonElement>
+  /** My notification level here (O3), and the bell that opens the choice; left out when archived. */
+  notify?: 'all' | 'mentions' | 'none'
+  onOpenNotify?: (bell: HTMLButtonElement) => void
 }
 
 /** The conversation's top: on a phone a way back to the list; then what this channel is. */
@@ -42,6 +46,8 @@ export function ChannelHeader({
   onOpenSettings,
   membersButtonRef,
   settingsButtonRef,
+  notify,
+  onOpenNotify,
 }: ChannelHeaderProps) {
   const t = useT()
   const locale = useLocale()
@@ -82,6 +88,15 @@ export function ChannelHeader({
           <span className="tabular-nums md:hidden">{memberCount}</span>
           <span className="hidden md:inline">{t(`channel.members.${pluralForm(locale, memberCount)}`, { count: memberCount })}</span>
         </Button>
+      ) : null}
+      {notify && onOpenNotify ? (
+        <IconButton
+          icon={notifyIcon[notify]}
+          label={t('notify.button', { level: t(notifyLabel(notify)) })}
+          size="sm"
+          aria-haspopup="menu"
+          onClick={(event) => onOpenNotify(event.currentTarget)}
+        />
       ) : null}
       {kind !== 'dm' && onOpenSettings ? (
         <IconButton ref={settingsButtonRef} icon={Settings} label={t('channel.settings')} size="sm" onClick={onOpenSettings} />
