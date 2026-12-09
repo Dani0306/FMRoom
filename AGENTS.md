@@ -294,6 +294,8 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **Deferred constraint triggers never fire in a pgTAP test,** which ends in `rollback`. Force them with `set constraints all immediate`: wrap the bad case and that line in a `pg_temp` function and pass it to `throws_ok`, so the failure rolls back only itself.
 - **`realtime.send()` adds an `id` to a payload that has none** (a random one). Payloads that carry a row's id keep theirs.
 - **Reading a plan as an ordinary person:** `supabase db query` runs one statement, so pipe a file with `begin; set local role authenticated; select set_config('request.jwt.claims', …); explain analyze …; rollback;` into `docker exec -i supabase_db_fmroom psql -U postgres -d postgres`.
+- **A function's columns change only by dropping it.** `create or replace` keeps the return type, so adding a column to `my_channels()` (C4) meant `drop function` and `create function` in one migration, with its grants again. M1, O1 and O2 replace its body with the same columns.
+- **"What I am not in" is an anti-join on the server** (`not exists`, `browse_channels()`): PostgREST's filters cannot express it, and doing it in the browser would download every membership.
 - **A function's returned columns are typed non-null by the generator,** because Postgres keeps no `not null` for them. `features/channels/api.ts` marks the ones the SQL can leave empty (`MyChannel`); do the same for every `returns table` function.
 - **Policies run on every row a query touches.** A membership check that is not backed by an index makes every message page slow. Read the plan (`explain analyze`) as an ordinary person, not as the owner role, which skips the policies.
 
