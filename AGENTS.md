@@ -212,7 +212,7 @@ Build to these unless the user changes them.
 - **Profile** — `id`, `email`, `username`, `display_name`, `avatar_path`, `role` (`admin`, `member`), `status` (`invited`, `active`, `removed`), `locale` (`es`, `en`), `created_at`.
 - **Channel** — `id`, `kind` (`public`, `private`, `dm`), `name`, `topic`, `dm_key`, `created_by`, `created_at`, `archived_at`, `last_message_at`.
 - **Channel member** — `channel_id`, `user_id`, `role` (`admin`, `member`), `notify` (`all`, `mentions`, `none`), `last_read_at`, `joined_at`.
-- **Message** — `id`, `channel_id`, `author_id`, `body`, `reply_to_id`, `created_at`, `edited_at`, `deleted_at`, with `attachments[]` and `mentions[]` when the app holds it, and a send state (`sending`, `sent`, `failed`) that exists only in the browser.
+- **Message** — `id`, `channel_id`, `author_id`, `body`, `reply_to_id`, `created_at`, `edited_at`, `deleted_at`, with `attachments[]` and `mentions[]` when the app holds it, and a send state (`sending`, `sent`, `failed`) that exists only in the browser. Its words are searched through an expression index (O5), not a column.
 - **Attachment** — `id`, `message_id`, `channel_id`, `kind` (`image`, `file`, `voice`), `storage_path`, `thumb_path`, `file_name`, `mime_type`, `size_bytes`, `width`, `height`, `duration_ms`, `waveform`.
 - **Mention** — `message_id`, `channel_id`, `user_id`, `created_at` (the message's). Written by the database from the body.
 - **Task** — `id`, `channel_id`, `title`, `owner_id`, `due_date`, `status` (`todo`, `doing`, `done`), `source_message_id`, `created_by`, `created_at`, `updated_at`, `completed_at`.
@@ -408,6 +408,16 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **Small buttons are drawn at 36 px and touched at 44** (D1: an invisible `::before` with a negative inset). A test of touch targets measures the box plus that inset, never the drawn box alone.
 - **An archived channel's topic is not joined** (`topicsToJoin` leaves it out): a test that opens one must not wait for `joinedTopic('channel:…')`.
 - **The choice group in `Menu`** (`choices`) is Base UI's `RadioGroup` with `GroupLabel` and `RadioItem closeOnClick` (its default is to stay open), the current one marked with a check and `aria-checked`.
+
+**Search (O5)**
+
+- **A whole-row reference reads every column.** `channel_messages()` runs as the caller and passes `m` (the whole row) to `message_json()`; Postgres checks that as `select` on every column of `public.messages`, which grants columns one by one. A new column without a grant broke it for everyone ("permission denied for table messages"); with a grant it would be readable through the API. So the body's words are a GIN **expression index** on `to_tsvector('simple', private.fold(body))`, which `search()` repeats character for character. A future column on `messages` meets the same rule.
+- **Row-level security turns indexes off for operators that are not leakproof.** An index check runs before the policy, and a non-leakproof operator could reveal something about a row the policy hides, so Postgres will not use it: as an ordinary member, `@@` and `LIKE` read every message (290 ms at 50,000). `private.matching_messages()` and `private.matching_files()` (`security definer`, in `private`, not exposed) use the indexes with the read policy's own rule written out (active, and a member of the conversation) and return only ids; `search()`, run as the caller, reads those rows through the policies by id (equality on a uuid is leakproof). 2–30 ms at 50,000. Read the plan as a person, never as the owner: the owner bypasses the policies and the index looks fine.
+- **`private.fold()` is `unaccent` with its dictionary named** (`extensions.unaccent('extensions.unaccent'::regdictionary, …)`), so it may be declared `immutable`, which an index needs. The browser folds the same way (`features/search/match.ts`: NFD, marks dropped, lower case), and marks matches in the text as written, character by character.
+- **What people type never reaches `to_tsquery` as syntax:** `private.search_words()` splits on anything that is not a letter or a digit, and each word is quoted with `:*`. Quotes, `&`, `!`, `:*` and parentheses are separators (pgTAP proves none raises). LIKE patterns are built from the same words, so no `%` or `_` gets in.
+- **Search results are memory only** (`['search', …]` is in `NEVER_STORED`, `lib/query.ts`, with `['files', …]`).
+- **`loadThrough()` appends only below the message its request started from.** Two loads at once (a double press on a quote, or React running an effect twice in development) both appended the same pages, drawing a message twice (found in O5 by opening a result with `?at=`). The conversation page also handles each `at` once (a ref).
+- **The 50,000-message test loads in one statement as the owner with `set session_replication_role = replica`** (no triggers: no events, no pushes) and deletes its channel the same way. Every run writes and deletes that much: free disk fell about 2 GB over a few runs while Docker's disk image kept the space.
 
 **Push (O4)**
 
