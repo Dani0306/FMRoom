@@ -8,11 +8,18 @@
 import { withSupabase } from 'npm:@supabase/server@1.10.0'
 import { z } from 'npm:zod@4.6.7'
 import { importVapidKey, sendPush, type Vapid } from '../_shared/web-push.ts'
-import { pushText } from './text.ts'
+import { pushText, taskText } from './text.ts'
 
 const Body = z.object({ request: z.uuid() })
+const Recipient = z.object({ subscription_id: z.uuid(), endpoint: z.url(), p256dh: z.string(), auth: z.string(), locale: z.enum(['es', 'en']) })
 const Claim = z.union([
   z.object({ found: z.literal(false) }),
+  // A task given to someone (O6).
+  z.object({
+    found: z.literal(true),
+    task: z.object({ channel_id: z.uuid(), kind: z.enum(['public', 'private', 'dm']), channel_name: z.string().nullable(), actor_name: z.string(), title: z.string() }),
+    recipients: z.array(Recipient),
+  }),
   z.object({
     found: z.literal(true),
     message: z.object({
@@ -25,9 +32,7 @@ const Claim = z.union([
       files: z.number(),
       voice: z.number(),
     }),
-    recipients: z.array(
-      z.object({ subscription_id: z.uuid(), endpoint: z.url(), p256dh: z.string(), auth: z.string(), locale: z.enum(['es', 'en']) }),
-    ),
+    recipients: z.array(Recipient),
   }),
 ])
 
@@ -60,14 +65,17 @@ export default {
     const claim = Claim.safeParse(data)
     if (!claim.success || !claim.data.found) return json(404, { error: 'no_request' })
 
-    const { message, recipients } = claim.data
+    const claimed = claim.data
+    const { recipients } = claimed
+    // A message's notification shares its conversation's tag; a task's has its own, so it never
+    // replaces (or is replaced by) the conversation's messages.
+    const payloadFor =
+      'task' in claimed
+        ? (locale: 'es' | 'en') => ({ ...taskText(locale, claimed.task), channel_id: claimed.task.channel_id, tag: `task:${claimed.task.channel_id}` })
+        : (locale: 'es' | 'en') => ({ ...pushText(locale, claimed.message), channel_id: claimed.message.channel_id, tag: claimed.message.channel_id })
     const key = await keys.key
     const statuses = await Promise.allSettled(
-      recipients.map((recipient) => {
-        const { title, body } = pushText(recipient.locale, message)
-        const payload = { title, body, channel_id: message.channel_id, tag: message.channel_id }
-        return sendPush(recipient, payload, keys.vapid, key, { ttl: 3600, urgency: 'high' })
-      }),
+      recipients.map((recipient) => sendPush(recipient, payloadFor(recipient.locale), keys.vapid, key, { ttl: 3600, urgency: 'high' })),
     )
 
     // A subscription the push service says is gone (404, 410) is deleted; nothing is retried.

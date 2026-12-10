@@ -12,6 +12,8 @@ const es = {
   fileOther: 'Envió {count} archivos',
   voice: 'Envió una nota de voz',
   someone: 'Alguien',
+  taskIn: '{name} te asignó una tarea en #{channel}',
+  task: '{name} te asignó una tarea',
 }
 
 const en: Record<keyof typeof es, string> = {
@@ -22,6 +24,8 @@ const en: Record<keyof typeof es, string> = {
   fileOther: 'Sent {count} files',
   voice: 'Sent a voice note',
   someone: 'Someone',
+  taskIn: '{name} gave you a task in #{channel}',
+  task: '{name} gave you a task',
 }
 
 const dictionaries: Record<Locale, typeof es> = { es, en }
@@ -52,4 +56,19 @@ export function pushText(locale: Locale, message: PushMessage): { title: string;
     else if (message.files > 0) body = message.files === 1 ? words.fileOne : fill(words.fileOther, { count: message.files })
   }
   return { title, body }
+}
+
+export type PushTask = {
+  kind: 'public' | 'private' | 'dm'
+  channel_name: string | null
+  actor_name: string
+  title: string
+}
+
+/** A task given to the receiver (O6): who gave it and where, and the task's title. */
+export function taskText(locale: Locale, task: PushTask): { title: string; body: string } {
+  const words = dictionaries[locale] ?? es
+  const name = task.actor_name || words.someone
+  const title = task.kind === 'dm' || !task.channel_name ? fill(words.task, { name }) : fill(words.taskIn, { name, channel: task.channel_name })
+  return { title, body: task.title }
 }
