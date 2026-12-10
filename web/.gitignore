@@ -30,3 +30,6 @@ dist-ssr
 
 # TanStack Router plugin scratch files
 /.tanstack/
+
+# wrangler pages dev (P1): its local state
+.wrangler
