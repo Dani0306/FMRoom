@@ -215,7 +215,7 @@ Build to these unless the user changes them.
 - **Message** — `id`, `channel_id`, `author_id`, `body`, `reply_to_id`, `created_at`, `edited_at`, `deleted_at`, with `attachments[]` and `mentions[]` when the app holds it, and a send state (`sending`, `sent`, `failed`) that exists only in the browser. Its words are searched through an expression index (O5), not a column.
 - **Attachment** — `id`, `message_id`, `channel_id`, `kind` (`image`, `file`, `voice`), `storage_path`, `thumb_path`, `file_name`, `mime_type`, `size_bytes`, `width`, `height`, `duration_ms`, `waveform`.
 - **Mention** — `message_id`, `channel_id`, `user_id`, `created_at` (the message's). Written by the database from the body.
-- **Task** — `id`, `channel_id`, `title`, `owner_id`, `due_date`, `status` (`todo`, `doing`, `done`), `source_message_id`, `created_by`, `created_at`, `updated_at`, `completed_at`.
+- **Task** — `id` (made by the browser), `channel_id`, `title`, `owner_id`, `due_date` (a date, never a moment), `status` (`todo`, `doing`, `done`), `source_message_id`, `created_by`, `created_at`, `updated_at`, `completed_at` (the last four set by the database).
 - **Push subscription** — `id`, `user_id`, `endpoint` (a known push service's only), `p256dh`, `auth`, `user_agent`, `created_at`.
 - **Channel focus** — `user_id`, `channel_id`, `until` (the database's clock plus 45 s): the conversation a person has open and in focus, written by the app (O4).
 - **Functions** — `my_channels()`, `send_message()`, `mark_read()`, `open_dm()`, `search()`; for the secret key only: `remove_person()`, `claim_cleanup()`, `claim_push()`.
@@ -418,6 +418,17 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **Search results are memory only** (`['search', …]` is in `NEVER_STORED`, `lib/query.ts`, with `['files', …]`).
 - **`loadThrough()` appends only below the message its request started from.** Two loads at once (a double press on a quote, or React running an effect twice in development) both appended the same pages, drawing a message twice (found in O5 by opening a result with `?at=`). The conversation page also handles each `at` once (a ref).
 - **The 50,000-message test loads in one statement as the owner with `set session_replication_role = replica`** (no triggers: no events, no pushes) and deletes its channel the same way. Every run writes and deletes that much: free disk fell about 2 GB over a few runs while Docker's disk image kept the space.
+
+**Tasks (O6)**
+
+- **Inside a `security definer` function, `current_user` is its owner,** so it can never tell a request from the API: `private.stamp_task()` set `created_by` only "for the API" and never did, and every insert failed the policy's `created_by = me`. A trigger that decides by `current_user` runs as the caller (no `security definer`); give it the owner's rights only for what a member could not read.
+- **Who may delete is a rule per action:** select, insert and update for members where they may write (`private.can_write()`, so never in an archived conversation); delete for the creator or `private.is_channel_admin()` (which covers company admins, while `can_write` requires membership: "a company admin only as a member"). In a direct message there are no admins: only the creator deletes.
+- **A push has one subject:** `private.push_requests` holds a `message_id` or a `task_id` (with the `actor_id` who gave it), checked by `num_nonnulls(…) = 1`; `claim_push()` returns `{ message }` or `{ task }`. A task's notification has its own tag (`task:<channel>`), so it never replaces the conversation's messages.
+- **A due date is a `date`, compared with today in the person's zone** (`localDate()`, `dueLabel()`, `isOverdue()` in `lib/format.ts`): Postgres' `current_date` is UTC on Supabase, so "overdue" is decided in the browser. Unit tests set `process.env.TZ = 'America/Bogota'` and try 23:30 (already tomorrow in UTC) and 00:30. End-to-end tests run their browsers with `timezoneId` at the real time: faking the page's clock hours away makes supabase-js take its token for expired.
+- **A feature's panel inside another's sheet comes as a slot:** the conversation page passes the lazily loaded `TaskPanel` to `ChannelPanel` as `tasks`, so channels never import the tasks feature's files.
+- **A sheet closed to go somewhere else leaves the focus alone** (`returnFocus` false): "Ver mensaje" closed the panel and opened the message, and the sheet then gave the focus back to the Tareas button.
+- **Every word in the Spanish dictionary is first-screen code,** even one only a lazy tab shows: O6's 34 words were about half of its +2 kB.
+- **The 50,000-message search test is `@slow`** (`npm run e2e:slow`): it wrote and deleted 100,000 rows per pair of full runs. Docker's disk image (`Docker.raw`) is a sparse file: its size on paper (245 GB) is not its use (`du`, 9 GB); free disk is what to watch.
 
 **Push (O4)**
 
