@@ -244,6 +244,11 @@ isOneToOne: false
 "remove_person":
 { Args: { "p_user_id": string }; Returns: undefined
                            },
+"search":
+{ Args: { "p_before_created_at"?: string,"p_before_id"?: string,"p_channel_id"?: string,"p_kind"?: Database["public"]['Enums']["search_kind"],"p_query": string }; Returns: {
+              "author_id": string,"body": string,"channel_id": string,"created_at": string,"file_id": string,"file_kind": Database["public"]['Enums']["attachment_kind"],"file_name": string,"message_id": string,"mime_type": string,"size_bytes": number
+            }[]
+                           },
 "send_message":
 { Args: { "p_attachments"?: Json,"p_body": string,"p_channel_id": string,"p_id": string,"p_reply_to_id"?: string }; Returns: Json
                            },
@@ -255,7 +260,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "attachment_kind": "image"|"file"|"voice","channel_kind": "public"|"private"|"dm","channel_role": "admin"|"member","company_role": "admin"|"member","notify_level": "all"|"mentions"|"none","profile_locale": "es"|"en","profile_status": "invited"|"active"|"removed"
+            "attachment_kind": "image"|"file"|"voice","channel_kind": "public"|"private"|"dm","channel_role": "admin"|"member","company_role": "admin"|"member","notify_level": "all"|"mentions"|"none","profile_locale": "es"|"en","profile_status": "invited"|"active"|"removed","search_kind": "messages"|"files"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -371,7 +376,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "attachment_kind": ["image", "file", "voice"],"channel_kind": ["public", "private", "dm"],"channel_role": ["admin", "member"],"company_role": ["admin", "member"],"notify_level": ["all", "mentions", "none"],"profile_locale": ["es", "en"],"profile_status": ["invited", "active", "removed"]
+            "attachment_kind": ["image", "file", "voice"],"channel_kind": ["public", "private", "dm"],"channel_role": ["admin", "member"],"company_role": ["admin", "member"],"notify_level": ["all", "mentions", "none"],"profile_locale": ["es", "en"],"profile_status": ["invited", "active", "removed"],"search_kind": ["messages", "files"]
           }
         }
 } as const

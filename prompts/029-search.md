@@ -45,8 +45,8 @@ Find any message or file I can read:
 
 ## Decisions and assumptions
 
-- **`messages.search`:**
-  - a stored generated column, `to_tsvector('simple', private.fold(body))`, with a GIN index;
+- **The body's words are indexed, with no column** (found while building: `public.messages` grants `select` column by column, and `channel_messages()`, run as the caller, passes the whole row `m`, which Postgres checks as reading every column; a new `search` column without a grant made it fail with "permission denied", and with a grant it would be readable through the API):
+  - a GIN expression index on `to_tsvector('simple', private.fold(body))`, which `search()` repeats exactly;
   - `private.fold(text)` is `lower(unaccent('extensions.unaccent', text))`, declared immutable;
   - a deleted message's emptied body leaves an empty vector, so it is never found.
 - **The query is built in SQL from the words typed:**
