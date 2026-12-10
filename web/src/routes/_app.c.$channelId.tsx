@@ -113,6 +113,8 @@ function ChannelPage() {
   const tasksButton = useRef<HTMLButtonElement>(null)
   // A task from a message (O6): the Tareas tab opens with the form filled in.
   const [taskDraft, setTaskDraft] = useState<TaskDraft | null>(null)
+  // Closed to go to a task's message: the message takes the focus, not the button that opened the panel.
+  const [toMessage, setToMessage] = useState(false)
   const membersButton = useRef<HTMLButtonElement>(null)
   const settingsButton = useRef<HTMLButtonElement>(null)
   // The bell pressed, while its menu is open; `notifyLoaded` keeps the menu mounted once loaded.
@@ -292,7 +294,10 @@ function ChannelPage() {
   const person = channel.kind === 'dm' ? directory?.find((item) => item.id === channel.dm_user_id) : undefined
   const channelName = channel.kind === 'dm' ? (person?.display_name ?? '') : (channel.name ?? '')
   const canEdit = channel.kind !== 'dm' && (channel.role === 'admin' || (me?.role === 'admin' && me.status === 'active'))
-  const openPanel = (view: PanelView) => setPanel({ open: true, view, loaded: true })
+  const openPanel = (view: PanelView) => {
+    setToMessage(false)
+    setPanel({ open: true, view, loaded: true })
+  }
   const shown = mergeForDisplay(conversation.data, outbox, channel.id)
   const actionMessage = actionsFor ? shown.find((message) => message.id === actionsFor.id) : undefined
   const actions = actionMessage
@@ -447,7 +452,7 @@ function ChannelPage() {
             view={panel.view}
             onOpenChange={(open) => setPanel((state) => ({ ...state, open }))}
             onViewChange={(view) => setPanel((state) => ({ ...state, view }))}
-            returnFocus={panel.view === 'settings' ? settingsButton : panel.view === 'tasks' ? tasksButton : membersButton}
+            returnFocus={toMessage ? false : panel.view === 'settings' ? settingsButton : panel.view === 'tasks' ? tasksButton : membersButton}
             title={channelName}
             tasks={
               <Suspense fallback={null}>
@@ -456,6 +461,7 @@ function ChannelPage() {
                   channel={channel}
                   draft={taskDraft}
                   onOpenMessage={(messageId) => {
+                    setToMessage(true)
                     setPanel((state) => ({ ...state, open: false }))
                     void openQuote(messageId)
                   }}

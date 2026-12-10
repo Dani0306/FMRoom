@@ -49,7 +49,8 @@ export default function ChannelPanel({
   view: PanelView
   onOpenChange: (open: boolean) => void
   onViewChange: (view: PanelView) => void
-  returnFocus: RefObject<HTMLElement | null>
+  /** Where the focus goes as it closes; false to leave it (the page moves it, as to a task's message). */
+  returnFocus: RefObject<HTMLElement | null> | false
 }) {
   const t = useT()
   const locale = useLocale()
