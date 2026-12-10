@@ -526,4 +526,45 @@
       // "format_options": "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}",
     }
   }
+  ,
+  // P1: the cloud project. Applied only when a command targets the project named by
+  // `project_id` (supabase config push, supabase db push); every local command ignores it.
+  // RESEND_API_KEY and FMROOM_CLOUD_URL come from the git-ignored .env at the project's root
+  // (see README); nothing secret is written here.
+  "remotes": {
+    "production": {
+      // Your project's ref (Settings → General), not a secret: replace this placeholder once.
+      "project_id": "replacewithyourrefxx",
+      "auth": {
+        "site_url": "https://room.forestmediarecords.com",
+        "additional_redirect_urls": [
+          "https://room.forestmediarecords.com",
+          "https://room.forestmediarecords.com/login",
+          "https://room.forestmediarecords.com/accept-invite",
+          "https://room.forestmediarecords.com/reset-password"
+        ],
+        // Resend (my choice in 031), from FMR's domain; 30 emails an hour.
+        "rate_limit": {
+          "email_sent": 30
+        },
+        "email": {
+          "smtp": {
+            "enabled": true,
+            "host": "smtp.resend.com",
+            "port": 465,
+            "user": "resend",
+            "pass": "env(RESEND_API_KEY)",
+            "admin_email": "no-reply@forestmediarecords.com",
+            "sender_name": "FMRoom"
+          }
+        }
+      },
+      // The address the database calls its own functions at (M6, O4): the project's own.
+      "db": {
+        "vault": {
+          "project_url": "env(FMROOM_CLOUD_URL)"
+        }
+      }
+    }
+  }
 }

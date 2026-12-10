@@ -6,3 +6,6 @@ node_modules/
 
 # Edge Function secrets for the local stack (O4: the VAPID private key). Never committed.
 supabase/functions/.env
+
+# The cloud deploy's values for the Supabase CLI (P1: RESEND_API_KEY, FMROOM_CLOUD_URL). Never committed.
+/.env
