@@ -3,7 +3,7 @@ import type { Message } from './api.ts'
 // What may be done to a message, decided in one place. A courtesy only: the database decides
 // (M1's guard, M4's policy).
 
-export type MessageAction = 'reply' | 'copy' | 'edit' | 'delete'
+export type MessageAction = 'reply' | 'task' | 'copy' | 'edit' | 'delete'
 
 export type ActionContext = {
   myId: string | null
@@ -19,7 +19,8 @@ export type ActionContext = {
 export function messageActions(message: Message & { state?: 'sending' | 'failed' }, context: ActionContext): MessageAction[] {
   if (message.state || message.deleted_at) return []
   const mine = message.author_id !== null && message.author_id === context.myId
-  const actions: MessageAction[] = context.canWrite && !context.readOnly ? ['reply', 'copy'] : ['copy']
+  // Crear tarea (O6) beside Responder, where I may write.
+  const actions: MessageAction[] = context.canWrite && !context.readOnly ? ['reply', 'task', 'copy'] : ['copy']
   if (context.readOnly) return actions
   if (mine) actions.push('edit')
   if (mine || context.canModerate) actions.push('delete')

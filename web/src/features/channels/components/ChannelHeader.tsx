@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, Hash, Lock, Settings, Users } from 'lucide-react'
+import { ArrowLeft, Hash, ListTodo, Lock, Settings, Users } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar.tsx'
 import { Badge } from '@/components/ui/Badge.tsx'
 import { Button } from '@/components/ui/Button.tsx'
@@ -31,6 +31,9 @@ type ChannelHeaderProps = {
   /** My notification level here (O3), and the bell that opens the choice; left out when archived. */
   notify?: 'all' | 'mentions' | 'none'
   onOpenNotify?: (bell: HTMLButtonElement) => void
+  /** The conversation's tasks (O6): the panel on its Tareas tab. */
+  onOpenTasks?: () => void
+  tasksButtonRef?: Ref<HTMLButtonElement>
 }
 
 /** The conversation's top: on a phone a way back to the list; then what this channel is. */
@@ -48,6 +51,8 @@ export function ChannelHeader({
   settingsButtonRef,
   notify,
   onOpenNotify,
+  onOpenTasks,
+  tasksButtonRef,
 }: ChannelHeaderProps) {
   const t = useT()
   const locale = useLocale()
@@ -89,6 +94,7 @@ export function ChannelHeader({
           <span className="hidden md:inline">{t(`channel.members.${pluralForm(locale, memberCount)}`, { count: memberCount })}</span>
         </Button>
       ) : null}
+      {onOpenTasks ? <IconButton ref={tasksButtonRef} icon={ListTodo} label={t('page.tasks')} size="sm" onClick={onOpenTasks} /> : null}
       {notify && onOpenNotify ? (
         <IconButton
           icon={notifyIcon[notify]}

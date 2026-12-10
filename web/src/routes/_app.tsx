@@ -10,6 +10,7 @@ import { resendFailed } from '@/features/messages/mutations.ts'
 import { startMessagesResync, useMessageTopics, useRestoreOutbox } from '@/features/messages/queries.ts'
 import { avatarUrl, startMembersLive, useDirectory, useMyProfile } from '@/features/members/queries.ts'
 import { useOpenFromWorker } from '@/features/notifications/open-from-worker.ts'
+import { useTaskTopics } from '@/features/tasks/queries.ts'
 import { setBadge } from '@/lib/badge.ts'
 import { cx } from '@/lib/cx.ts'
 import { currentLocale, setLocale } from '@/lib/i18n/index.ts'
@@ -47,6 +48,8 @@ function AppShell() {
   // New and changed messages on the same topics (at most 90, C2); unsent messages from before a
   // reload are shown as not sent, and sent again when the connection comes back.
   useMessageTopics(client, channels ? topicsToJoin(channels) : [], active, myId)
+  // Task changes on the same topics (O6): the conversations' task lists and mine stay current.
+  useTaskTopics(client, channels ? topicsToJoin(channels) : [], active, myId)
   useRestoreOutbox(client)
   // A pressed notification opens its conversation here; a device with notifications on keeps them (O4).
   useOpenFromWorker(myId)

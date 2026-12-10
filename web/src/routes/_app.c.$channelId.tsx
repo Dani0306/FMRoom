@@ -7,6 +7,7 @@ import { showToast } from '@/components/ui/toast-manager.ts'
 import { InlineAlert } from '@/components/ui/InlineAlert.tsx'
 import { Skeleton } from '@/components/ui/Skeleton.tsx'
 import type { PanelView } from '@/features/channels/channel-panel.tsx'
+import type { TaskDraft } from '@/features/tasks/task-panel.tsx'
 import { ChannelHeader } from '@/features/channels/components/ChannelHeader.tsx'
 import { readThrough, useChannelMembers, useMyChannels } from '@/features/channels/queries.ts'
 import { avatarUrl, useDirectory, useMyProfile } from '@/features/members/queries.ts'
@@ -40,6 +41,8 @@ export const Route = createFileRoute('/_app/c/$channelId')({
 
 // The member panel and channel settings load the first time a header button is pressed.
 const ChannelPanel = lazy(() => import('@/features/channels/channel-panel.tsx'))
+// The Tareas tab's content (O6), loaded with it.
+const TaskPanel = lazy(() => import('@/features/tasks/task-panel.tsx'))
 // A person's card (their name on a message), likewise on the first press (M3).
 const PersonCardOpener = lazy(() => import('@/features/channels/person-card.tsx'))
 // A message's actions (one menu for the conversation) and the question before deleting (M4).
@@ -107,6 +110,9 @@ function ChannelPage() {
   const someone = useMemo<Author>(() => ({ name: t('messages.someone'), avatarUrl: null, former: false }), [t])
   const authorOf = useCallback((id: string | null): Author => (id ? authors.get(id) : undefined) ?? someone, [authors, someone])
   const [panel, setPanel] = useState<{ open: boolean; view: PanelView; loaded: boolean }>({ open: false, view: 'members', loaded: false })
+  const tasksButton = useRef<HTMLButtonElement>(null)
+  // A task from a message (O6): the Tareas tab opens with the form filled in.
+  const [taskDraft, setTaskDraft] = useState<TaskDraft | null>(null)
   const membersButton = useRef<HTMLButtonElement>(null)
   const settingsButton = useRef<HTMLButtonElement>(null)
   // The bell pressed, while its menu is open; `notifyLoaded` keeps the menu mounted once loaded.
@@ -353,6 +359,11 @@ function ChannelPage() {
         memberCount={channel.member_count}
         onOpenMembers={() => openPanel('members')}
         onOpenSettings={canEdit ? () => openPanel('settings') : undefined}
+        onOpenTasks={() => {
+          setTaskDraft(null)
+          openPanel('tasks')
+        }}
+        tasksButtonRef={tasksButton}
         membersButtonRef={membersButton}
         settingsButtonRef={settingsButton}
         notify={channel.archived_at === null ? channel.notify : undefined}
@@ -436,7 +447,21 @@ function ChannelPage() {
             view={panel.view}
             onOpenChange={(open) => setPanel((state) => ({ ...state, open }))}
             onViewChange={(view) => setPanel((state) => ({ ...state, view }))}
-            returnFocus={panel.view === 'settings' ? settingsButton : membersButton}
+            returnFocus={panel.view === 'settings' ? settingsButton : panel.view === 'tasks' ? tasksButton : membersButton}
+            title={channelName}
+            tasks={
+              <Suspense fallback={null}>
+                <TaskPanel
+                  key={`tasks-${channel.id}`}
+                  channel={channel}
+                  draft={taskDraft}
+                  onOpenMessage={(messageId) => {
+                    setPanel((state) => ({ ...state, open: false }))
+                    void openQuote(messageId)
+                  }}
+                />
+              </Suspense>
+            }
           />
         </Suspense>
       ) : null}
@@ -449,6 +474,10 @@ function ChannelPage() {
             actions={actions}
             onClose={() => setActionsFor(null)}
             onCopy={(message) => void navigator.clipboard?.writeText(message.body).then(() => showToast({ title: t('messages.copied') }))}
+            onTask={(message) => {
+              setTaskDraft({ key: Date.now(), body: message.body, sourceMessageId: message.id })
+              openPanel('tasks')
+            }}
             onReply={(message) => {
               setEditing(null)
               setReplying({ quote: quoteOf(message), name: authorOf(message.author_id).name })

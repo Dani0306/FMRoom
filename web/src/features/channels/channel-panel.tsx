@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router'
-import { useState, type RefObject } from 'react'
+import { useState, type ReactNode, type RefObject } from 'react'
 import { Sheet } from '@/components/ui/Sheet.tsx'
 import { Tabs } from '@/components/ui/Tabs.tsx'
 import { showToast } from '@/components/ui/toast-manager.ts'
@@ -15,7 +15,7 @@ import { channelRights, countAdmins, sortMembers, type MemberRow } from './membe
 import { ChannelActionFailed, openDmError, useChannelActions, useOpenDm, type ChannelActionErrorKind } from './mutations.ts'
 import { useChannelMembers } from './queries.ts'
 
-export type PanelView = 'members' | 'settings'
+export type PanelView = 'members' | 'tasks' | 'settings'
 
 const actionError: Record<ChannelActionErrorKind, Key> = {
   last_admin: 'members.error.last_admin',
@@ -27,8 +27,9 @@ const actionError: Record<ChannelActionErrorKind, Key> = {
 const errorKey = (error: unknown): Key => actionError[error instanceof ChannelActionFailed ? error.kind : 'unknown']
 
 /**
- * The channel's side panel: Miembros, and Ajustes for those who may change it. Loaded the first
- * time a header button is pressed, so none of it is in the first screen.
+ * The channel's side panel: Miembros, Tareas (O6), and Ajustes for those who may change it; a
+ * direct message has only its Tareas. Loaded the first time a header button is pressed, so none of
+ * it is in the first screen. The tasks come from the page (another feature's panel), as a slot.
  */
 export default function ChannelPanel({
   channel,
@@ -37,8 +38,13 @@ export default function ChannelPanel({
   onOpenChange,
   onViewChange,
   returnFocus,
+  title,
+  tasks,
 }: {
   channel: MyChannel
+  /** The sheet's title: the channel's name, or the other person's for a direct message. */
+  title: string
+  tasks: ReactNode
   open: boolean
   view: PanelView
   onOpenChange: (open: boolean) => void
@@ -123,42 +129,37 @@ export default function ChannelPanel({
     />
   )
 
+  const settingsView = (
+    <ChannelSettingsForm
+      name={channel.name ?? ''}
+      topic={channel.topic}
+      kind={kind === 'private' ? 'private' : 'public'}
+      archived={channel.archived_at !== null}
+      checkName={isChannelNameAvailable}
+      onSave={async (values) => {
+        try {
+          await actions.update.mutateAsync(values)
+          return null
+        } catch (error) {
+          return error instanceof ChannelActionFailed ? error.kind : 'unknown'
+        }
+      }}
+      onArchive={() => setArchiving(true)}
+    />
+  )
+  const views = [
+    ...(kind === 'dm' ? [] : [{ value: 'members', label: t('members.title'), content: membersView }]),
+    { value: 'tasks', label: t('page.tasks'), content: tasks },
+    ...(rights.canEdit ? [{ value: 'settings', label: t('page.settings'), content: settingsView }] : []),
+  ]
+
   return (
     <>
-      <Sheet open={open} onOpenChange={onOpenChange} title={channel.name ?? ''} finalFocus={returnFocus}>
-        {rights.canEdit ? (
-          <Tabs
-            label={t('channel.settings')}
-            value={view}
-            onValueChange={(next) => onViewChange(next as PanelView)}
-            items={[
-              { value: 'members', label: t('members.title'), content: membersView },
-              {
-                value: 'settings',
-                label: t('page.settings'),
-                content: (
-                  <ChannelSettingsForm
-                    name={channel.name ?? ''}
-                    topic={channel.topic}
-                    kind={kind === 'private' ? 'private' : 'public'}
-                    archived={channel.archived_at !== null}
-                    checkName={isChannelNameAvailable}
-                    onSave={async (values) => {
-                      try {
-                        await actions.update.mutateAsync(values)
-                        return null
-                      } catch (error) {
-                        return error instanceof ChannelActionFailed ? error.kind : 'unknown'
-                      }
-                    }}
-                    onArchive={() => setArchiving(true)}
-                  />
-                ),
-              },
-            ]}
-          />
+      <Sheet open={open} onOpenChange={onOpenChange} title={title} finalFocus={returnFocus}>
+        {views.length > 1 ? (
+          <Tabs label={t('channel.settings')} value={view} onValueChange={(next) => onViewChange(next as PanelView)} items={views} />
         ) : (
-          membersView
+          views[0]?.content
         )}
       </Sheet>
       <ArchiveDialog

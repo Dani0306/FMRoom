@@ -30,6 +30,47 @@ export function notifyLabel(level: 'all' | 'mentions' | 'none'): Key {
   return level === 'all' ? 'notify.all' : level === 'mentions' ? 'notify.mentions' : 'notify.none'
 }
 
+export function taskStatusLabel(status: 'todo' | 'doing' | 'done'): Key {
+  return status === 'todo' ? 'task.status.todo' : status === 'doing' ? 'task.status.doing' : 'task.status.done'
+}
+
+// --- Due dates (O6): a date with no time, never a moment ---
+
+/** Today's date where the person is (the device's own clock and zone), as YYYY-MM-DD. */
+export function localDate(now: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+/** The day after a YYYY-MM-DD date, worked out on its parts (no zone involved). */
+function nextDay(date: string): string {
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number]
+  const next = new Date(Date.UTC(year, month - 1, day + 1))
+  return next.toISOString().slice(0, 10)
+}
+
+/** Overdue: due before today, and not done. YYYY-MM-DD strings compare as dates. */
+export function isOverdue(due: string | null, status: 'todo' | 'doing' | 'done', now: Date): boolean {
+  return due !== null && status !== 'done' && due < localDate(now)
+}
+
+/**
+ * How a due date reads: "Hoy", "Mañana", or the date (with its year when not this year). Built
+ * from the date's own parts: `new Date('2026-12-09')` would be midnight UTC, which in Medellín is
+ * still the 8th.
+ */
+export function dueLabel(due: string, now: Date, locale: Locale): { relative: 'today' | 'tomorrow' } | { text: string } {
+  const today = localDate(now)
+  if (due === today) return { relative: 'today' }
+  if (due === nextDay(today)) return { relative: 'tomorrow' }
+  const [year, month, day] = due.split('-').map(Number) as [number, number, number]
+  const sameYear = year === now.getFullYear()
+  const text = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, month - 1, day)),
+  )
+  return { text }
+}
+
 // --- Times and days (M2) ---
 
 const timeFormats = new Map<Locale, Intl.DateTimeFormat>()

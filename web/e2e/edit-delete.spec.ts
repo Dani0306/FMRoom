@@ -66,13 +66,13 @@ test('M4: an edit and a delete reach the other browser within a second; a member
 
   // On Ana's message Beto, a member, may only copy it.
   const menu = await actionsOf(betoPage, hers)
-  await expect(menu.getByRole('menuitem')).toHaveText(['Responder', 'Copiar texto'])
+  await expect(menu.getByRole('menuitem')).toHaveText(['Responder', 'Crear tarea', 'Copiar texto'])
   await betoPage.keyboard.press('Escape')
   await expect(row(betoPage, hers).getByRole('button', { name: 'Acciones del mensaje' })).toBeFocused()
 
   // Ana, the channel's admin, deletes Beto's message but cannot edit it.
   const adminMenu = await actionsOf(anaPage, edited)
-  await expect(adminMenu.getByRole('menuitem')).toHaveText(['Responder', 'Copiar texto', 'Eliminar'])
+  await expect(adminMenu.getByRole('menuitem')).toHaveText(['Responder', 'Crear tarea', 'Copiar texto', 'Eliminar'])
   await adminMenu.getByRole('menuitem', { name: 'Eliminar' }).click()
   await anaPage.getByRole('dialog', { name: '¿Eliminar este mensaje?' }).getByRole('button', { name: 'Eliminar' }).click()
   await expect(log(betoPage).getByText(edited)).toHaveCount(0, { timeout: 1000 })
@@ -143,7 +143,7 @@ test('on a phone a long press opens the same actions, and Editar works there', a
   await page.waitForTimeout(1200)
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   const menu = page.getByRole('menu')
-  await expect(menu.getByRole('menuitem')).toHaveText(['Responder', 'Copiar texto', 'Editar', 'Eliminar'])
+  await expect(menu.getByRole('menuitem')).toHaveText(['Responder', 'Crear tarea', 'Copiar texto', 'Editar', 'Eliminar'])
   await page.screenshot({ path: test.info().outputPath('long-press-360.png') })
   await menu.getByRole('menuitem', { name: 'Editar' }).tap()
   await composer(page).fill(`${text} bien`)
