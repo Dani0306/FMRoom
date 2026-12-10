@@ -39,7 +39,11 @@ export async function loadThrough(client: QueryClient, channelId: string, messag
   if (!oldest) return 'missing'
   const rows = await getThrough(channelId, { created_at: oldest.created_at, id: oldest.id }, messageId)
   if (rows.length === 0) return 'missing'
-  client.setQueryData<InfinitePages>(key, (current) => (current ? withOlderPages(current, rows, PAGE_SIZE) : current))
+  // Appended only below the message the request started from: if another load (a second press,
+  // or React running an effect twice) got there first, these rows are already in (O5 found it).
+  client.setQueryData<InfinitePages>(key, (current) =>
+    current && current.pages.at(-1)?.at(-1)?.id === oldest.id ? withOlderPages(current, rows, PAGE_SIZE) : current,
+  )
   return rows.some((row) => row.id === messageId) ? 'here' : 'tooFar'
 }
 

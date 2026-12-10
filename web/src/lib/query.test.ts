@@ -8,7 +8,7 @@ vi.mock('idb-keyval', () => ({
   del: async (key: string) => void store.delete(key),
 }))
 
-const { clearLocalData, decideOwner, queryClient } = await import('./query.ts')
+const { clearLocalData, decideOwner, keepNewestPages, queryClient } = await import('./query.ts')
 const { getLastChannel, setLastChannel } = await import('./last-channel.ts')
 
 const ANA = '11111111-1111-4111-8111-111111111111'
@@ -55,5 +55,24 @@ describe('clearLocalData', () => {
     expect(queryClient.getQueryData(['probe'])).toBeUndefined()
     expect(store.has('fmroom:query-cache')).toBe(false)
     expect(getLastChannel()).toBeNull()
+  })
+})
+
+describe('what is written to the device', () => {
+  const query = (queryKey: unknown[], data: unknown) => ({ queryKey, queryHash: JSON.stringify(queryKey), state: { data } })
+  const persisted = (queries: ReturnType<typeof query>[]) =>
+    ({ buster: 'v3', timestamp: 0, clientState: { mutations: [], queries } }) as unknown as Parameters<typeof keepNewestPages>[0]
+
+  it("a conversation's newest page only; never file addresses (M6) or search results (O5)", () => {
+    const kept = keepNewestPages(
+      persisted([
+        query(['messages', 'general'], { pages: [['new'], ['old']], pageParams: [null, 'cursor'] }),
+        query(['files', 'general'], { a: 'https://signed' }),
+        query(['search', 'messages', 'cancion', null], { pages: [['hit']], pageParams: [null] }),
+        query(['channels', 'mine'], [{ id: 'general' }]),
+      ]),
+    )
+    expect(kept.clientState.queries.map((item) => item.queryKey[0])).toEqual(['messages', 'channels'])
+    expect(kept.clientState.queries[0]!.state.data).toEqual({ pages: [['new']], pageParams: [null] })
   })
 })

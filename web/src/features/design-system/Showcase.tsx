@@ -43,6 +43,7 @@ import { InlineAlert } from '@/components/ui/InlineAlert.tsx'
 import { Mark } from '@/components/ui/Mark.tsx'
 import { Mention } from '@/components/ui/Mention.tsx'
 import { Lightbox } from '@/components/ui/Lightbox.tsx'
+import { Highlight } from '@/components/ui/Highlight.tsx'
 import { Menu } from '@/components/ui/Menu.tsx'
 import { NavItem } from '@/components/ui/NavItem.tsx'
 import { Popover } from '@/components/ui/Popover.tsx'
@@ -331,6 +332,18 @@ function Display() {
       <Row label="Mentions: anyone's is a quiet tint; yours is ember, because it asks for you">
         <p className="text-body">
           <Mention username="caro" /> y <Mention username="beto" self /> revisen el minuto 2.
+        </p>
+      </Row>
+      <Row label="Highlight: what a search matched, a tint and a heavier weight (O5)">
+        <p className="text-body">
+          <Highlight
+            parts={[
+              { text: 'La ', match: false },
+              { text: 'canc', match: true },
+              { text: 'ión nueva está lista para el ', match: false },
+              { text: 'master', match: true },
+            ]}
+          />
         </p>
       </Row>
       <Row label="Avatars: picture or initials, space reserved">

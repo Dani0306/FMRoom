@@ -30,6 +30,16 @@ describe('loadThrough', () => {
     expect(rpc).toHaveBeenLastCalledWith('channel_messages_through', { p_channel_id: 'c', p_before_created_at: at(58), p_before_id: 'm', p_through_id: 'o55' })
     expect((query.getQueryData(['messages', 'c']) as { pages: unknown[][] }).pages.map((page) => page.length)).toEqual([2, 50, 10])
   })
+  it('two loads at once (a double press, or an effect run twice) append the rows once (found in O5)', async () => {
+    const query = client()
+    const rows = Array.from({ length: 60 }, (_, index) => message(`o${index}`, 50 - index / 100))
+    rpc.mockResolvedValue({ data: rows, error: null })
+    expect(await Promise.all([loadThrough(query, 'c', 'o55'), loadThrough(query, 'c', 'o55')])).toEqual(['here', 'here'])
+    rpc.mockReset()
+    const ids = (query.getQueryData(['messages', 'c']) as { pages: { id: string }[][] }).pages.flat().map((row) => row.id)
+    expect(ids).toHaveLength(62)
+    expect(new Set(ids).size).toBe(62)
+  })
   it('past the 1,000 cap, or not readable, it says so', async () => {
     rpc.mockResolvedValueOnce({ data: [message('far', 10)], error: null })
     expect(await loadThrough(client(), 'c', 'older')).toBe('tooFar')

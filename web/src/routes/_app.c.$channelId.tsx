@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { Archive, WifiOff } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -29,7 +29,14 @@ import { useOnline } from '@/lib/use-online.ts'
 import { useT } from '@/lib/i18n/index.ts'
 import { clearLastChannel, getLastChannel, setLastChannel } from '@/lib/last-channel.ts'
 
-export const Route = createFileRoute('/_app/c/$channelId')({ component: ChannelPage })
+const MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// `at`: a message to go to on opening (a search result, O5), as a pressed quote does.
+export const Route = createFileRoute('/_app/c/$channelId')({
+  validateSearch: (search: Record<string, unknown>): { at?: string } =>
+    typeof search.at === 'string' && MESSAGE_ID.test(search.at) ? { at: search.at } : {},
+  component: ChannelPage,
+})
 
 // The member panel and channel settings load the first time a header button is pressed.
 const ChannelPanel = lazy(() => import('@/features/channels/channel-panel.tsx'))
@@ -144,6 +151,20 @@ function ChannelPage() {
     },
     [client, channelId, t],
   )
+  // Opened at a message (a search result, O5): once the newest page is here, go to it as a pressed
+  // quote does (up to 1,000 back), then take `at` out of the address so a reload stays put.
+  const { at } = Route.useSearch()
+  const navigateTo = useNavigate()
+  const known = channel !== undefined
+  const pageReady = conversation.data !== undefined
+  const handledAt = useRef<string | null>(null)
+  useEffect(() => {
+    if (!at || !known || !pageReady || handledAt.current === at) return
+    // Once per address (React runs an effect twice in development), after this render.
+    handledAt.current = at
+    queueMicrotask(() => void openQuote(at))
+    void navigateTo({ to: '/c/$channelId', params: { channelId }, search: {}, replace: true })
+  }, [at, known, pageReady, openQuote, navigateTo, channelId])
   // The files attached to the message being written (M6); a refusal says why, before any upload.
   const onRefused = useCallback(
     (refusals: Refusal[]) => {

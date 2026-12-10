@@ -136,7 +136,7 @@ export function Sidebar({
             ) : null}
             {typed ? (
               <div className="pt-2">
-                <NavItem icon={Search} label={t('nav.searchMessages', { query: typed })} link={<Link to="/search" search={{ q: typed }} />} />
+                <NavItem icon={Search} label={t('nav.searchMessages', { query: typed })} link={<Link to="/search" search={currentChannelId ? { q: typed, in: currentChannelId } : { q: typed }} />} />
               </div>
             ) : null}
           </>
