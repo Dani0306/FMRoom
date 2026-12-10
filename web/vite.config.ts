@@ -4,6 +4,7 @@ import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { securityHeaders } from './vite-plugins/security-headers.ts'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -48,6 +49,8 @@ export default defineConfig({
         globIgnores: ['pwa-*.png', 'maskable-*.png', 'apple-touch-icon-*.png'],
       },
     }),
+    // P1: dist/_headers for Cloudflare Pages (the content security policy, caching).
+    securityHeaders(),
   ],
   resolve: {
     // `@/` resolves to `src/`, from the paths in tsconfig.app.json.
@@ -70,6 +73,6 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'vite-plugins/**/*.test.ts'],
   },
 })
