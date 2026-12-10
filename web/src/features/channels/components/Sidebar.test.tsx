@@ -55,7 +55,14 @@ describe('Sidebar', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'PRODUCC')
     expect(screen.getByRole('link', { name: 'producción' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'general' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Buscar «PRODUCC» en los mensajes' })).toHaveAttribute('href', '/search?q=PRODUCC')
+    // With a conversation open, it carries it, for "Solo en #canal" (O5).
+    expect(screen.getByRole('link', { name: 'Buscar «PRODUCC» en los mensajes' })).toHaveAttribute('href', '/search?q=PRODUCC&in=p')
+  })
+
+  it('with no conversation open, the message search carries only the words', async () => {
+    await withRouter(<Sidebar {...base} currentChannelId={null} />)
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'hola')
+    expect(screen.getByRole('link', { name: 'Buscar «hola» en los mensajes' })).toHaveAttribute('href', '/search?q=hola')
   })
 
   it('says when nothing matches, and still offers the message search', async () => {
