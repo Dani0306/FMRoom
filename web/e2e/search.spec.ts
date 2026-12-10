@@ -21,7 +21,7 @@ const fileOn = (messageId: string, channelId: string, name: string) =>
   sql(`insert into public.attachments (id, message_id, channel_id, position, kind, storage_path, file_name, mime_type, size_bytes)
        values (gen_random_uuid(), '${messageId}', '${channelId}', 0, 'file', '${channelId}/${messageId}/${crypto.randomUUID()}.pdf', '${name}', 'application/pdf', 2048)`)
 
-test('O5: with 50,000 messages, an unaccented word finds its message and a part finds its file in under 300 ms; nothing from a private channel I am not in', async () => {
+test('O5: with 50,000 messages, an unaccented word finds its message and a part finds its file in under 300 ms; nothing from a private channel I am not in @slow', async () => {
   const [ana, beto] = await Promise.all([createActivePerson('sa'), createActivePerson('sb')])
   const big = await freshChannel(ana, 'public')
   const secret = await freshChannel(beto, 'private')
