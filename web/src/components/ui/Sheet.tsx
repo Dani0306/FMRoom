@@ -36,7 +36,7 @@ export function Sheet({ trigger, title, description, children, open, onOpenChang
       {trigger ? <Drawer.Trigger render={trigger} /> : null}
       <Drawer.Portal>
         <Drawer.Backdrop className={backdrop} />
-        <Drawer.Viewport className={cx('fixed inset-0 flex', wide ? 'justify-end' : 'items-end')}>
+        <Drawer.Viewport className={cx('fixed inset-x-0 top-0 flex h-(--app-height)', wide ? 'justify-end' : 'items-end')}>
           <Drawer.Popup
             initialFocus={initialFocus}
             finalFocus={finalFocus}
@@ -45,7 +45,7 @@ export function Sheet({ trigger, title, description, children, open, onOpenChang
               'overscroll-contain transition-transform duration-(--duration) ease-out data-swiping:select-none',
               wide
                 ? 'h-full max-w-(--sheet-width) border-l [transform:translateX(var(--drawer-swipe-movement-x))] data-starting-style:[transform:translateX(100%)] data-ending-style:[transform:translateX(100%)]'
-                : 'max-h-(--sheet-max-height) rounded-t-overlay border-t pb-[env(safe-area-inset-bottom)] [transform:translateY(var(--drawer-swipe-movement-y))] data-starting-style:[transform:translateY(100%)] data-ending-style:[transform:translateY(100%)]',
+                : 'max-h-(--sheet-max-height) rounded-t-overlay border-t safe-bottom [transform:translateY(var(--drawer-swipe-movement-y))] data-starting-style:[transform:translateY(100%)] data-ending-style:[transform:translateY(100%)]',
             )}
           >
             <Drawer.Content className="flex min-h-0 flex-1 flex-col">

@@ -135,6 +135,11 @@
 
 /* --- 3. Component tokens -------------------------------------------------- */
 :root {
+  /* P2: the part of the screen the person sees, kept by src/lib/viewport.ts from the visual
+     viewport (it shrinks when a phone's keyboard opens); the shell and the overlays fit in it. */
+  --app-height: 100dvh;
+  --dialog-center: calc(var(--app-height) / 2);
+  --overlay-max-height: calc(var(--app-height) - 2rem);
   --control-height: 2.75rem; /* 44 px: the touch target */
   --control-height-sm: 2.25rem; /* 36 px drawn; its hit area is still 44 px */
   --avatar-xs: 1.5rem;
@@ -148,14 +153,14 @@
   /* Six lines of body text: the composer grows to this, then scrolls. */
   --composer-max-height: 9rem;
   --dialog-width: 28rem;
-  --dialog-list-max-height: min(24rem, 55dvh);
+  --dialog-list-max-height: min(24rem, calc(var(--app-height) * 0.55));
   /* M6: a message's pictures (two columns of tiles) and file cards. */
   --picture-grid-width: 20rem;
   --file-card-width: 22rem;
   /* M7: a voice note's player. */
   --voice-note-width: 20rem;
   --sheet-width: 24rem;
-  --sheet-max-height: 85dvh;
+  --sheet-max-height: calc(var(--app-height) * 0.85);
   --menu-min-width: 12rem;
   --vinyl-md: 3rem;
   --vinyl-lg: 6rem;
@@ -320,4 +325,20 @@
       scroll-behavior: auto !important;
     }
   }
+}
+
+/* --- P2: the notch, the rounded corners and the home bar ------------------ */
+/* With `viewport-fit=cover` the page reaches every edge of the screen; these keep content out of
+   what the device draws over (zero on a screen without a notch or a home bar). */
+@utility safe-x {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+@utility safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+@utility safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }

@@ -34,7 +34,7 @@ export function Dialog({ trigger, title, description, children, footer, open, on
           initialFocus={initialFocus}
           finalFocus={finalFocus}
           className={
-            'fixed inset-x-4 top-1/2 mx-auto flex max-w-(--dialog-width) -translate-y-1/2 flex-col gap-4 p-5 ' +
+            'fixed inset-x-4 top-(--dialog-center) mx-auto flex max-h-(--overlay-max-height) max-w-(--dialog-width) -translate-y-1/2 flex-col gap-4 overflow-y-auto p-5 ' +
             floatingSurface +
             ' transition-[opacity,scale] duration-(--duration) ease-out data-starting-style:scale-97 data-starting-style:opacity-0 data-ending-style:scale-97 data-ending-style:opacity-0'
           }

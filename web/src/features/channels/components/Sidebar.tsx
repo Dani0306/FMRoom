@@ -54,7 +54,7 @@ export function Sidebar({
   const nothingAtAll = !loading && channels.length === 0 && directMessages.length === 0
 
   return (
-    <nav data-theme="dark" aria-label={t('nav.sidebar')} className="flex h-full min-h-0 w-full flex-col bg-shell text-text">
+    <nav data-theme="dark" aria-label={t('nav.sidebar')} className="safe-bottom flex h-full min-h-0 w-full flex-col bg-shell text-text">
       <div className="flex items-center px-4 pt-4 pb-3">
         <Mark size="sm" />
       </div>

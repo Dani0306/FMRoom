@@ -15,6 +15,7 @@ import { setBadge } from '@/lib/badge.ts'
 import { cx } from '@/lib/cx.ts'
 import { currentLocale, setLocale } from '@/lib/i18n/index.ts'
 import { startRealtime, stopRealtime } from '@/lib/realtime.ts'
+import { SHELL_ATTRIBUTE } from '@/lib/viewport.ts'
 
 // Guards every page but the four sign-in ones. It decides what to SHOW; what data anyone
 // gets is decided by the database's policies. Decided from the device at once, so offline
@@ -99,6 +100,12 @@ function AppShell() {
     }
   }, [me, navigate])
 
+  // The shell never scrolls itself; while it is up, a page iOS slides to show a field goes back (P2).
+  useEffect(() => {
+    document.documentElement.setAttribute(SHELL_ATTRIBUTE, '')
+    return () => document.documentElement.removeAttribute(SHELL_ATTRIBUTE)
+  }, [])
+
   // The language follows the person: the one in the profile wins on every device.
   useEffect(() => {
     if (locale && locale !== currentLocale()) void setLocale(locale)
@@ -122,7 +129,7 @@ function AppShell() {
   if (me?.status === 'invited') return null
 
   return (
-    <div className="flex h-dvh overflow-hidden">
+    <div className="safe-x safe-top flex h-(--app-height) overflow-hidden">
       <div className={cx(listOnly ? 'flex w-full' : 'hidden', 'md:flex md:w-(--sidebar-width) md:shrink-0')}>
         <Sidebar
           channels={rows.channels}
@@ -138,7 +145,7 @@ function AppShell() {
           startDmButtonRef={startDmButton}
         />
       </div>
-      <div className={cx(listOnly ? 'hidden md:flex' : 'flex', 'min-w-0 flex-1 flex-col overflow-y-auto')}>
+      <div className={cx(listOnly ? 'hidden md:flex' : 'flex', 'safe-bottom min-w-0 flex-1 flex-col overflow-y-auto')}>
         <Outlet />
       </div>
       {create.loaded ? (
