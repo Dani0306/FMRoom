@@ -47,6 +47,8 @@ const AttachmentTray = lazy(() =>
 const MentionPicker = lazy(() => import("./MentionPicker.tsx"));
 // Recording a voice note loads on the first press of the microphone (M7).
 const VoiceRecorder = lazy(() => import("../voice/VoiceRecorder.tsx"));
+// The paperclip's two ways to attach (037) load on its first press.
+const AttachMenu = lazy(() => import("../attach-menu.tsx"));
 
 type ComposerProps = {
   channelName: string;
@@ -179,6 +181,10 @@ export function Composer({
   // Recording a voice note: the panel takes the field's place; what was typed stays.
   const [recording, setRecording] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  // 037: "Archivo · calidad original" has its own picker, with no type filter.
+  const originalPicker = useRef<HTMLInputElement>(null);
+  const [attachAnchor, setAttachAnchor] = useState<HTMLElement | null>(null);
+  const [attachMenuLoaded, setAttachMenuLoaded] = useState(false);
   const attached = files?.uploads.length ?? 0;
   // Pressed while files are still uploading: it goes when they are done (M6).
   const [waiting, setWaiting] = useState(false);
@@ -346,11 +352,16 @@ export function Composer({
             <IconButton
               icon={Paperclip}
               label={t("attach.open")}
-              onClick={() => picker.current?.click()}
+              aria-haspopup="menu"
+              onClick={(event) => {
+                setAttachMenuLoaded(true);
+                setAttachAnchor(event.currentTarget);
+              }}
             />
             <input
               ref={picker}
               type="file"
+              accept="image/*,video/*"
               multiple
               hidden
               onChange={(event) => {
@@ -358,6 +369,26 @@ export function Composer({
                 event.target.value = "";
               }}
             />
+            <input
+              ref={originalPicker}
+              type="file"
+              multiple
+              hidden
+              onChange={(event) => {
+                files.add(Array.from(event.target.files ?? []), "original");
+                event.target.value = "";
+              }}
+            />
+            {attachMenuLoaded ? (
+              <Suspense fallback={null}>
+                <AttachMenu
+                  anchor={attachAnchor}
+                  onClose={() => setAttachAnchor(null)}
+                  onMedia={() => picker.current?.click()}
+                  onOriginal={() => originalPicker.current?.click()}
+                />
+              </Suspense>
+            ) : null}
           </>
         ) : null}
         <textarea

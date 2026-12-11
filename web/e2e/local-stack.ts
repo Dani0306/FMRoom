@@ -263,6 +263,28 @@ export async function sendPicture(person: { email: string; password: string }, c
   return { messageId, path, thumb }
 }
 
+/** A video sent through the API (037): for the list's layout only; its poster is a picture, its bytes are not video. */
+export async function sendVideo(person: { email: string; password: string }, channelId: string, size = { width: 1080, height: 1920 }) {
+  const messageId = crypto.randomUUID()
+  const id = crypto.randomUUID()
+  const path = `${channelId}/${messageId}/${id}.mp4`
+  const thumb = `${channelId}/${messageId}/${id}-thumb.png`
+  await uploadAs(person, path, Buffer.alloc(2048), 'video/mp4')
+  await uploadAs(person, thumb, await pngBuffer(Math.round(size.width / 6), Math.round(size.height / 6)), 'image/png')
+  const sent = await fetch(`${API_URL}/rest/v1/rpc/send_message`, {
+    method: 'POST',
+    headers: await headersFor(person),
+    body: JSON.stringify({
+      p_id: messageId,
+      p_channel_id: channelId,
+      p_body: '',
+      p_attachments: [{ id, kind: 'video', storage_path: path, thumb_path: thumb, file_name: 'video.mp4', mime_type: 'video/mp4', width: size.width, height: size.height, duration_ms: 42000 }],
+    }),
+  })
+  if (!sent.ok) throw new Error(`not sent: ${sent.status}`)
+  return { messageId, path, thumb }
+}
+
 /** A voice note sent through the API (M7): for the list's layout only, its bytes are not audio. */
 export async function sendVoiceNote(person: { email: string; password: string }, channelId: string, durationMs = 7000) {
   const messageId = crypto.randomUUID()

@@ -455,6 +455,17 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **Safe areas are three utilities** in `globals.css` (`safe-x`, `safe-top`, `safe-bottom`; `env(safe-area-inset-*)`, zero where the device draws nothing): the shell pads its sides and top, the conversation column and the sidebar pad their bottoms (the column's colour is the composer's, so no strip shows).
 - **A keyboard is tested by faking `visualViewport`** (`e2e/phone.spec.ts`): an init script replaces it with an `EventTarget` whose `height` the test lowers, then dispatches `resize`. Chrome reports no safe-area insets, so the test checks the rules exist; the real notch is checked by hand.
 
+**Original quality and videos (037)**
+
+- **A new enum value gets its own migration:** `alter type … add value` cannot be used by a constraint or function in the transaction that adds it, so `video` is added alone (`…_video_kind.sql`) and used in the next file.
+- **The composer has two file inputs:** "Foto o video" (`accept="image/*,video/*"`, first) and "Archivo · calidad original" (no filter, second). A test picks with `locator('input[type=file]').nth(0)` or `.nth(1)`; `setInputFiles` ignores `accept`.
+- **A recording made in a browser (WebM) has no length** until its end is asked for: `readVideo()` seeks to `Number.MAX_SAFE_INTEGER` and waits for `durationchange`. Test videos are recorded in the page from a canvas (`captureStream` and `MediaRecorder`), so they meet exactly this.
+- **A video's address is signed when play is pressed,** as a voice note's; only its poster is in the conversation's batch. A test proves no request for the video before play.
+- **The play button becomes the player:** a locator built from the button (its parent) stops resolving after play; find the box through the `<video>`.
+- **Location in an original JPEG is removed in place** (`lib/exif.ts`): the GPS directory's entries and their values are zeroed and its count set to 0, an XMP block naming GPS is blanked with spaces; the length, the rotation and the picture are untouched. HEIC is sent as it is (the owner's answer), and the menu says so.
+- **`jsx-a11y/media-has-caption` is silenced on the video alone,** with the reason beside it: a clip someone filmed has no captions to load, and an empty `<track>` would only pretend.
+- **A menu caps its width** (`--menu-max-width`, `collisionPadding`): the attach menu's hints made it 5 px wider than a 360 px screen.
+
 **Areas (036)**
 
 - **A person's areas travel with the directory,** embedded through the foreign keys (`profile_areas(areas(id, name))` in `getDirectory()` and `getPeople()`), so no screen asks for them separately; only `/admin` reads the whole list (`['members', 'areas']`). `profile_changed` carries no areas: `applyProfileChange()` keeps the ones cached, and `areas_changed` (no payload, once per statement) makes the app read the members queries again.
@@ -587,7 +598,7 @@ Run them and report the real output. Never claim a check passed without running 
 
 - `supabase db reset` — whenever a migration is added: the schema must build from zero.
 - `supabase test db` — always when the database changed.
-- `deno check` on the functions, and `deno test supabase/functions/_shared/web-push.test.ts` — whenever a function or `_shared/` changes.
+- `deno check` on the functions, and `deno test supabase/functions/_shared/web-push.test.ts supabase/functions/send-push/text.test.ts` — whenever a function or `_shared/` changes.
 - `supabase db advisors` — whenever a table, policy, function or view changed; nothing may stay open.
 - `npm run types` and then `npm run typecheck` — whenever the schema changed.
 - `explain analyze` as an ordinary seeded person — for any new query on `messages` or a query a policy joins into.

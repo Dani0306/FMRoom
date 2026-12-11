@@ -35,6 +35,49 @@ describe('MessageFiles', () => {
   })
 })
 
+const clip: Attachment = { id: 'v', kind: 'video', storage_path: 'c/m/v.mp4', thumb_path: 'c/m/v-thumb.webp', file_name: 'ensayo.mp4', mime_type: 'video/mp4', size_bytes: 9_000_000, width: 1080, height: 1920, duration_ms: 65_000, waveform: null }
+
+describe('a video (037)', () => {
+  it('keeps its box, shows its poster and length, and asks for nothing before play', () => {
+    const signFile = vi.fn()
+    render(<MessageFiles files={[clip]} urls={{ 'c/m/v-thumb.webp': 'https://signed/poster' }} onOpen={() => {}} signFile={signFile} />)
+    const play = screen.getByRole('button', { name: 'Reproducir ensayo.mp4' })
+    const box = play.parentElement!
+    expect(box).toHaveStyle({ width: '180px', aspectRatio: '180 / 320' })
+    expect(box.querySelector('img')).toHaveAttribute('src', 'https://signed/poster')
+    expect(box).toHaveTextContent('1:05')
+    expect(box.querySelector('video')).toBeNull()
+    expect(signFile).not.toHaveBeenCalled()
+  })
+
+  it('play signs the video and hands it to the browser\'s own player', async () => {
+    const signFile = vi.fn().mockResolvedValue('https://signed/video')
+    render(<MessageFiles files={[clip]} urls={{}} onOpen={() => {}} signFile={signFile} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Reproducir ensayo.mp4' }))
+    expect(signFile).toHaveBeenCalledWith('c/m/v.mp4')
+    const video = await screen.findByLabelText('ensayo.mp4')
+    expect(video.tagName).toBe('VIDEO')
+    expect(video).toHaveAttribute('src', 'https://signed/video')
+    expect(video).toHaveAttribute('controls')
+  })
+
+  it('one this browser cannot play says so and offers the download', async () => {
+    const onOpen = vi.fn()
+    render(<MessageFiles files={[clip]} urls={{}} onOpen={onOpen} signFile={vi.fn().mockResolvedValue('https://signed/video')} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Reproducir ensayo.mp4' }))
+    const video = await screen.findByLabelText('ensayo.mp4')
+    video.dispatchEvent(new Event('error'))
+    expect(await screen.findByText('Este video no se puede reproducir aquí.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Descargar' }))
+    expect(onOpen).toHaveBeenCalledWith(clip, expect.any(HTMLElement))
+  })
+
+  it('its poster is signed with the conversation, never the video itself', () => {
+    const message = { id: 'm', channel_id: 'c', author_id: 'a', body: '', reply_to_id: null, created_at: '', edited_at: null, deleted_at: null, mentions: [], attachments: [clip, { ...clip, id: 'w', thumb_path: null }] }
+    expect(pathsToSign([message])).toEqual(['c/m/v-thumb.webp'])
+  })
+})
+
 describe('AttachmentTray', () => {
   it('shows each file with its progress, a failed one with Reintentar, and ✕ on all', async () => {
     const onRemove = vi.fn()

@@ -1,5 +1,5 @@
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
-import { X } from 'lucide-react'
+import { Download, X } from 'lucide-react'
 import { useT } from '@/lib/i18n/index.ts'
 import { IconButton } from './IconButton.tsx'
 import { backdrop } from './overlay.ts'
@@ -17,10 +17,12 @@ type LightboxProps = {
   height: number
   /** Where focus goes on closing: an element, `false` to leave it, or a function asked then. */
   finalFocus?: BaseDialog.Popup.Props['finalFocus']
+  /** 037: saves the file as it was sent (an original, byte for byte); no button without it. */
+  onDownload?: () => void
 }
 
 /** A picture at full size over a dimmed page; Escape, ✕ or a press outside closes it. */
-export function Lightbox({ open, onOpenChange, src, alt, width, height, finalFocus }: LightboxProps) {
+export function Lightbox({ open, onOpenChange, src, alt, width, height, finalFocus, onDownload }: LightboxProps) {
   const t = useT()
   return (
     <BaseDialog.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
@@ -42,9 +44,10 @@ export function Lightbox({ open, onOpenChange, src, alt, width, height, finalFoc
               <Skeleton className="size-full rounded-overlay" />
             )}
           </div>
-          <BaseDialog.Close
-            render={<IconButton icon={X} label={t('common.close')} variant="secondary" className="absolute top-3 right-3" />}
-          />
+          <div className="absolute top-3 right-3 flex gap-2">
+            {onDownload ? <IconButton icon={Download} label={t('files.save')} variant="secondary" onClick={onDownload} /> : null}
+            <BaseDialog.Close render={<IconButton icon={X} label={t('common.close')} variant="secondary" />} />
+          </div>
         </BaseDialog.Popup>
       </BaseDialog.Portal>
     </BaseDialog.Root>

@@ -8,7 +8,7 @@ type MessageRow = Database['public']['Tables']['messages']['Row']
 /** A file of a message (M6), as message_json() gives it: what the list needs to draw it. */
 export type Attachment = {
   id: string
-  kind: 'image' | 'file' | 'voice'
+  kind: Database['public']['Enums']['attachment_kind']
   storage_path: string
   thumb_path: string | null
   file_name: string

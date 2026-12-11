@@ -32,8 +32,9 @@ async function watchShifts(page: Page) {
   return () => page.evaluate(() => (window as unknown as { shifted: number }).shifted)
 }
 
-async function attach(page: Page, files: { name: string; mimeType: string; buffer: Buffer }[]) {
-  await page.locator('input[type=file]').setInputFiles(files)
+/** The composer's pickers (037): "Foto o video" first, "Archivo · calidad original" second. */
+async function attach(page: Page, files: { name: string; mimeType: string; buffer: Buffer }[], mode: 'media' | 'original' = 'media') {
+  await page.locator('input[type=file]').nth(mode === 'media' ? 0 : 1).setInputFiles(files)
 }
 
 test('M6: a picture and a PDF in one message reach the other browser, with no shift; a 30 MB file is refused; a non-member gets no address; a delete removes the files', async ({ browser }) => {

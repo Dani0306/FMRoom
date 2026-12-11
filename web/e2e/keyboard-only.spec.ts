@@ -55,8 +55,12 @@ test('DoD 25: the whole flow with the keyboard alone, on a desktop', async () =>
   await page.keyboard.press('Enter')
   await expect(log.getByText(`Hola con el ${word}`)).toBeVisible()
 
-  // A picture: the paperclip opens the device's file picker on Enter.
+  // A picture: the paperclip opens its menu on Enter (037), and "Foto o video" the device's picker.
   await tabTo(page, page.getByRole('button', { name: 'Adjuntar archivos' }))
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menu')).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menuitem', { name: /Foto o video/ })).toBeFocused()
   const chooser = page.waitForEvent('filechooser')
   await page.keyboard.press('Enter')
   await (await chooser).setFiles({ name: 'foto.png', mimeType: 'image/png', buffer: await pngBuffer(800, 600) })

@@ -5,6 +5,7 @@ import { cx } from '@/lib/cx.ts'
 import { formatDuration } from '@/lib/format.ts'
 import { useLocale, useT } from '@/lib/i18n/index.ts'
 import type { Attachment } from '../api.ts'
+import { releasePlayback, takePlayback } from '../playback.ts'
 
 type VoiceNoteProps = {
   file: Attachment
@@ -15,8 +16,6 @@ type VoiceNoteProps = {
 const SPEEDS = [1, 1.5, 2] as const
 const STEP_MS = 5000
 
-// One note plays at a time: starting one pauses whichever was playing.
-let nowPlaying: HTMLAudioElement | null = null
 
 /**
  * A voice note (M7): its peaks and length drawn from stored numbers, so it shows before anything is
@@ -40,7 +39,7 @@ export function VoiceNote({ file, signFile }: VoiceNoteProps) {
     const element = audio.current
     return () => {
       element?.pause()
-      if (nowPlaying === element) nowPlaying = null
+      releasePlayback(element)
     }
   }, [])
 
@@ -62,8 +61,8 @@ export function VoiceNote({ file, signFile }: VoiceNoteProps) {
     if (!element) return
     if (!element.paused) return element.pause()
     await load(element)
-    if (nowPlaying && nowPlaying !== element) nowPlaying.pause()
-    nowPlaying = element
+    // One note or video at a time (playback.ts).
+    takePlayback(element)
     // Over: from the start.
     if (position >= total - 50) element.currentTime = 0
     await element.play().catch(() => {})

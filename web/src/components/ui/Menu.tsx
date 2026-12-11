@@ -6,7 +6,15 @@ import { Icon } from './Icon.tsx'
 import { floatingSurface, listItem, popMotion } from './overlay.ts'
 
 export type MenuItem =
-  | { label: string; icon?: LucideIcon; onSelect: () => void; tone?: 'danger'; disabled?: boolean }
+  | {
+      label: string
+      /** A second, quieter line under the label (037: what "calidad original" means). */
+      hint?: string
+      icon?: LucideIcon
+      onSelect: () => void
+      tone?: 'danger'
+      disabled?: boolean
+    }
   | 'separator'
 
 /** One choice among a few, the current one checked (a conversation's notification level, O3). */
@@ -46,8 +54,8 @@ export function Menu({ trigger, items = [], choices, align = 'end', open, onOpen
     <BaseMenu.Root open={open} onOpenChange={onOpenChange ? (next) => onOpenChange(next) : undefined}>
       {trigger ? <BaseMenu.Trigger render={trigger} /> : null}
       <BaseMenu.Portal>
-        <BaseMenu.Positioner sideOffset={6} align={align} anchor={anchor} className="outline-none">
-          <BaseMenu.Popup finalFocus={finalFocus} className={cx('min-w-(--menu-min-width) p-1', floatingSurface, popMotion)}>
+        <BaseMenu.Positioner sideOffset={6} collisionPadding={8} align={align} anchor={anchor} className="outline-none">
+          <BaseMenu.Popup finalFocus={finalFocus} className={cx('max-w-(--menu-max-width) min-w-(--menu-min-width) p-1', floatingSurface, popMotion)}>
             {choices ? (
               <BaseMenu.RadioGroup value={choices.value} onValueChange={(value: string) => choices.onChange(value)}>
                 <BaseMenu.GroupLabel className="px-3 pt-2 pb-1 text-small text-muted">{choices.label}</BaseMenu.GroupLabel>
@@ -72,8 +80,15 @@ export function Menu({ trigger, items = [], choices, align = 'end', open, onOpen
                   onClick={item.onSelect}
                   className={cx(listItem, item.tone === 'danger' && 'text-danger')}
                 >
-                  {item.icon ? <Icon icon={item.icon} /> : null}
-                  {item.label}
+                  {item.icon ? <Icon icon={item.icon} className={item.hint ? 'self-start mt-0.5' : undefined} /> : null}
+                  {item.hint ? (
+                    <span className="flex min-w-0 flex-col">
+                      <span>{item.label}</span>
+                      <span className="text-caption text-muted">{item.hint}</span>
+                    </span>
+                  ) : (
+                    item.label
+                  )}
                 </BaseMenu.Item>
               ),
             )}

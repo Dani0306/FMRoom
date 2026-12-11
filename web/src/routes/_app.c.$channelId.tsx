@@ -48,6 +48,8 @@ const PersonCardOpener = lazy(() => import('@/features/channels/person-card.tsx'
 // A message's actions (one menu for the conversation) and the question before deleting (M4).
 const loadMessageActions = () => import('@/features/messages/message-actions.tsx')
 // A picture at full size (M6), on the first press of one.
+// What every browser draws in an <img>: anything else (HEIC) is shown through its small copy.
+const DRAWABLE = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'])
 const Lightbox = lazy(() => import('@/components/ui/Lightbox.tsx').then((module) => ({ default: module.Lightbox })))
 const MessageActions = lazy(loadMessageActions)
 // The bell's choice of notification level (O3), loaded on its first press.
@@ -192,26 +194,32 @@ function ChannelPage() {
   const [dragging, setDragging] = useState(false)
   // A picture at full size: its address is asked for on the press.
   const [viewing, setViewing] = useState<{ file: Attachment; src: string | null; trigger: HTMLElement } | null>(null)
+  const download = useCallback(async (file: Attachment) => {
+    // Downloaded under its own name, as it was sent.
+    const link = document.createElement('a')
+    link.href = await signFile(file.storage_path, file.file_name)
+    link.rel = 'noopener'
+    link.click()
+  }, [])
   const openFile = useCallback(
     async (_messageId: string, file: Attachment, trigger: HTMLElement) => {
       try {
         if (file.kind === 'image') {
           setViewing({ file, src: null, trigger })
-          const src = await signFile(file.storage_path)
+          // An original this browser cannot draw (HEIC outside Safari, 037) is shown through its
+          // small copy; "Descargar" still gives the file as sent.
+          const shown = DRAWABLE.has(file.mime_type) ? file.storage_path : (file.thumb_path ?? file.storage_path)
+          const src = await signFile(shown)
           setViewing((current) => (current?.file.id === file.id ? { ...current, src } : current))
           return
         }
-        // Downloaded under its own name.
-        const link = document.createElement('a')
-        link.href = await signFile(file.storage_path, file.file_name)
-        link.rel = 'noopener'
-        link.click()
+        await download(file)
       } catch {
         setViewing(null)
         showToast({ title: t('files.unavailable'), tone: 'danger' })
       }
     },
-    [t],
+    [t, download],
   )
   // A recorded voice note (M7): into a new message's folder with its length and peaks, then sent as
   // its own message, answering what the composer was answering. A failure throws: the panel offers
@@ -524,6 +532,7 @@ function ChannelPage() {
             width={viewing.file.width ?? 1}
             height={viewing.file.height ?? 1}
             finalFocus={() => viewing.trigger}
+            onDownload={() => void download(viewing.file)}
           />
         </Suspense>
       ) : null}

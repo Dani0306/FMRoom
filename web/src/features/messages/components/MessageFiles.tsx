@@ -4,6 +4,7 @@ import { fileTypeLabel, formatSize } from '@/lib/format.ts'
 import { useLocale, useT } from '@/lib/i18n/index.ts'
 import type { Attachment } from '../api.ts'
 import { pictureBox } from '../picture-box.ts'
+import { VideoBox } from './VideoBox.tsx'
 import { VoiceNote } from './VoiceNote.tsx'
 
 type MessageFilesProps = {
@@ -18,14 +19,16 @@ type MessageFilesProps = {
 /**
  * A message's pictures and files (M6). Pictures keep their space from their stored size, so
  * nothing moves when they load (budget 7): one alone in its own shape, several as square tiles.
- * Other files are a card with the name, type and size; a press downloads them.
+ * Videos (037) are a box of their own size too, playing in place. Other files are a card with the
+ * name, type and size; a press downloads them.
  */
 export function MessageFiles({ files, urls, onOpen, signFile }: MessageFilesProps) {
   const t = useT()
   const locale = useLocale()
   const pictures = files.filter((file) => file.kind === 'image' && file.width && file.height)
   const voices = files.filter((file) => file.kind === 'voice' && file.duration_ms !== null)
-  const others = files.filter((file) => !pictures.includes(file) && !voices.includes(file))
+  const videos = files.filter((file) => file.kind === 'video' && file.width && file.height)
+  const others = files.filter((file) => !pictures.includes(file) && !voices.includes(file) && !videos.includes(file))
   return (
     <div className="flex flex-col gap-1.5 pt-1">
       {pictures.length > 0 ? (
@@ -50,6 +53,9 @@ export function MessageFiles({ files, urls, onOpen, signFile }: MessageFilesProp
           })}
         </div>
       ) : null}
+      {videos.map((file) => (
+        <VideoBox key={file.id} file={file} poster={file.thumb_path ? urls[file.thumb_path] : undefined} signFile={signFile} onDownload={onOpen} />
+      ))}
       {voices.map((file) => (
         <VoiceNote key={file.id} file={file} signFile={signFile} />
       ))}

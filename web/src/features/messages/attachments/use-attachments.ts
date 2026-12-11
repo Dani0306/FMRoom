@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Attachment } from '../api.ts'
 import { sortOut, type Refusal } from './limits.ts'
+import type { AttachMode } from './prepare.ts'
 
 // The files attached to the message being written (M6). This hook and the limits are first-screen
 // code; preparing and uploading load with the first file (./work.ts). The message's id is made
@@ -26,6 +27,8 @@ export function useAttachments(channelId: string, onRefused: (refusals: Refusal[
   // The latest state, read by callbacks that run after an upload finishes.
   const current = useRef(state)
   const files = useRef(new Map<string, File>())
+  // 037: how each file was attached, so a retry prepares it the same way.
+  const modes = useRef(new Map<string, AttachMode>())
   const controllers = useRef(new Map<string, AbortController>())
   // "Send when the uploads are done" (M6): called the moment the last one finishes.
   const whenDone = useRef<(() => void) | null>(null)
@@ -71,7 +74,9 @@ export function useAttachments(channelId: string, onRefused: (refusals: Refusal[
       controllers.current.set(id, controller)
       update(id, { status: 'uploading', progress: 0 })
       void load()
-        .then((work) => work.attach(file, { channelId, messageId, id }, (progress) => update(id, { progress }), controller.signal))
+        .then((work) =>
+          work.attach(file, { channelId, messageId, id }, (progress) => update(id, { progress }), controller.signal, undefined, modes.current.get(id) ?? 'media'),
+        )
         .then((attachment) => update(id, { status: 'done', progress: 1, attachment }))
         .catch((error: unknown) => {
           if ((error as { aborted?: boolean }).aborted) return
@@ -82,7 +87,7 @@ export function useAttachments(channelId: string, onRefused: (refusals: Refusal[
   )
 
   const add = useCallback(
-    (list: File[]) => {
+    (list: File[], mode: AttachMode = 'media') => {
       const was = current.current
       const { accepted, refused } = sortOut(was.uploads.length, list)
       if (refused.length) onRefused(refused)
@@ -91,6 +96,7 @@ export function useAttachments(channelId: string, onRefused: (refusals: Refusal[
       const added = accepted.map((file): Upload => {
         const id = crypto.randomUUID()
         files.current.set(id, file)
+        modes.current.set(id, mode)
         return {
           id,
           name: file.name,
@@ -112,6 +118,7 @@ export function useAttachments(channelId: string, onRefused: (refusals: Refusal[
     if (upload.status === 'uploading') controllers.current.get(upload.id)?.abort()
     controllers.current.delete(upload.id)
     files.current.delete(upload.id)
+    modes.current.delete(upload.id)
     if (upload.preview) URL.revokeObjectURL(upload.preview)
   }, [])
 

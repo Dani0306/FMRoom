@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { FileText, Image } from 'lucide-react'
+import { FileText, Film, Image } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/Button.tsx'
 import { Highlight } from '@/components/ui/Highlight.tsx'
@@ -81,7 +81,7 @@ export function SearchResults({ kind, results, words, state, hasMore, loadingMor
                 className="-mx-2 flex min-h-11 gap-3 rounded-control px-2 py-3 text-text no-underline hover:bg-surface-hover"
               >
                 {kind === 'files' ? (
-                  <Icon icon={result.file_kind === 'image' ? Image : FileText} size="sm" className="mt-0.5 shrink-0 text-muted" />
+                  <Icon icon={result.file_kind === 'image' ? Image : result.file_kind === 'video' ? Film : FileText} size="sm" className="mt-0.5 shrink-0 text-muted" />
                 ) : null}
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="text-caption break-words text-muted">{meta.join(' · ')}</span>

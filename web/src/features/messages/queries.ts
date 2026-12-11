@@ -157,10 +157,15 @@ export function startMessagesResync(client: QueryClient): () => void {
 
 // --- File addresses (M6): signed per page in one request, in memory only ---
 
-/** What a message shows at once: its pictures' small copies. Files are signed on a press. */
+/** What a message shows at once: its pictures' small copies and its videos' posters. Files are signed on a press. */
 export function pathsToSign(messages: Message[]): string[] {
   return messages.flatMap((message) =>
-    message.deleted_at ? [] : (message.attachments ?? []).flatMap((file) => (file.kind === 'image' ? [file.thumb_path ?? file.storage_path] : [])),
+    message.deleted_at
+      ? []
+      : (message.attachments ?? []).flatMap((file) =>
+          // A video shows its poster (037); the video itself is signed when play is pressed.
+          file.kind === 'image' ? [file.thumb_path ?? file.storage_path] : file.kind === 'video' && file.thumb_path ? [file.thumb_path] : [],
+        ),
   )
 }
 
