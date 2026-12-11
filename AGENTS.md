@@ -116,7 +116,7 @@ web/
     sw.ts                 service worker: precache, push, notification press
     routes/               TanStack Router file routes; thin: read the address, call a feature, render its screen
     features/
-      auth/               sign in, invitation, recovery, the session
+      auth/               sign in, choosing my password, changing it, the session
       members/            the directory, my profile, the admin page
       channels/           sidebar, create, browse, members, settings
       messages/           list, composer, edit, delete, replies, attachments, voice
@@ -141,7 +141,7 @@ web/
 supabase/
   config.jsonc            local stack settings (CLI 3.5 writes JSONC)
   migrations/             the schema, policies, functions and triggers
-  functions/              invite-member, remove-member, send-push, cleanup-attachments, _shared (web-push.ts)
+  functions/              create-member, update-member, remove-member, send-push, cleanup-attachments, _shared (web-push.ts, accounts.ts)
   tests/                  pgTAP, one file per table
   seed.sql                local people and channels only
 docs/references/          the owner's design reference images
@@ -152,7 +152,7 @@ Unit and component tests sit beside the file they test (`composer.test.tsx`). Cr
 
 - **Access rules** (`supabase/migrations/`). Who can read and write what is decided by policies in the database, and only there. The app hiding a control is a courtesy.
 - **Database functions** (`supabase/migrations/`). The five in `CLAUDE.md`: several writes that must happen together, or a screen's data in one request.
-- **Edge Functions** (`supabase/functions/`). Only what needs the secret key: inviting, removing, sending pushes, removing files. The two a person calls check the caller and read the role from `profiles`; the two the database calls (`send-push`, `cleanup-attachments`) confirm a one-time request with the database instead.
+- **Edge Functions** (`supabase/functions/`). Only what needs the secret key: creating people, resetting and renaming them, removing them, sending pushes, removing files. The three a person calls check the caller and read the role from `profiles`; the two the database calls (`send-push`, `cleanup-attachments`) confirm a one-time request with the database instead.
 - **The client** (`web/src/lib/supabase.ts`). Created once. The only file that reads the address and the key.
 - **Feature API** (`features/*/api.ts`, and `api-writes.ts` where a feature's writes happen only after a press). Plain async functions: arguments in, typed rows out, errors thrown as one `AppError` shape. No React, no cache. A module lands whole in one chunk, so what the app shell imports (`api.ts`, `queries.ts`) holds only what every page needs; writes and their mutation hooks (`api-writes.ts`, `mutations.ts`) load with the pages that make them.
 - **Feature queries** (`features/*/queries.ts`). Query keys, `useQuery` and `useMutation` hooks, optimistic updates. The only place that writes to the query cache, together with `lib/realtime.ts`.
@@ -169,7 +169,7 @@ Unit and component tests sit beside the file they test (`composer.test.tsx`). Cr
 
 **App:** Vite 8, React 19, TypeScript strict. TanStack Router and TanStack Query with the persisted cache (`idb-keyval`). Tailwind 4. Base UI (`@base-ui/react`) unstyled parts. `lucide-react`. Zod. `vite-plugin-pwa` with our own service worker. The browser's own `fetch`, `MediaRecorder`, `Intl` and Push API.
 
-**Backend:** Supabase: Postgres with row-level security, Auth (email and password, sign-up off), Realtime Broadcast, Storage, Edge Functions on Deno. `@supabase/supabase-js` in the app.
+**Backend:** Supabase: Postgres with row-level security, Auth (username and password over a hidden address, sign-up off, no email), Realtime Broadcast, Storage, Edge Functions on Deno. `@supabase/supabase-js` in the app.
 
 **Tests and checks:** Vitest with React Testing Library, Playwright, pgTAP through `supabase test db`, `size-limit`, oxlint (warnings fail the check).
 
@@ -194,7 +194,7 @@ Build to these unless the user changes them.
 - **Messages carry ids, not people.** The member directory is loaded once and cached.
 - **A direct message is a channel of kind `dm`** with exactly two members.
 - **Replies are a one-level quote.** Threads are in Later.
-- **Sign-in is email and password; the username is the handle.**
+- **Sign-in is username and password** (032); the username is also the handle. Accounts are made by an admin; FMRoom sends no email.
 - **Deleting a message is soft:** the row stays with `deleted_at`, the body is emptied, the files are removed.
 - **Pagination is by key** (`created_at`, `id`), 50 at a time. Never by offset.
 - **Small pictures are made in the browser,** and every attachment stores its sizes.
@@ -221,7 +221,7 @@ Build to these unless the user changes them.
 - **Functions** — `my_channels()`, `send_message()`, `mark_read()`, `open_dm()`, `search()`; for the secret key only: `remove_person()`, `claim_cleanup()`, `claim_push()`.
 - **Topics** — `channel:<channel_id>` (`message_created`, `message_updated`, `task_changed`) and `user:<user_id>` (`membership_changed`, `access_revoked`, `read_changed`, `notify_changed`).
 - **Buckets** — `attachments` (private) and `avatars` (public).
-- **Edge Functions** — `invite-member`, `remove-member`, `send-push`, `cleanup-attachments`.
+- **Edge Functions** — `create-member`, `update-member`, `remove-member`, `send-push`, `cleanup-attachments`.
 
 One definition: the database. Fixed sets are Postgres enums, and the TypeScript unions are generated from them into `database.types.ts`. Never retype a row shape by hand, and never widen a fixed set to `string`.
 
@@ -244,7 +244,7 @@ One definition: the database. Fixed sets are Postgres enums, and the TypeScript 
 - **Never weaken a policy to make something work.** A permission error is fixed by finding the rule that is wrong, not by adding `security definer`, granting to `anon`, or turning row-level security off, not even for a minute on a local table.
 - **Nothing runs against the cloud project without asking:** no migration, no SQL, no script, no function deploy. After the first real FMR member is invited, confirm a backup exists before a migration.
 - **Never delete data** (rows, files, people) outside the local stack without asking. `supabase db reset` is for the local database only; check which project the CLI is linked to before any `db` command.
-- **No email to a real address** without asking. Locally, mail goes to the mail catcher.
+- **No email to a real address** without asking. FMRoom sends none since 032; the tests check the mail catcher stays empty.
 - **Never log what people write:** message bodies, file names, push payloads, emails. Not in the browser console, not in a function log.
 - **No sign-up route, no test back door, no hard-coded account** in anything that ships.
 - **Do not install programs on the Mac** (the Supabase CLI, a Docker runtime, Node) without asking; give the command and let the owner run it.
@@ -270,9 +270,8 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **Realtime remembers a join.** A socket that joined a private topic keeps receiving until its authorization is checked again. `access_revoked` makes an honest app sign out; for a held socket, find out in the Realtime docs when authorization is re-evaluated, set the token lifetime so that bound is acceptable, and write the bound here. **The bound is the token lifetime, 5 minutes** (measured in A6, `npm run e2e:slow`: a removed person's raw socket, its token never renewed, kept receiving `directory` events for 291 s after removal and nothing after its token expired 300 s after removal). An honest app leaves in well under 2 seconds through `access_revoked` (288 ms by hand). What the docs say (read in A5): authorization is checked when a channel is joined and again when the socket receives a new token (supabase-js sends one on every refresh), not per message.
 - **Never authorize from user metadata.** A person can edit their own `user_metadata`. The company role lives in `profiles.role`, which no policy lets them write.
 - **Sign-up is off, so the first admin cannot sign up.** Create that person by hand (the dashboard or the CLI) and set `role` to `admin` in SQL. The seed does this locally.
-- **Supabase's built-in email is for trying things out.** It sends a few messages per hour and only to addresses in the Supabase organization. Real invitations need the sender set up in P1. Locally, mail lands in the mail catcher whose address `supabase status` prints.
-- **An email template has one language.** Invitation and recovery emails are written in Spanish and English in the same template.
-- **Do not reveal who has an account.** Sign-in and recovery answer the same way for a known and an unknown email.
+- **FMRoom sends no email (032).** Accounts are made by an admin and passwords reset by an admin, so there is no sender, no template and no SMTP. Auth's own sender stays unconfigured; a recovery request a stranger sends to a hidden `.invalid` address can reach nobody.
+- **Do not reveal who has an account.** Sign-in answers the same way for a wrong password, an unknown username and a name that can never be one (that last one without a request).
 
 **Row-level security and Postgres**
 
@@ -435,11 +434,21 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **`supabase config push` sends everything the config declares,** `localhost` as the site address included. The cloud's own values live in `remotes.production` in `supabase/config.jsonc`, applied only when a command targets its `project_id`. The CLI validates that `project_id` even locally (20 lowercase letters; an unresolved `env()` fails every local command), so it is a placeholder until the real ref is written in. `config diff` shows a push before it happens.
 - **`db push` writes Vault secrets from `db.vault`** in the config and the matching `remotes` block (unless `--skip-vault`): the cloud's `project_url` is set that way, never by hand. Never `--include-seed`: the seed's test people, the tests' push service and `kong:8000` are local only.
 - **CLI 3's targets differ by command:** `db push`, `db advisors` (and `gen types`, `migration list`) hit the local stack unless given `--remote`; `config push`, `functions deploy` and `secrets set` act on the linked project. Every hosted change asks first; never pass `--yes` without the owner's go-ahead.
-- **On the Free plan, Auth's email templates are customised only with custom SMTP** (Supabase, 2026-06): our bilingual templates need Resend set up. The built-in sender allows 2 emails an hour.
 - **Cloud values never go in `web/.env.local` or `.env.production.local`:** a plain `vite build` reads both, so every local test build would point at the cloud. The cloud build is its own mode (`npm run build:cloud`, `--mode cloud`, `.env.cloud.local`), and the headers plugin refuses it with a non-https address.
 - **The content security policy is written at build time** (`vite-plugins/security-headers.ts` → `dist/_headers`): the Supabase origin comes from the build's env, and the inline theme script in `index.html` is allowed by its SHA-256, computed from the built page. A second inline script fails the build; change the theme script and its hash changes with it. `style-src` keeps `'unsafe-inline'` for React's `style` attributes.
 - **`vite preview` ignores `_headers`;** `npx wrangler pages dev dist` serves them as Pages will (no account needed). `e2e/csp.build.spec.ts` gives each preview response the `/*` headers through `context.route`, with the worker blocked (its own requests bypass routes) and the `local-network-access` permission granted: a page Playwright fulfils is no longer "local" to Chrome, whose Local Network Access rule then refuses its requests to `127.0.0.1`.
 - **FMR's domain is `forestmediarecords.com`** (`forestmr.com` does not resolve), with its DNS on Vercel. A Workers custom domain needs the zone on Cloudflare; Pages takes `room.forestmediarecords.com` through a `CNAME` to `fmroom.pages.dev` kept at Vercel. Resend's records go in the same DNS.
+
+**Accounts without email (032)**
+
+- **Sign-in is by username over a hidden address.** Supabase Auth signs in by email, so an account's Auth address is `<username>@users.fmroom.invalid` (`.invalid` is reserved: no mail can ever be delivered). The browser builds it (`features/auth/address.ts`) and so do the functions (`supabase/functions/_shared/accounts.ts`): keep the two in step. Auth accepted every username shape our rule allows (`.ana`, `a..b`, `___`), checked locally; check the cloud with the first account made. A public "which address belongs to this username" function would list who has an account: never.
+- **"Must change the password first" is a state in the row, not a route guard.** A new or reset account is `invited`, which every policy already reads as nothing; only `finish_setup()` moves it, and only once `auth.users.encrypted_password` differs from the hash `private.temporary_passwords` remembered when the admin set the default (any new password is a new bcrypt hash). The default password itself never reaches the database.
+- **An invited person reads their own profile, nothing else** (one select policy, `is_active() or (id = me and status = 'invited')`, so the advisors' multiple-permissive warning stays quiet): the shell needs their status to send them to `/set-password`. A removed person still reads nothing (A6's "saved token returns no rows").
+- **The default password is the function secret `DEFAULT_PASSWORD`.** Locally an invented one in the git-ignored `supabase/functions/.env` (read at `supabase start`: stop and start after changing it); the tests read it from there. In the cloud, the owner sets it with `supabase secrets set`. `create-member` and `update-member` answer 500 `not_configured` before doing anything when it is missing.
+- **A reset is checked before it changes anything.** `update-member` refuses the last active admin itself before setting the default password, because `reset_person()` (whose trigger would refuse it too) runs after the password already changed. `create-member` deletes the Auth user it made if `prepare_person()` fails.
+- **A reset tab leaves with its own message:** `reset_person()` sends `access_revoked` with `{ reason: 'reset' }`, `watchAccess()` passes the reason to `signOutRevoked()`, and `/login?reason=reset` says an admin reset the password. A tab that only notices later (its profile comes back `invited` after being active) does the same.
+- **The username is no longer the person's** (`update (username)` revoked from `authenticated`, 032): a PATCH of it answers 403. Settings shows it fixed; the admin's Rename changes the Auth address first, then the profile, and undoes the first if the second fails.
+- **zsh and bash both keep `\"` inside `"$( … )"`:** a JSON body written `"{\"username\":\"$U\"}"` inside `echo "$(curl … -d …)"` arrives with its backslashes, and the function answers `invalid_body`. Build bodies in a variable first (`B='{"username":"'$U'"}'`), then call.
 
 **Push (O4)**
 
@@ -489,7 +498,6 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **`web/.npmrc` has `save-exact=true`,** so every install pins its version. Do not add `^` ranges by hand.
 - **Edge Functions use `withSupabase` from `npm:@supabase/server`** (pinned, as is every `npm:` import). `auth: 'user'` accepts only a user token and answers CORS itself; the caller is `ctx.userClaims.id`; `ctx.supabaseAdmin` bypasses every policy, so every admin query filters by the caller's id or by an explicit target. Read the caller's role from `profiles`, never from the token. Type-check with `deno check` (Deno 2.9 is installed). Log nothing about people.
 - **The local runtime reads the list of functions only when the stack starts.** A new function answers 404 until `supabase stop` then `supabase start` (data kept), or while `supabase functions serve` runs.
-- **Right after `supabase start`, Auth sends its built-in templates for a few seconds** ("You've been invited", English, a link that signs in on open) until it has read ours. A test or a script that sends an email just after a start waits about 15 s first.
 - **A Realtime policy answers for the topic being joined, not for each row.** Realtime sets `realtime.topic()` to the topic and asks the policies; the row's own `topic` column is not compared. So a policy keyed on `realtime.topic()` = `'user:' || auth.uid()` makes every row visible under that setting, and a test of "this policy opens no other topic" must set the topic to one the person may not join.
 - **A database function only the secret key may run** lives in `public` (the REST API exposes nothing else), with `execute` revoked from `public`, `anon` and `authenticated` and granted to `service_role` (`remove_person`). A pgTAP test proves no browser can call it.
 - **What the app shell imports is the first screen.** A module lands whole in one chunk: a file the shell imports must not also hold hooks only pages use (A5 split `members` into `api-writes.ts` and `mutations.ts`; A6 put `watchAccess` in `features/auth/access.ts`, not `queries.ts`, which holds the sign-in mutations). `npm run size` after any new import into `routes/_app.tsx`.
@@ -510,7 +518,7 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **The A6 "profile came back empty" backup checks that a session is still there** (`getAuthState()`): a sign-out in another tab also empties the profile, and must not be shown as a removal.
 - **Offline reloads and speed budgets run on the production build:** a spec named `*.build.spec.ts` runs in the `build` project (port 4173, the service worker, React in production mode). CPU slowdown through CDP: `Emulation.setCPUThrottlingRate` with rate 4.
 - **A check by hand that sends into a seeded channel reorders everyone's sidebar** for the next test run: `supabase db reset` after it.
-- **The budgets are measured with nothing else running:** the `build` project depends on `dev` (`playwright.config.ts`), because a Chrome recording audio in the other worker stretched one task of the 500-message scroll to 54 ms (M7). A failing dev test therefore skips the build tests.
+- **The budgets are measured with nothing else running:** they have their own Playwright project, `budgets` (`messages.build.spec.ts`), which waits for `build`, which waits for `dev` (`playwright.config.ts`). A Chrome recording audio in the other worker stretched one task of the 500-message scroll to 54 ms (M7); P1's content-security test records a voice note on the build, and beside it the scroll had a 59 and a 68 ms task in full runs, 0 alone (032). A failing earlier test therefore skips the later projects.
 - **`filter({ has })` takes a locator relative to each item:** one that starts from the page's log matches nothing.
 - **A running clock counts whole seconds** (recording time, a playing note's position: `Math.floor`); a note's stored length rounds. A test of a clock accepts the second either side of the expected one.
 - **Every spec imports `test` and `expect` from `e2e/fixtures.ts`,** whose automatic fixture closes, after each test, every window the test opened with `browser.newContext()`. Playwright closes those only when the worker ends: over a full run they pushed this Mac 10 GB into swap until the disk filled and Docker stopped (M3). With the fixture free space stays flat and a run takes 1.8 min instead of 2.5.
@@ -518,9 +526,8 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **Tests that change roles run one at a time** (`test.describe.configure({ mode: 'serial' })` in `e2e/admin.spec.ts`), and the last-admin test first demotes any admin an earlier run left behind. Test people get unique names (`Prueba <random>`), because every run leaves its people in the local database and `/admin` lists them all.
 - **A regression test is proved by failing without its fix.** Take the fix out (all of it: an import left unused fails `tsc -b`, and Playwright starts both servers, the production one with `npm run build`, even for `--project=dev`), see the test fail, put the fix back. A test that passes either way is timing, not a test (C3's first reload test was).
 - **`npm run e2e:slow`** runs the tests tagged `@slow` (they wait out a real token lifetime, about 6 minutes); `npm run e2e` skips them. Run it when Auth, Realtime or the removal path changes.
-- **Invitation and recovery links are verified on a button press, never on page load** (`verifyOtp({ token_hash, type })`), because email scanners open links and would use them up. The email template builds the link from `{{ .SiteURL }}` and `{{ .TokenHash }}`.
 - **"Sign out other devices" revokes refresh tokens, not access tokens.** `signOut({ scope: 'others' })` after a password reset stops every other session from renewing; an access token already issued works until it expires. Anything that must stop at once is enforced by the database (`profiles.status`), not by sessions.
-- **Tests that change a password use a fresh person.** `createActivePerson()` in `e2e/local-stack.ts` makes one through the real invitation path over the API; the seeded people's passwords never change. Auth limits recovery emails per address, so each run needs its own address anyway.
+- **Tests that change a password use a fresh person.** `createActivePerson()` in `e2e/local-stack.ts` makes one through the real path over the API (`create-member` as Ana, the default password, a password of their own, `finish_setup`); the seeded people's passwords never change. `createInvitedPerson()` stops before the person chooses.
 - **`Vinyl` has `role="status"`** (it announces loading). A test looking for a neutral `InlineAlert` on a page with the record finds two statuses: match the text instead.
 - **`realtime.send()` never fails loudly.** It runs with the caller's rights and turns any error into a `WARNING`, so a trigger that calls it as the signed-in person loses every event without a sign. Each broadcast trigger's function lives in `private`, `security definer`, `search_path = ''`, doing that one write; a pgTAP test reads `realtime.messages` to prove the event is written.
 - **Testing a Realtime policy in pgTAP:** set `realtime.topic` with `set_config('realtime.topic', '<topic>', true)` and read `realtime.messages` as the person; that is what Realtime asks when a socket joins. `anon` keeps Supabase's own grant on `realtime.messages` (that schema is Supabase's and locked since 2026-07); with no policy for it, it receives nothing.
@@ -532,7 +539,7 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **A test reads another browser's cache from IndexedDB:** `cachedQuery(page, key)` in `e2e/helpers.ts`. The persister writes about once a second, so poll.
 - **`supabase db advisors` is marked for deprecation** (CLI 3.5 says so on every run, suggesting `supabase issues`). It still works; check `supabase issues --help` when it stops.
 - **End-to-end tests read the local database with `sql()`** (`e2e/local-stack.ts`, `docker exec … psql`, local stack only), to check what the API cannot show, such as files gone from `storage.objects`. **Test pictures are made with `pngBuffer()`**; never a real one.
-- **Mailpit's API** (`http://127.0.0.1:54324/api/v1/search?query=to:"…"`, then `/api/v1/message/<ID>`) is how tests read local email; `e2e/local-stack.ts` wraps it. Its HTML escapes `&` as `&amp;`.
+- **Mailpit's API** (`http://127.0.0.1:54324/api/v1/messages`) is how tests prove nothing was sent (`mailCount()` in `e2e/local-stack.ts`).
 - **zsh is the shell:** `$var:flags` is read as a modifier on `$var` (write `${var}`), and `${1:+-H "…"}` passes one malformed argument to `curl`. Spell headers out.
 - **Edge Functions run on Deno, not Node.** Imports, environment variables and available packages differ; check that a package runs there before depending on it.
 

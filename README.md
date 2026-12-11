@@ -1,6 +1,6 @@
 # FMRoom
 
-A private chat for the FMR team (Forest Media Récords): channels, direct messages, voice notes, pictures and files, @mentions, tasks and search, in one fast web app that installs on a phone. Only people FMR invites can open it.
+A private chat for the FMR team (Forest Media Récords): channels, direct messages, voice notes, pictures and files, @mentions, tasks and search, in one fast web app that installs on a phone. Only people an FMR admin creates an account for can open it. It sends no email.
 
 - **The app** (`web/`): Vite, React and TypeScript, a single-page app that installs like an app (a PWA), served as static files from Cloudflare Pages.
 - **The backend** (`supabase/`): Supabase (Postgres with row-level security, Auth, Realtime, Storage, Edge Functions). The browser talks to it directly; every access rule lives in the database.
@@ -39,7 +39,7 @@ supabase stop && supabase start   # the functions read their new keys at start
 cd web && npm run dev
 ```
 
-The seed has three people: `ana@fmroom.test` (company admin), `beto@fmroom.test` and `caro@fmroom.test`, all with the password `fmroom-local`, in the channels `general`, `produccion` and the private `direccion`. Local emails (invitations, password recovery) land in the mail catcher at http://127.0.0.1:54324.
+The seed has three people who sign in with their usernames: `ana` (company admin), `beto` and `caro`, all with the password `fmroom-local`, in the channels `general`, `produccion` and the private `direccion`. A person Ana creates on `/admin` starts on the local default password, the invented `DEFAULT_PASSWORD` in `supabase/functions/.env`.
 
 ### Checks
 
@@ -59,11 +59,11 @@ Nothing secret is ever committed. These files are git-ignored:
 | --- | --- | --- |
 | `web/.env.local` | The local stack's address and publishable key, the local VAPID public key | `npm run dev`, local builds and tests |
 | `web/.env.cloud.local` | The cloud project's address and publishable key, the cloud VAPID public key | `npm run build:cloud`, `npm run deploy` |
-| `supabase/functions/.env` | The local VAPID pair | the local functions |
-| `supabase/functions/.env.cloud.local` | The cloud VAPID pair, only until it is sent with `supabase secrets set`; then deleted | step 7 below |
-| `.env` (project root) | `RESEND_API_KEY` and `FMROOM_CLOUD_URL`, read by the Supabase CLI for the `remotes.production` block of `supabase/config.jsonc` | `supabase config push`, `supabase db push --remote` |
+| `supabase/functions/.env` | The local VAPID pair and the local default password (`DEFAULT_PASSWORD`, invented) | the local functions, the tests |
+| `supabase/functions/.env.cloud.local` | The cloud VAPID pair and the real default password, only until they are sent with `supabase secrets set`; then deleted | step 7 below |
+| `.env` (project root) | `FMROOM_CLOUD_URL`, read by the Supabase CLI for the `remotes.production` block of `supabase/config.jsonc` | `supabase config push`, `supabase db push --remote` |
 
-The publishable key, the project address and the VAPID public key are public by design: they ship to every browser. The secret key, the database password, the Resend key and the VAPID private key never go in `web/`, a commit, a log or a chat.
+The publishable key, the project address and the VAPID public key are public by design: they ship to every browser. The secret key, the database password, the default password and the VAPID private key never go in `web/`, a commit, a log or a chat.
 
 Never put cloud values in `web/.env.local` or `web/.env.production.local`: local test builds read those, and tests must never reach the cloud.
 
@@ -87,17 +87,13 @@ In the dashboard: **New project**, name `FMRoom`, region **East US (North Virgin
 
 Copy the project's ref (Settings → General) into `supabase/config.jsonc`, replacing `replacewithyourrefxx` in `remotes.production.project_id`, and commit that change (a ref is not a secret).
 
-### 3. The email sender (Resend)
+### 3. The project's address for the CLI
 
-1. Create a Resend account and add the domain **forestmediarecords.com**.
-2. Add the DNS records Resend shows (SPF, DKIM, and the return path) in the domain's DNS, which is at **Vercel** (`ns1.vercel-dns.com`). Wait until Resend shows the domain verified.
-3. Create an API key with sending access.
-4. Create the git-ignored `.env` at the project root:
+FMRoom sends no email (accounts are made by an admin), so there is no email sender to set up. Create the git-ignored `.env` at the project root with the project's address and nothing after it:
 
-   ```sh
-   RESEND_API_KEY=re_…
-   FMROOM_CLOUD_URL=https://<your-ref>.supabase.co
-   ```
+```sh
+FMROOM_CLOUD_URL=https://<your-ref>.supabase.co
+```
 
 ### 4. Link the project
 
@@ -124,24 +120,31 @@ supabase config push
 
 It sets, from `supabase/config.jsonc` and its `remotes.production` block:
 
-- the site address `https://room.forestmediarecords.com` and its four redirect pages;
+- the site address `https://room.forestmediarecords.com` and its pages a sign-in returns to;
 - sign-up off; passwords of at least 8 characters;
-- access tokens of 5 minutes; email links valid 24 hours;
-- the two bilingual email templates (invitation and recovery);
-- Resend as the SMTP server, from `FMRoom <no-reply@forestmediarecords.com>`, at most 30 emails an hour.
+- access tokens of 5 minutes.
 
-Check them afterwards in the dashboard (Authentication → Sign In / Providers, Emails, SMTP).
+Check them afterwards in the dashboard (Authentication → Sign In / Providers).
 
 ### 7. The push keys and the functions
 
 ```sh
 cd web && node scripts/vapid-keys.ts --cloud && cd ..
+```
+
+Then open `supabase/functions/.env.cloud.local` in the editor and add one line, the starting password every new or reset person signs in with (at least 8 characters; it never goes in any other file):
+
+```sh
+DEFAULT_PASSWORD=…
+```
+
+```sh
 supabase secrets set --env-file supabase/functions/.env.cloud.local
 rm supabase/functions/.env.cloud.local
 supabase functions deploy
 ```
 
-`functions deploy` reads `verify_jwt` from the config: off for `send-push` and `cleanup-attachments`, which the database calls with a one-time request instead of a user's token. The first command makes the cloud's own VAPID pair: the public half goes into `web/.env.cloud.local` for the build, the pair into a file that is sent and then deleted. The four functions are `invite-member`, `remove-member`, `send-push` and `cleanup-attachments`.
+`functions deploy` reads `verify_jwt` from the config: off for `send-push` and `cleanup-attachments`, which the database calls with a one-time request instead of a user's token. The first command makes the cloud's own VAPID pair: the public half goes into `web/.env.cloud.local` for the build, the pair into a file that is sent and then deleted. The five functions are `create-member`, `update-member`, `remove-member`, `send-push` and `cleanup-attachments`. To change the default password later: `supabase secrets set DEFAULT_PASSWORD=…` with a leading space so the shell keeps it out of its history, or the same file again.
 
 ### 8. Realtime: private topics only
 
@@ -176,13 +179,14 @@ npm run deploy
 
 Sign-up is off, so the first admin is made by hand:
 
-1. Dashboard → **Authentication → Users → Add user → Create new user**: your email and a password, "Auto confirm" on.
-2. Dashboard → **SQL Editor**, with your email, username (3–20 of `a-z 0-9 . _`) and name:
+1. Choose your username (3–20 of `a-z 0-9 . _`, for example `daniel`). People sign in with it; Auth's address for it is the hidden `<username>@users.fmroom.invalid`, which no mail can reach.
+2. Dashboard → **Authentication → Users → Add user → Create new user**: the address `daniel@users.fmroom.invalid` and a password of your own, "Auto confirm" on.
+3. Dashboard → **SQL Editor**:
 
    ```sql
    update public.profiles
    set status = 'active', role = 'admin', username = 'daniel', display_name = 'Daniel Colorado'
-   where email = 'you@example.com';
+   where email = 'daniel@users.fmroom.invalid';
    ```
 
 ### 12. The advisors
@@ -196,9 +200,9 @@ Nothing should be reported.
 ### 13. Check it works
 
 1. Open https://room.forestmediarecords.com on the Mac and a phone: the sign-in page, in Spanish.
-2. Sign in as the first admin.
-3. `/admin` → invite a second real address. The email arrives in Spanish and English from FMRoom; its link opens `/accept-invite`.
-4. The second person chooses a password, a username and a name, and is in the app.
+2. Sign in as the first admin, with your username.
+3. `/admin` → **Crear persona**: a username, a name, Miembro. Tell that person their username and the default password.
+4. They sign in with both, land on "Elige tu contraseña", choose their own, and are in the app. `/admin` no longer shows them as "Esperando primer ingreso".
 
 ---
 
