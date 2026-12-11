@@ -13,6 +13,8 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "size": "npm run build && size-limit",
+    "lighthouse": "node scripts/lighthouse.ts",
+    "measure:live": "node scripts/measure-live.ts",
     "e2e": "playwright test",
     "types": "supabase gen types --lang typescript --schema public --workdir .. > src/lib/database.types.ts",
     "e2e:slow": "SLOW=1 playwright test --project=dev"
@@ -44,6 +46,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
     "jsdom": "31.0.1",
+    "lighthouse": "13.8.0",
     "oxlint": "1.97.0",
     "size-limit": "14.3.0",
     "tailwindcss": "4.3.5",
