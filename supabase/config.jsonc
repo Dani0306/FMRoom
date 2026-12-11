@@ -191,12 +191,11 @@
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-    // FMRoom: the pages an email link or a sign-in can return to (S3 creates them).
+    // FMRoom: the pages a sign-in can return to. No email links since 032.
     "additional_redirect_urls": [
       "http://localhost:5173",
       "http://localhost:5173/login",
-      "http://localhost:5173/accept-invite",
-      "http://localhost:5173/reset-password"
+      "http://localhost:5173/set-password"
     ],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     // FMRoom: 5 minutes (A6). Realtime re-checks a socket only on join or a new token, so this is how
@@ -280,9 +279,8 @@
       // Number of characters used in the email OTP.
       "otp_length": 6,
       // Number of seconds before the email OTP expires (defaults to 1 hour).
-      // FMRoom: 24 h (the maximum), so an invitation opened the next day works. Also governs
-      // recovery links (A4). Confirmed by the owner on 2026-12-09.
-      "otp_expiry": 86400,
+      // FMRoom sends no email (032): accounts are made by an admin, passwords reset by an admin.
+      "otp_expiry": 3600,
 
       // Use a production-ready SMTP server
       // "smtp": {
@@ -294,20 +292,6 @@
       //   "admin_email": "admin@email.com",
       //   "sender_name": "Admin"
       // },
-
-      // FMRoom: the invitation, in Spanish then English (A3). Its link opens /accept-invite,
-      // which verifies it only on a button press, so email scanners cannot use it up.
-      "template": {
-        "invite": {
-          "subject": "Te invitaron a FMRoom · You're invited to FMRoom",
-          "content_path": "./supabase/templates/invite.html"
-        },
-        // A4: the recovery link, verified on a button press on /reset-password.
-        "recovery": {
-          "subject": "Restablece tu contraseña de FMRoom · Reset your FMRoom password",
-          "content_path": "./supabase/templates/recovery.html"
-        }
-      },
 
       // Uncomment to customize notification email template
       // "notification": {
@@ -540,24 +524,8 @@
         "additional_redirect_urls": [
           "https://room.forestmediarecords.com",
           "https://room.forestmediarecords.com/login",
-          "https://room.forestmediarecords.com/accept-invite",
-          "https://room.forestmediarecords.com/reset-password"
-        ],
-        // Resend (my choice in 031), from FMR's domain; 30 emails an hour.
-        "rate_limit": {
-          "email_sent": 30
-        },
-        "email": {
-          "smtp": {
-            "enabled": true,
-            "host": "smtp.resend.com",
-            "port": 465,
-            "user": "resend",
-            "pass": "env(RESEND_API_KEY)",
-            "admin_email": "no-reply@forestmediarecords.com",
-            "sender_name": "FMRoom"
-          }
-        }
+          "https://room.forestmediarecords.com/set-password"
+        ]
       },
       // The address the database calls its own functions at (M6, O4): the project's own.
       "db": {
