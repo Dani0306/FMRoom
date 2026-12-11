@@ -7,17 +7,19 @@
 -- 2026-12-08). Auth reads its token columns as strings, so they are '' rather
 -- than NULL; a NULL there makes sign-in fail.
 --
---   Ana   ana@fmroom.test    11111111-1111-4111-8111-111111111111  (the company admin)
---   Beto  beto@fmroom.test   22222222-2222-4222-8222-222222222222
---   Caro  caro@fmroom.test   33333333-3333-4333-8333-333333333333
+--   Ana   ana    11111111-1111-4111-8111-111111111111  (the company admin)
+--   Beto  beto   22222222-2222-4222-8222-222222222222
+--   Caro  caro   33333333-3333-4333-8333-333333333333
 --
--- Password for all three: fmroom-local. The .test domain is reserved, so no mail can reach anyone.
+-- People sign in with their username (032); Auth's address is the hidden
+-- <username>@users.fmroom.invalid, which no mail can ever reach (.invalid is reserved).
+-- Password for all three: fmroom-local.
 
 with people (id, email) as (
   values
-    ('11111111-1111-4111-8111-111111111111'::uuid, 'ana@fmroom.test'),
-    ('22222222-2222-4222-8222-222222222222'::uuid, 'beto@fmroom.test'),
-    ('33333333-3333-4333-8333-333333333333'::uuid, 'caro@fmroom.test')
+    ('11111111-1111-4111-8111-111111111111'::uuid, 'ana@users.fmroom.invalid'),
+    ('22222222-2222-4222-8222-222222222222'::uuid, 'beto@users.fmroom.invalid'),
+    ('33333333-3333-4333-8333-333333333333'::uuid, 'caro@users.fmroom.invalid')
 )
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -39,7 +41,7 @@ select
   jsonb_build_object('sub', id::text, 'email', email, 'email_verified', true),
   now(), now(), now()
 from auth.users
-where email like '%@fmroom.test';
+where email like '%@users.fmroom.invalid';
 
 -- The trigger has created their profiles as invited members (A1). Make them active people
 -- with usernames; Ana is the company admin.

@@ -57,7 +57,7 @@ select ok(
   (select relrowsecurity from pg_class where oid = 'public.profiles'::regclass),
   'row-level security is on for profiles');
 select policies_are('public', 'profiles',
-  array['Active people read the directory', 'Active people update their own profile'],
+  array['Active people read the directory; invited people their own row', 'Active people update their own profile'],
   'profiles has exactly the read and own-update policies: no insert, no delete');
 select table_privs_are('public', 'profiles', 'anon', array[]::text[],
   'anon holds no privilege on profiles');
@@ -76,13 +76,15 @@ select ok((select private.is_active()), 'is_active() is true for an active membe
 select ok(not (select private.is_admin()), 'is_admin() is false for a member');
 
 select lives_ok(
-  $$update public.profiles set display_name = 'Nuevo nombre', username = 't_member.new', locale = 'en'
+  $$update public.profiles set display_name = 'Nuevo nombre', locale = 'en'
     where id = 'aaaaaaaa-0000-4000-8000-000000000002'$$,
-  'a member changes their own display name, username and language');
+  'a member changes their own display name and language');
 select is((select display_name from public.profiles where id = 'aaaaaaaa-0000-4000-8000-000000000002'),
   'Nuevo nombre', 'the display name changed');
-select is((select username from public.profiles where id = 'aaaaaaaa-0000-4000-8000-000000000002'),
-  't_member.new', 'the username changed');
+-- 032: the username is set by an admin and fixed.
+select throws_ok(
+  $$update public.profiles set username = 't_member.new' where id = 'aaaaaaaa-0000-4000-8000-000000000002'$$,
+  '42501', null, 'a member cannot change their own username');
 select is((select locale::text from public.profiles where id = 'aaaaaaaa-0000-4000-8000-000000000002'),
   'en', 'the language changed');
 
@@ -110,18 +112,6 @@ select throws_ok(
   '42501', null, 'nobody deletes a profile through the API');
 
 select throws_ok(
-  $$update public.profiles set username = 'ab' where id = 'aaaaaaaa-0000-4000-8000-000000000002'$$,
-  '23514', null, 'a username under 3 characters is refused');
-select throws_ok(
-  $$update public.profiles set username = 'Beto2' where id = 'aaaaaaaa-0000-4000-8000-000000000002'$$,
-  '23514', null, 'a username with capitals is refused');
-select throws_ok(
-  $$update public.profiles set username = 'be to' where id = 'aaaaaaaa-0000-4000-8000-000000000002'$$,
-  '23514', null, 'a username with a space is refused');
-select throws_ok(
-  $$update public.profiles set username = 't_other' where id = 'aaaaaaaa-0000-4000-8000-000000000002'$$,
-  '23505', null, 'a username already taken is refused');
-select throws_ok(
   $$update public.profiles set display_name = '' where id = 'aaaaaaaa-0000-4000-8000-000000000002'$$,
   '23514', null, 'an empty display name is refused');
 
@@ -141,10 +131,12 @@ select throws_ok(
   '42501', null, 'even an admin cannot remove someone through the API');
 
 -- --------------------------------------------------------------------------
--- Invited and removed people read nothing
+-- Invited people read only themselves; removed people read nothing
 -- --------------------------------------------------------------------------
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-4000-8000-000000000004","role":"authenticated"}', true);
-select is((select count(*)::int from public.profiles), 0, 'an invited person reads nothing');
+-- 032: an invited person reads their own row (the set-password page), and nobody else's.
+select is((select array_agg(id)::text from public.profiles), '{aaaaaaaa-0000-4000-8000-000000000004}',
+  'an invited person reads only their own row');
 select ok(not (select private.is_active()), 'is_active() is false for an invited person');
 select lives_ok(
   $$update public.profiles set display_name = 'Me' where id = 'aaaaaaaa-0000-4000-8000-000000000004'$$,
@@ -183,6 +175,20 @@ select is((select role::text from public.profiles where id = 'aaaaaaaa-0000-4000
 select throws_ok(
   $$update public.profiles set status = 'active' where id = 'aaaaaaaa-0000-4000-8000-000000000004'$$,
   '23514', null, 'an active profile must have a username');
+
+-- The username's form, whoever writes it (an admin, through prepare_person, since 032).
+select throws_ok(
+  $$update public.profiles set username = 'ab' where id = 'aaaaaaaa-0000-4000-8000-000000000002'$$,
+  '23514', null, 'a username under 3 characters is refused');
+select throws_ok(
+  $$update public.profiles set username = 'Beto2' where id = 'aaaaaaaa-0000-4000-8000-000000000002'$$,
+  '23514', null, 'a username with capitals is refused');
+select throws_ok(
+  $$update public.profiles set username = 'be to' where id = 'aaaaaaaa-0000-4000-8000-000000000002'$$,
+  '23514', null, 'a username with a space is refused');
+select throws_ok(
+  $$update public.profiles set username = 't_other' where id = 'aaaaaaaa-0000-4000-8000-000000000002'$$,
+  '23505', null, 'a username already taken is refused');
 
 delete from auth.users where id = 'aaaaaaaa-0000-4000-8000-000000000004';
 select is((select count(*)::int from public.profiles where id = 'aaaaaaaa-0000-4000-8000-000000000004'),
