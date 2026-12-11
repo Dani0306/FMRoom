@@ -206,7 +206,7 @@ export function Composer({
 
   return (
     <form
-      className="relative flex shrink-0 flex-col gap-1.5 border-t border-divider bg-surface px-3 py-2"
+      className="relative flex shrink-0 flex-col gap-1.5 border-t border-divider bg-surface px-3 pt-2 pb-4"
       onSubmit={(event: FormEvent) => {
         event.preventDefault()
         send()
