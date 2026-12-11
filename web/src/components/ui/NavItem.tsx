@@ -38,7 +38,9 @@ export function NavItem({ icon, leading, label, link, href, current = false, unr
   const children = (
     <>
       {leading ?? (icon ? <Icon icon={icon} size="sm" /> : null)}
-      <span className="min-w-0 flex-1 truncate">
+      {/* relative: the hidden description (absolutely placed) is clipped with the name, not left
+          at the end of an untruncated 60-character name, past the screen (P3's worst case). */}
+      <span className="relative min-w-0 flex-1 truncate">
         {label}
         {description ? <span className="sr-only">, {description}</span> : null}
       </span>

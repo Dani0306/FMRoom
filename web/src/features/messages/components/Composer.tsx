@@ -73,6 +73,12 @@ export function Composer({
     const element = field.current
     if (!element) return
     element.style.height = 'auto'
+    // Empty, it is one line: Chrome measures the placeholder too, and "Escribe en {a 50-character
+    // channel}" made the empty field four lines tall on a phone (P3's worst case).
+    if (!text) {
+      element.style.height = ''
+      return
+    }
     // scrollHeight leaves the border out; without it the field always overflows by 2 px.
     element.style.height = `${element.scrollHeight + element.offsetHeight - element.clientHeight}px`
   }, [text])
@@ -282,7 +288,7 @@ export function Composer({
           aria-activedescendant={listOpen ? optionId(listId, active) : undefined}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
-          className={cx(fieldBase, 'max-h-(--composer-max-height) min-h-(--control-height) flex-1 resize-none overflow-y-auto py-2.5')}
+          className={cx(fieldBase, 'max-h-(--composer-max-height) min-h-(--control-height) flex-1 resize-none overflow-y-auto py-2.5 placeholder:truncate')}
         />
         <IconButton
           type="submit"

@@ -20,7 +20,7 @@ export default defineConfig({
     {
       name: 'build',
       testMatch: /build\.spec\.ts/,
-      testIgnore: /messages\.build\.spec\.ts/,
+      testIgnore: /(messages|worst-case)\.build\.spec\.ts/,
       use: { baseURL: 'http://localhost:4173' },
       dependencies: ['dev'],
     },
@@ -30,7 +30,7 @@ export default defineConfig({
       // and P1's content-security test records a voice note on the build, so the budgets left the
       // build project for their own, which waits for it (032: 59 and 68 ms beside it, 0 alone).
       name: 'budgets',
-      testMatch: /messages\.build\.spec\.ts/,
+      testMatch: /(messages|worst-case)\.build\.spec\.ts/,
       use: { baseURL: 'http://localhost:4173' },
       dependencies: ['build'],
     },

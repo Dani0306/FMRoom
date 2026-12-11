@@ -104,7 +104,7 @@ export const MessageRow = memo(function MessageRow({
             {onOpenPerson && authorId ? (
               <button
                 type="button"
-                className="rounded-control font-semibold text-text hover:underline"
+                className="min-w-0 rounded-control text-start font-semibold text-text hover:underline"
                 onClick={(event) => onOpenPerson(authorId, event.currentTarget)}
               >
                 {author.name}
