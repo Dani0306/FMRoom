@@ -3,10 +3,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // A fake channel per topic: records its broadcast handler and the subscribe callback.
 type Fake = { topic: string; onBroadcast?: (message: { event: string; payload?: unknown }) => void; status?: (s: string) => void }
 const channels: Fake[] = []
-const supabase = vi.hoisted(() => ({
-  channel: vi.fn(),
-  removeChannel: vi.fn(async () => 'ok'),
-}))
+const supabase = vi.hoisted(() => {
+  // The session's events, which the app hears through onAuthStateChange (P3: a renewal after
+  // being offline resyncs).
+  const authListeners = new Set<(event: string) => void>()
+  return {
+    channel: vi.fn(),
+    removeChannel: vi.fn(async () => 'ok'),
+    authListeners,
+    auth: {
+      onAuthStateChange: (listener: (event: string) => void) => {
+        authListeners.add(listener)
+        return { data: { subscription: { unsubscribe: () => authListeners.delete(listener) } } }
+      },
+    },
+  }
+})
 supabase.channel.mockImplementation((topic: string, options: unknown) => {
   const fake: Fake = { topic }
   channels.push(fake)
@@ -102,5 +114,34 @@ describe('realtime', () => {
     stopRealtime()
     expect(supabase.removeChannel).toHaveBeenCalled()
     stop()
+  })
+
+  it('resyncs when the session renews after the device went offline, not on a routine renewal (P3)', async () => {
+    const resync = vi.fn()
+    const stops = [listen('directory', 'profile_changed', () => {}), onResync(resync)]
+    startRealtime()
+    const renewed = () => supabase.authListeners.forEach((listener) => listener('TOKEN_REFRESHED'))
+
+    renewed()
+    await tick()
+    expect(resync).not.toHaveBeenCalled()
+
+    window.dispatchEvent(new Event('offline'))
+    renewed()
+    await tick()
+    expect(resync).toHaveBeenCalledOnce()
+
+    // Once: the next routine renewal asks nothing.
+    renewed()
+    await tick()
+    expect(resync).toHaveBeenCalledOnce()
+    stops.forEach((stop) => stop())
+  })
+
+  it('stops listening to the session when stopped', () => {
+    startRealtime()
+    expect(supabase.authListeners.size).toBe(1)
+    stopRealtime()
+    expect(supabase.authListeners.size).toBe(0)
   })
 })
