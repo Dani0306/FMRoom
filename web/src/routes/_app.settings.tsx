@@ -16,7 +16,7 @@ import {
   useSaveLocale,
   useUpdateProfile,
 } from '@/features/members/mutations.ts'
-import { avatarUrl, useMyProfile } from '@/features/members/queries.ts'
+import { areaLine, avatarUrl, useDirectory, useMyProfile } from '@/features/members/queries.ts'
 import { forgetThisDevice } from '@/features/notifications/device-push.ts'
 import { NotificationsSection } from '@/features/notifications/settings-section.tsx'
 import { type Locale, LOCALES, setLocale, useLocale, useT } from '@/lib/i18n/index.ts'
@@ -39,6 +39,9 @@ function SettingsPage() {
   const username = useSignedInUsername()
   const signOut = useSignOut()
   const { data: me } = useMyProfile()
+  const { data: directory } = useDirectory()
+  // My areas (036) come with the directory; only an admin changes them.
+  const myAreas = areaLine(directory?.find((person) => person.id === me?.id)?.areas ?? [])
   const updateProfile = useUpdateProfile()
   const saveLocale = useSaveLocale()
   const changeAvatar = useChangeAvatar()
@@ -83,6 +86,11 @@ function SettingsPage() {
               }
             }}
           />
+          <div className="flex flex-col gap-1">
+            <h3 className="text-small font-medium">{t('profile.areas')}</h3>
+            <p className={myAreas ? 'text-body' : 'text-body text-muted'}>{myAreas || t('profile.areas.none')}</p>
+            <p className="text-small text-muted">{t('profile.areas.hint')}</p>
+          </div>
         </section>
       ) : null}
 

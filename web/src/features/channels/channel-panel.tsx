@@ -3,7 +3,7 @@ import { useState, type ReactNode, type RefObject } from 'react'
 import { Sheet } from '@/components/ui/Sheet.tsx'
 import { Tabs } from '@/components/ui/Tabs.tsx'
 import { showToast } from '@/components/ui/toast-manager.ts'
-import { avatarUrl, useDirectory, useMyProfile } from '@/features/members/queries.ts'
+import { areaLine, avatarUrl, useDirectory, useMyProfile } from '@/features/members/queries.ts'
 import { useLocale, useT, type Key } from '@/lib/i18n/index.ts'
 import { clearLastChannel, getLastChannel } from '@/lib/last-channel.ts'
 import { isChannelNameAvailable, type MyChannel } from './api.ts'
@@ -77,6 +77,7 @@ export default function ChannelPanel({
       id: member.user_id,
       name: person(member.user_id)?.display_name ?? '',
       username: person(member.user_id)?.username ?? null,
+      areas: areaLine(person(member.user_id)?.areas ?? []),
       avatarUrl: avatarUrl(person(member.user_id)?.avatar_path ?? null),
       role: member.role,
       isMe: member.user_id === me?.id,

@@ -2,8 +2,13 @@ import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-q
 import {
   AccountActionFailed,
   AdminActionFailed,
+  AreaActionFailed,
   AvatarFailed,
+  createArea,
   createMember,
+  deleteArea,
+  renameArea,
+  setPersonAreas,
   ProfileFailed,
   renameMember,
   resetPassword,
@@ -21,9 +26,9 @@ import { applyProfileChange, myProfileQuery, peopleQuery, pickPublic, type Profi
 // The members mutations. Kept apart from queries.ts so that the app shell, which reads the
 // directory on every page, does not carry the writes made only from Settings and Admin.
 
-export { AccountActionFailed, AdminActionFailed, AvatarFailed, ProfileFailed }
+export { AccountActionFailed, AdminActionFailed, AreaActionFailed, AvatarFailed, ProfileFailed }
 export { isUsernameAvailable } from './api-writes.ts'
-export type { AccountErrorKind, AdminErrorKind, ProfileErrorKind } from './api-writes.ts'
+export type { AccountErrorKind, AdminErrorKind, AreaErrorKind, ProfileErrorKind } from './api-writes.ts'
 
 /** My own changes go into both caches at once, without waiting for the live event. */
 function saveMine(client: QueryClient, profile: MyProfile) {
@@ -136,3 +141,21 @@ export function useRemoveMember() {
     onSuccess: () => client.invalidateQueries({ queryKey: ['members'] }),
   })
 }
+
+// --- Areas (036). Every change also sends `areas_changed`, which refreshes every open app; the
+// admin's own lists are refreshed here at once.
+
+function useAreaMutation<T>(write: (values: T) => Promise<void>) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: write,
+    networkMode: 'always',
+    onSettled: () => client.invalidateQueries({ queryKey: ['members'] }),
+  })
+}
+
+export const useCreateArea = () => useAreaMutation(({ name }: { name: string }) => createArea(name))
+export const useRenameArea = () => useAreaMutation(({ id, name }: { id: string; name: string }) => renameArea(id, name))
+export const useDeleteArea = () => useAreaMutation(({ id }: { id: string }) => deleteArea(id))
+export const useSetPersonAreas = () =>
+  useAreaMutation(({ personId, from, to }: { personId: string; from: string[]; to: string[] }) => setPersonAreas(personId, from, to))

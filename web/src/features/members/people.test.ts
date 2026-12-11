@@ -9,6 +9,7 @@ const person = (over: Partial<Parameters<typeof personName>[0] & Record<string, 
   avatar_path: null,
   role: 'member' as const,
   status: 'active' as const,
+  areas: [],
   ...over,
 })
 
@@ -35,16 +36,16 @@ describe('sortPeople', () => {
 
 describe('actionsFor', () => {
   it('offers Make admin and Remove for an active member', () => {
-    expect(actionsFor(person({ id: 'b' }), 'me')).toEqual(['makeAdmin', 'rename', 'resetPassword', 'remove'])
+    expect(actionsFor(person({ id: 'b' }), 'me')).toEqual(['makeAdmin', 'areas', 'rename', 'resetPassword', 'remove'])
   })
   it('offers Make member for an admin', () => {
-    expect(actionsFor(person({ id: 'b', role: 'admin' }), 'me')).toEqual(['makeMember', 'rename', 'resetPassword', 'remove'])
+    expect(actionsFor(person({ id: 'b', role: 'admin' }), 'me')).toEqual(['makeMember', 'areas', 'rename', 'resetPassword', 'remove'])
   })
   it('offers the same to a person waiting for their first sign-in', () => {
-    expect(actionsFor(person({ id: 'b', status: 'invited' }), 'me')).toEqual(['makeAdmin', 'rename', 'resetPassword', 'remove'])
+    expect(actionsFor(person({ id: 'b', status: 'invited' }), 'me')).toEqual(['makeAdmin', 'areas', 'rename', 'resetPassword', 'remove'])
   })
   it('never offers Reset password nor Remove on my own row', () => {
-    expect(actionsFor(person({ id: 'me', role: 'admin' }), 'me')).toEqual(['makeMember', 'rename'])
+    expect(actionsFor(person({ id: 'me', role: 'admin' }), 'me')).toEqual(['makeMember', 'areas', 'rename'])
   })
   it('offers nothing for a removed person', () => {
     expect(actionsFor(person({ id: 'b', status: 'removed' }), 'me')).toEqual([])

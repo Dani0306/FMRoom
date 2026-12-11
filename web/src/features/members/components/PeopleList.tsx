@@ -5,11 +5,13 @@ import { IconButton } from '@/components/ui/IconButton.tsx'
 import { Menu, type MenuItem } from '@/components/ui/Menu.tsx'
 import { companyRoleLabel, profileStatusLabel } from '@/lib/format.ts'
 import { useLocale, useT } from '@/lib/i18n/index.ts'
+import { areaLine } from '../areas.ts'
 import { actionsFor, personName, sortPeople, type PersonAction, type PersonRow } from '../people.ts'
 
 const actionLabel = {
   makeAdmin: 'admin.makeAdmin',
   makeMember: 'admin.makeMember',
+  areas: 'admin.setAreas',
   rename: 'admin.rename',
   resetPassword: 'admin.resetPassword',
   remove: 'admin.remove',
@@ -52,6 +54,7 @@ export function PeopleList({ people, meId, onAction }: PeopleListProps) {
               </div>
               {/* The username is what they sign in with; the address behind it is never shown (032). */}
               {person.username ? <span className="truncate text-small text-muted">@{person.username}</span> : null}
+              {person.areas.length > 0 ? <span className="truncate text-small text-muted">{areaLine(person.areas)}</span> : null}
             </div>
             {items.length > 0 ? (
               <Menu trigger={<IconButton icon={MoreHorizontal} label={t('admin.actions', { name })} />} items={items} />

@@ -15,7 +15,8 @@ import { Mention } from '@/components/ui/Mention.tsx'
 import { MessageFiles } from './MessageFiles.tsx'
 import type { SendState } from '../thread.ts'
 
-export type Author = { name: string; avatarUrl: string | null; former: boolean }
+/** `areas`: their areas as one line (036), empty when none. */
+export type Author = { name: string; avatarUrl: string | null; former: boolean; areas: string }
 
 type MessageRowProps = {
   message: Message & { state?: SendState }
@@ -114,6 +115,8 @@ export const MessageRow = memo(function MessageRow({
             )}
             {author.former ? <Badge>{t('messages.former')}</Badge> : null}
             <span className="text-caption text-muted tabular-nums">{time}</span>
+            {/* After the time, taking what is left of the line and cut there: never pushes the time away. */}
+            {author.areas ? <span className="min-w-16 flex-1 basis-0 truncate text-caption text-muted">{author.areas}</span> : null}
           </p>
         ) : null}
         {quote && !deleted ? (

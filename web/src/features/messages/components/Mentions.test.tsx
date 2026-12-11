@@ -62,7 +62,7 @@ describe('chips', () => {
     }
     render(
       <ul>
-        <MessageRow message={message} startsRun author={{ name: 'Beto', avatarUrl: null, former: false }} time="10:00" onRetry={() => {}} onDiscard={() => {}} mentionKind={kind} />
+        <MessageRow message={message} startsRun author={{ name: 'Beto', avatarUrl: null, former: false, areas: '' }} time="10:00" onRetry={() => {}} onDiscard={() => {}} mentionKind={kind} />
       </ul>,
     )
     expect(screen.getByText('@ana')).toHaveClass('bg-attention')

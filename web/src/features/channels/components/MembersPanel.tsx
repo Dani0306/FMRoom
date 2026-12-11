@@ -73,6 +73,7 @@ export function MembersPanel({ members, loading, rights, busy, onAddPeople, onMe
                     {member.role === 'admin' ? <Badge>{t(companyRoleLabel('admin'))}</Badge> : null}
                   </div>
                   {member.username ? <span className="truncate text-small text-muted">@{member.username}</span> : null}
+                  {member.areas ? <span className="truncate text-small text-muted">{member.areas}</span> : null}
                 </div>
                 {items.length > 0 ? (
                   <Menu trigger={<IconButton icon={MoreHorizontal} label={t('admin.actions', { name: member.name })} disabled={busy} />} items={items} />

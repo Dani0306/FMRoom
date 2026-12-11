@@ -9,7 +9,9 @@ import { RadioGroup } from '@/components/ui/RadioGroup.tsx'
 import { useT, type Key } from '@/lib/i18n/index.ts'
 import { DISPLAY_NAME_MAX } from '@/lib/profile-rules.ts'
 import { useUsernameCheck } from '@/lib/use-username-check.ts'
+import type { Area } from '../api.ts'
 import type { AccountErrorKind, CompanyRole } from '../api-writes.ts'
+import { AreaChecklist } from './AreaChecklist.tsx'
 
 const errorMessage: Partial<Record<AccountErrorKind, Key>> = {
   not_admin: 'admin.error.not_admin',
@@ -22,19 +24,22 @@ type Created = { username: string; displayName: string }
 type CreatePersonFormProps = {
   /** True when the username is free. Called after the admin pauses typing. */
   checkUsername: (username: string) => Promise<boolean>
+  /** FMR's areas to choose from (036); none drawn until they arrive. */
+  areas: Area[] | undefined
   /** Resolves with the kind of failure, or null once the person exists. */
-  onCreate: (values: { username: string; displayName: string; role: CompanyRole }) => Promise<AccountErrorKind | null>
+  onCreate: (values: { username: string; displayName: string; role: CompanyRole; areaIds: string[] }) => Promise<AccountErrorKind | null>
 }
 
 /**
  * 032: username (checked as typed), name and role; one button. The person signs in with that
  * username and the shared default password, and chooses their own at once. No email is sent.
  */
-export function CreatePersonForm({ checkUsername, onCreate }: CreatePersonFormProps) {
+export function CreatePersonForm({ checkUsername, areas, onCreate }: CreatePersonFormProps) {
   const t = useT()
   const [username, setUsername] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [role, setRole] = useState<CompanyRole>('member')
+  const [areaIds, setAreaIds] = useState<string[]>([])
   const [submitted, setSubmitted] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<AccountErrorKind | null>(null)
@@ -60,7 +65,7 @@ export function CreatePersonForm({ checkUsername, onCreate }: CreatePersonFormPr
     }
     setPending(true)
     setError(null)
-    const values = { username, displayName: displayName.trim(), role }
+    const values = { username, displayName: displayName.trim(), role, areaIds }
     const result = await onCreate(values)
     setPending(false)
     if (result === 'taken') {
@@ -73,6 +78,7 @@ export function CreatePersonForm({ checkUsername, onCreate }: CreatePersonFormPr
       setUsername('')
       setDisplayName('')
       setRole('member')
+      setAreaIds([])
       setSubmitted(false)
       usernameRef.current?.focus()
     }
@@ -106,6 +112,9 @@ export function CreatePersonForm({ checkUsername, onCreate }: CreatePersonFormPr
           { value: 'admin', label: t('role.admin') },
         ]}
       />
+      {areas && areas.length > 0 ? (
+        <AreaChecklist label={t('admin.create.areas')} areas={areas} checked={areaIds} onChange={setAreaIds} disabled={pending} />
+      ) : null}
       <p className="text-small text-muted">{t('admin.create.hint')}</p>
       {/* Busy while the username is checked (C5's rule): a press then waits instead of doing nothing. */}
       <Button type="submit" loading={pending || usernameState === 'checking'} className="self-start">

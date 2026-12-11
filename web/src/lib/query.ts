@@ -9,7 +9,7 @@ import { unsubscribeDevice } from './push-device.ts'
 const WEEK = 7 * 24 * 60 * 60 * 1000
 
 /** Raise this whenever the shape of anything cached changes: old caches are then discarded. */
-export const CACHE_VERSION = 'v3'
+export const CACHE_VERSION = 'v4' // v4: the directory carries areas (036)
 
 export const queryClient = new QueryClient({
   defaultOptions: {

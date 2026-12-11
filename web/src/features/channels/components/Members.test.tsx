@@ -8,8 +8,8 @@ import { ChannelSettingsForm } from './ChannelSettingsForm.tsx'
 import { MembersPanel } from './MembersPanel.tsx'
 
 const members: MemberRow[] = [
-  { id: 'a', name: 'Ana', username: 'ana', avatarUrl: null, role: 'admin', isMe: true },
-  { id: 'b', name: 'Beto', username: 'beto', avatarUrl: null, role: 'member', isMe: false },
+  { id: 'a', name: 'Ana', username: 'ana', areas: 'Marketing · Diseño', avatarUrl: null, role: 'admin', isMe: true },
+  { id: 'b', name: 'Beto', username: 'beto', areas: '', avatarUrl: null, role: 'member', isMe: false },
 ]
 const admin: ChannelRights = { canAdd: true, canManage: true, canEdit: true, canLeave: true, lastAdmin: false }
 const member: ChannelRights = { canAdd: false, canManage: false, canEdit: false, canLeave: true, lastAdmin: false }
@@ -19,7 +19,7 @@ describe('MembersPanel', () => {
   it('lists the members with their role, and marks me', () => {
     render(<MembersPanel members={members} loading={false} rights={member} busy={false} {...handlers} />)
     const rows = screen.getAllByRole('listitem')
-    expect(rows[0]).toHaveTextContent('AnaTúAdministrador@ana')
+    expect(rows[0]).toHaveTextContent('AnaTúAdministrador@anaMarketing · Diseño')
     expect(rows[1]).toHaveTextContent('Beto@beto')
   })
 

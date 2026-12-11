@@ -29,7 +29,7 @@ describe('channelRights', () => {
 })
 
 describe('sortMembers and countAdmins', () => {
-  const row = (id: string, name: string, role: 'admin' | 'member'): MemberRow => ({ id, name, username: null, avatarUrl: null, role, isMe: false })
+  const row = (id: string, name: string, role: 'admin' | 'member'): MemberRow => ({ id, name, username: null, areas: '', avatarUrl: null, role, isMe: false })
   it('puts admins first, then by name without regard to accents', () => {
     expect(sortMembers([row('c', 'Caro', 'member'), row('z', 'Zoe', 'admin'), row('a', 'Álvaro', 'member')], 'es').map((r) => r.id)).toEqual(['z', 'a', 'c'])
   })

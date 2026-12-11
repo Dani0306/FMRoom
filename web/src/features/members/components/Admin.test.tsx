@@ -14,6 +14,7 @@ const row = (over: Partial<PersonRow>): PersonRow => ({
   avatarUrl: null,
   role: 'member',
   status: 'active',
+  areas: [],
   ...over,
 })
 

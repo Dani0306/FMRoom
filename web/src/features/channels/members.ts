@@ -39,6 +39,8 @@ export type MemberRow = {
   id: string
   name: string
   username: string | null
+  /** Their areas as one line (036), empty when none. */
+  areas: string
   avatarUrl: string | null
   role: 'admin' | 'member'
   isMe: boolean

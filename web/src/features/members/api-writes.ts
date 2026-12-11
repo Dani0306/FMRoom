@@ -25,9 +25,9 @@ export class AccountActionFailed extends Error {
 
 const ACCOUNT_ERRORS: readonly string[] = ['taken', 'removed', 'self', 'last_admin', 'not_admin', 'not_found']
 
-async function callAccounts(name: 'create-member' | 'update-member', body: Record<string, string>): Promise<void> {
-  const { error } = await supabase.functions.invoke(name, { body })
-  if (!error) return
+async function callAccounts(name: 'create-member' | 'update-member', body: Record<string, string>): Promise<unknown> {
+  const { data, error } = await supabase.functions.invoke(name, { body })
+  if (!error) return data
   if (error instanceof FunctionsFetchError) throw new AccountActionFailed('network')
   if (error instanceof FunctionsHttpError) {
     const answer = (await error.context.json().catch(() => ({}))) as { error?: string }
@@ -38,8 +38,12 @@ async function callAccounts(name: 'create-member' | 'update-member', body: Recor
 }
 
 /** Creates a person who signs in with this username and the shared default password, once. */
-export const createMember = (values: { username: string; displayName: string; role: CompanyRole }) =>
-  callAccounts('create-member', { username: values.username, display_name: values.displayName, role: values.role })
+/** Resolves with the new person's id (the function's answer), so their areas can follow (036). */
+export async function createMember(values: { username: string; displayName: string; role: CompanyRole }): Promise<string> {
+  const answer = (await callAccounts('create-member', { username: values.username, display_name: values.displayName, role: values.role })) as { id?: unknown } | null
+  if (typeof answer?.id !== 'string') throw new AccountActionFailed('unknown')
+  return answer.id
+}
 
 /** Puts the default password back: the person chooses a new one at their next sign-in. */
 export const resetPassword = (userId: string) => callAccounts('update-member', { action: 'reset_password', user_id: userId })
@@ -175,4 +179,56 @@ export async function removeMember(userId: string): Promise<void> {
     }
   }
   throw new AdminActionFailed('unknown')
+}
+
+// --- Areas (036): plain table writes; the policies let only an active company admin through.
+
+export type AreaErrorKind = 'taken' | 'invalid' | 'not_admin' | 'network' | 'unknown'
+
+export class AreaActionFailed extends Error {
+  readonly kind: AreaErrorKind
+  constructor(kind: AreaErrorKind) {
+    super(`Area action failed: ${kind}`)
+    this.kind = kind
+  }
+}
+
+function areaError(error: { code?: string; message?: string }): AreaActionFailed {
+  if (error.code === '23505') return new AreaActionFailed('taken')
+  if (error.code === '23514') return new AreaActionFailed('invalid')
+  if (error.code === '42501') return new AreaActionFailed('not_admin')
+  if (isAuthRetryableFetchError(error) || error.message?.includes('Failed to fetch')) return new AreaActionFailed('network')
+  return new AreaActionFailed('unknown')
+}
+
+export async function createArea(name: string): Promise<void> {
+  const { error } = await supabase.from('areas').insert({ name })
+  if (error) throw areaError(error)
+}
+
+export async function renameArea(id: string, name: string): Promise<void> {
+  // A refused update matches nothing and raises nothing: ask for the row back to know.
+  const { data, error } = await supabase.from('areas').update({ name }).eq('id', id).select('id')
+  if (error) throw areaError(error)
+  if (data.length === 0) throw new AreaActionFailed('not_admin')
+}
+
+export async function deleteArea(id: string): Promise<void> {
+  const { data, error } = await supabase.from('areas').delete().eq('id', id).select('id')
+  if (error) throw areaError(error)
+  if (data.length === 0) throw new AreaActionFailed('not_admin')
+}
+
+/** Puts a person in exactly these areas: what was ticked is added, what was unticked removed. */
+export async function setPersonAreas(personId: string, from: string[], to: string[]): Promise<void> {
+  const added = to.filter((id) => !from.includes(id))
+  const removed = from.filter((id) => !to.includes(id))
+  if (removed.length > 0) {
+    const { error } = await supabase.from('profile_areas').delete().eq('profile_id', personId).in('area_id', removed)
+    if (error) throw areaError(error)
+  }
+  if (added.length > 0) {
+    const { error } = await supabase.from('profile_areas').insert(added.map((area_id) => ({ profile_id: personId, area_id })))
+    if (error) throw areaError(error)
+  }
 }

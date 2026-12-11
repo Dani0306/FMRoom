@@ -455,6 +455,14 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **Safe areas are three utilities** in `globals.css` (`safe-x`, `safe-top`, `safe-bottom`; `env(safe-area-inset-*)`, zero where the device draws nothing): the shell pads its sides and top, the conversation column and the sidebar pad their bottoms (the column's colour is the composer's, so no strip shows).
 - **A keyboard is tested by faking `visualViewport`** (`e2e/phone.spec.ts`): an init script replaces it with an `EventTarget` whose `height` the test lowers, then dispatches `resize`. Chrome reports no safe-area insets, so the test checks the rules exist; the real notch is checked by hand.
 
+**Areas (036)**
+
+- **A person's areas travel with the directory,** embedded through the foreign keys (`profile_areas(areas(id, name))` in `getDirectory()` and `getPeople()`), so no screen asks for them separately; only `/admin` reads the whole list (`['members', 'areas']`). `profile_changed` carries no areas: `applyProfileChange()` keeps the ones cached, and `areas_changed` (no payload, once per statement) makes the app read the members queries again.
+- **An area's id is the database's:** only `name` is granted for an insert, so the browser cannot choose one (a test that inserts with an id gets `42501`). Find a test's area by its name.
+- **A refused update or delete on `areas` raises nothing:** it matches no row. `renameArea()` and `deleteArea()` ask for the rows back (`.select('id')`) and treat none as refused.
+- **A toast is a dialog whose name can start like another's** ("Áreas de Beto guardadas." and the dialog "Áreas de Beto"): match dialog names with `exact: true` when a toast may be up.
+- **Areas sort by Spanish collation** (`localeCompare(…, 'es', { sensitivity: 'base' })`): "Área…" comes before "Marketing". A test that reads a person's line expects that order.
+
 **Accounts without email (032)**
 
 - **Sign-in is by username over a hidden address.** Supabase Auth signs in by email, so an account's Auth address is `<username>@users.fmroom.invalid` (`.invalid` is reserved: no mail can ever be delivered). The browser builds it (`features/auth/address.ts`) and so do the functions (`supabase/functions/_shared/accounts.ts`): keep the two in step. Auth accepted every username shape our rule allows (`.ana`, `a..b`, `___`), checked locally; check the cloud with the first account made. A public "which address belongs to this username" function would list who has an account: never.

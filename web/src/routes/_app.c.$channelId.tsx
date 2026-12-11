@@ -10,7 +10,7 @@ import type { PanelView } from '@/features/channels/channel-panel.tsx'
 import type { TaskDraft } from '@/features/tasks/task-panel.tsx'
 import { ChannelHeader } from '@/features/channels/components/ChannelHeader.tsx'
 import { readThrough, useChannelMembers, useMyChannels } from '@/features/channels/queries.ts'
-import { avatarUrl, useDirectory, useMyProfile } from '@/features/members/queries.ts'
+import { areaLine, avatarUrl, useDirectory, useMyProfile } from '@/features/members/queries.ts'
 import { useReportFocus } from '@/features/notifications/focus.ts'
 import { Composer } from '@/features/messages/components/Composer.tsx'
 import { MessageList } from '@/features/messages/components/MessageList.tsx'
@@ -77,7 +77,12 @@ function ChannelPage() {
   const authors = useMemo(() => {
     const byId = new Map<string, Author>()
     for (const person of directory ?? []) {
-      byId.set(person.id, { name: person.display_name ?? '', avatarUrl: avatarUrl(person.avatar_path), former: person.status === 'removed' })
+      byId.set(person.id, {
+        name: person.display_name ?? '',
+        avatarUrl: avatarUrl(person.avatar_path),
+        former: person.status === 'removed',
+        areas: areaLine(person.areas),
+      })
     }
     return byId
   }, [directory])
@@ -107,7 +112,7 @@ function ChannelPage() {
         : []
     })
   }, [members, directory, myId])
-  const someone = useMemo<Author>(() => ({ name: t('messages.someone'), avatarUrl: null, former: false }), [t])
+  const someone = useMemo<Author>(() => ({ name: t('messages.someone'), avatarUrl: null, former: false, areas: '' }), [t])
   const authorOf = useCallback((id: string | null): Author => (id ? authors.get(id) : undefined) ?? someone, [authors, someone])
   const [panel, setPanel] = useState<{ open: boolean; view: PanelView; loaded: boolean }>({ open: false, view: 'members', loaded: false })
   const tasksButton = useRef<HTMLButtonElement>(null)

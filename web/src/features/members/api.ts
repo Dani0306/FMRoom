@@ -12,12 +12,17 @@ export type MyProfile = Pick<ProfileRow, 'id' | 'email' | 'username' | 'display_
 export type DirectoryProfile = Pick<ProfileRow, 'id' | 'username' | 'display_name' | 'avatar_path' | 'role' | 'status'>
 export type ProfileLocale = Database['public']['Enums']['profile_locale']
 export type ProfileStatus = Database['public']['Enums']['profile_status']
+/** One of FMR's areas (036). Its name is data, written by an admin. */
+export type Area = { id: string; name: string }
+/** A person in the directory: the public fields and their areas, by name (036). */
+export type DirectoryPerson = DirectoryProfile & { areas: Area[] }
 /** What a company admin sees of each person on /admin: the directory plus the email. */
-export type Person = Pick<ProfileRow, 'id' | 'email' | 'username' | 'display_name' | 'avatar_path' | 'role' | 'status'>
+export type Person = Pick<ProfileRow, 'id' | 'email' | 'username' | 'display_name' | 'avatar_path' | 'role' | 'status'> & { areas: Area[] }
 
 export const MY_PROFILE_COLUMNS = 'id, email, username, display_name, avatar_path, role, status, locale'
-const DIRECTORY_COLUMNS = 'id, username, display_name, avatar_path, role, status'
-const PEOPLE_COLUMNS = 'id, email, username, display_name, avatar_path, role, status'
+// Each person's areas come in the same request, through profile_areas' foreign keys (036).
+const DIRECTORY_COLUMNS = 'id, username, display_name, avatar_path, role, status, profile_areas(areas(id, name))'
+const PEOPLE_COLUMNS = 'id, email, username, display_name, avatar_path, role, status, profile_areas(areas(id, name))'
 export type CompanyRole = Database['public']['Enums']['company_role']
 
 export class SignedOut extends Error {
@@ -47,10 +52,24 @@ export async function getMyProfile(): Promise<MyProfile | null> {
 // --- The directory and my own profile (A5) ---
 
 /** Everyone the signed-in person can see. One request; the cache and the `directory` topic keep it. */
-export async function getDirectory(): Promise<DirectoryProfile[]> {
+export async function getDirectory(): Promise<DirectoryPerson[]> {
   const { data, error } = await supabase.from('profiles').select(DIRECTORY_COLUMNS).order('display_name')
   if (error) throw error
-  return data
+  return data.map(({ profile_areas, ...person }) => ({ ...person, areas: areasOf(profile_areas) }))
+}
+
+/** The embedded rows as a list of areas, by name. */
+export function areasOf(rows: { areas: Area | null }[]): Area[] {
+  return rows
+    .flatMap((row) => (row.areas ? [row.areas] : []))
+    .sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }))
+}
+
+/** Every area, by name: only /admin asks (everyone else meets areas through the directory). */
+export async function getAreas(): Promise<Area[]> {
+  const { data, error } = await supabase.from('areas').select('id, name')
+  if (error) throw error
+  return areasOf(data.map((area) => ({ areas: area })))
 }
 
 export const avatars = () => supabase.storage.from('avatars')
@@ -64,5 +83,5 @@ export function avatarUrl(path: string | null): string | null {
 export async function getPeople(): Promise<Person[]> {
   const { data, error } = await supabase.from('profiles').select(PEOPLE_COLUMNS)
   if (error) throw error
-  return data
+  return data.map(({ profile_areas, ...person }) => ({ ...person, areas: areasOf(profile_areas) }))
 }

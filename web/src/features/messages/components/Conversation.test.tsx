@@ -20,7 +20,7 @@ const message = (over: Partial<Message> & { state?: 'sending' | 'failed' }): Mes
   mentions: [],
   ...over,
 })
-const author = { name: 'Ana', avatarUrl: null, former: false }
+const author = { name: 'Ana', avatarUrl: null, former: false, areas: '' }
 const row = { startsRun: true, author, time: '10:00', onRetry: () => {}, onDiscard: () => {} }
 
 function inList(node: React.ReactNode) {
@@ -34,6 +34,15 @@ describe('MessageRow', () => {
     expect(screen.getByText('10:00')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'https://forestmr.com' })).toHaveAttribute('rel', 'noopener noreferrer')
     expect(screen.getByText(/<b>hola<\/b>/)).toBeInTheDocument()
+  })
+
+  it('shows the author\'s areas beside the name, at the start of a run only (036)', () => {
+    const inAreas = { ...author, areas: 'Marketing · Diseño' }
+    const { unmount } = inList(<MessageRow {...row} author={inAreas} message={message({})} />)
+    expect(screen.getByText('Marketing · Diseño')).toBeInTheDocument()
+    unmount()
+    inList(<MessageRow {...row} startsRun={false} author={inAreas} message={message({})} />)
+    expect(screen.queryByText('Marketing · Diseño')).not.toBeInTheDocument()
   })
 
   it('while sending, it says so to a screen reader', () => {
@@ -123,7 +132,7 @@ describe('MessageRow actions', () => {
 
 describe('a reply', () => {
   const quote = { id: 'o', author_id: 'beto', body: 'el original', created_at: new Date().toISOString(), deleted: false }
-  const beto = { name: 'Beto', avatarUrl: null, former: false }
+  const beto = { name: 'Beto', avatarUrl: null, former: false, areas: '' }
   it('shows its quote, which goes to the original', async () => {
     const onOpenQuote = vi.fn()
     inList(<MessageRow {...row} message={message({ reply_to_id: 'o', reply_to: quote, body: 'mi respuesta' })} quoteAuthor={beto} onOpenQuote={onOpenQuote} />)
@@ -220,7 +229,7 @@ describe('MessageList', () => {
 
   it("another person's name opens their card; mine is plain text", async () => {
     const onOpenPerson = vi.fn()
-    const authorOf = (id: string | null) => ({ name: id === 'ana' ? 'Ana' : 'Beto', avatarUrl: null, former: false })
+    const authorOf = (id: string | null) => ({ name: id === 'ana' ? 'Ana' : 'Beto', avatarUrl: null, former: false, areas: '' })
     render(
       <MessageList
         {...base}

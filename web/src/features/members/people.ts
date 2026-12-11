@@ -2,7 +2,7 @@ import type { Person } from './api.ts'
 
 // How /admin orders people and what it offers for each. Plain functions, tested on their own.
 
-export type PersonAction = 'makeAdmin' | 'makeMember' | 'resetPassword' | 'rename' | 'remove'
+export type PersonAction = 'makeAdmin' | 'makeMember' | 'areas' | 'resetPassword' | 'rename' | 'remove'
 
 export type PersonRow = Person & { avatarUrl: string | null }
 
@@ -29,7 +29,7 @@ export function sortPeople<T extends Person>(people: T[], locale: string): T[] {
  */
 export function actionsFor(person: Person, meId: string): PersonAction[] {
   if (person.status === 'removed') return []
-  const actions: PersonAction[] = [person.role === 'admin' ? 'makeMember' : 'makeAdmin', 'rename']
+  const actions: PersonAction[] = [person.role === 'admin' ? 'makeMember' : 'makeAdmin', 'areas', 'rename']
   if (person.id !== meId) actions.push('resetPassword', 'remove')
   return actions
 }
