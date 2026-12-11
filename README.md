@@ -212,3 +212,13 @@ Nothing should be reported.
 - **A new migration:** `supabase db push --remote --dry-run`, then `supabase db push --remote`. Once FMR's people use the app, make sure a backup exists first (the Free plan keeps daily backups).
 - **A function:** `supabase functions deploy <name>`.
 - **An Auth setting:** change `supabase/config.jsonc`, then `supabase config diff` and `supabase config push`.
+
+## Measuring the speed budgets after a deploy
+
+The nine budgets are in `CLAUDE.md` → Speed budgets. From `web/`:
+
+- **Budgets 1 and 2** (JavaScript and CSS of the first screen): `npm run build:cloud && npx size-limit`.
+- **Budget 4, Lighthouse:** `npm run lighthouse` scores the live sign-in page on this Mac's Chrome (mobile, simulated slow 4G, 4× CPU; three runs, the median). It reads only the public page.
+- **Budgets 3, 4, 5, 6 and 8 on the live app:** `npm run measure:live`. It signs in as a test account, works only in two private channels of its own (`medidas-a`, `medidas-b`, a few invented messages) and archives them at the end (`--keep` keeps them). Create that account once on `/admin`, choose its password by signing in by hand, then copy `web/.env.measure.example` to `web/.env.measure.local` (git-ignored) and fill in its username and password.
+- **Budgets 7 and 9, and the worst case** (5,000 messages, 60 channels, the longest names): `npm run e2e` runs them on the same production build against the local stack, last and alone (the `budgets` project). They never touch the live database.
+
