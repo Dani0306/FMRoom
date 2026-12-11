@@ -17,6 +17,7 @@ const resyncHandlers = new Set<() => void>()
 const channels = new Map<string, RealtimeChannel>()
 let running = false
 let resyncTimer: ReturnType<typeof setTimeout> | null = null
+let stopWatchingSession: (() => void) | null = null
 
 /** Calls `handler` with each `event` on `topic`. Returns a function that stops listening. */
 export function listen(topic: string, event: string, handler: Handler): () => void {
@@ -50,10 +51,38 @@ export function onResync(handler: () => void): () => void {
   }
 }
 
+/**
+ * Back from more than five minutes offline (P3, Definition of done 18), the access token has
+ * expired: the refetch on reconnect is refused (401), and supabase-js renews the session only
+ * after a failed renewal's cooldown (a minute, REFRESH_FAILURE_COOLDOWN_MS in auth-js). Waiting
+ * for a topic to rejoin after that took 48 s in all; resyncing on the renewal itself saves the
+ * socket's wait. The topics rejoin on their own (realtime-js retries until the new token is
+ * accepted): forcing a rejoin piled duplicate joins on the server, which closed them all (P3).
+ * Only after the device went offline: a routine renewal every few minutes must not
+ * refetch everything.
+ */
+function watchSession(): () => void {
+  let missed = false
+  const offline = () => {
+    missed = true
+  }
+  window.addEventListener('offline', offline)
+  const { data } = supabase.auth.onAuthStateChange((event) => {
+    if (event !== 'TOKEN_REFRESHED' || !missed || !navigator.onLine) return
+    missed = false
+    requestResync()
+  })
+  return () => {
+    window.removeEventListener('offline', offline)
+    data.subscription.unsubscribe()
+  }
+}
+
 /** Joins every registered topic. Safe to call twice. */
 export function startRealtime(): void {
   if (running) return
   running = true
+  stopWatchingSession = watchSession()
   for (const topic of handlers.keys()) join(topic)
 }
 
@@ -61,6 +90,8 @@ export function startRealtime(): void {
 export function stopRealtime(): void {
   if (!running) return
   running = false
+  stopWatchingSession?.()
+  stopWatchingSession = null
   if (resyncTimer) clearTimeout(resyncTimer)
   resyncTimer = null
   for (const channel of channels.values()) void supabase.removeChannel(channel)
