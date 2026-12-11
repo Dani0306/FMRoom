@@ -163,6 +163,8 @@ The database schema is the meeting point of the app. Change this section first, 
 | `tasks` | Tasks of a channel (O6). The browser makes the `id`; the database sets `created_by`, `created_at`, `updated_at` and `completed_at` (set when the status becomes `done`, cleared when it leaves it). The owner is an active member of the conversation when the task is given; `source_message_id` is a message of the same conversation. Deleting removes the row. Read-only in an archived conversation | `id`, `channel_id`, `title` (1 to 200 characters, no spaces at either end), `owner_id`, `due_date` (a date with no time), `status`, `source_message_id`, `created_by`, `created_at`, `updated_at`, `completed_at` |
 | `push_subscriptions` | One row per device that accepted notifications. Read, added and deleted only by the person while active, never changed; `endpoint` must be a known push service's (Chrome's, Firefox's, Apple's, Windows'); deleted by `remove_person()` and by `send-push` when the push service answers that it is gone (O4) | `id`, `user_id`, `endpoint` (unique), `p256dh`, `auth`, `user_agent`, `created_at` |
 | `channel_focus` | The conversation a person has open and in focus, for 45 seconds after the app last said so; `send-push` skips them there. Only the person reads and writes theirs, as an active member of that conversation (O4) | `user_id`, `channel_id`, `until` (the database's clock plus 45 s, whatever the browser sends) |
+| `areas` | FMR's areas (036), a list a company admin keeps: Marketing, Artistas… Read by every active person; only an active company admin creates, renames or deletes one. Its name is shown as written, in both languages | `id`, `name` (1 to 40 characters, no spaces at either end, unique without regard to case), `created_at` |
+| `profile_areas` | Which areas a person is in, several allowed (036). Deleted with the person's profile or the area; a removed person keeps theirs. Read by every active person; only an active company admin adds or deletes a row | `profile_id`, `area_id` (both the key) |
 
 **Fixed sets.** Postgres enums in the database, unions generated into TypeScript. Never plain strings.
 
@@ -178,9 +180,9 @@ The database schema is the meeting point of the app. Change this section first, 
 | Task status (`tasks.status`, type `task_status`) | `todo`, `doing`, `done` |
 | Search kind (`search()`'s `kind`, type `search_kind`) | `messages`, `files` |
 
-**Limits.** Message body up to 4,000 characters. Up to 10 attachments per message, 25 MB each. Voice notes up to 5 minutes. Username 3 to 20 characters: lowercase letters, digits, `.` and `_`. Display name 1 to 60 characters. Channel name 1 to 50 characters, no spaces at either end. Channel topic up to 250 characters. Task title up to 200.
+**Limits.** Message body up to 4,000 characters. Up to 10 attachments per message, 25 MB each. Voice notes up to 5 minutes. Username 3 to 20 characters: lowercase letters, digits, `.` and `_`. Display name 1 to 60 characters. Channel name 1 to 50 characters, no spaces at either end. Channel topic up to 250 characters. Task title up to 200. Area name 1 to 40 characters.
 
-**A message as the app holds it.** Messages carry ids, not people: the member directory (`profiles`: id, username, display name, picture, role, status) is loaded once, cached, and kept current by the `directory` topic, so no message waits on a join.
+**A message as the app holds it.** Messages carry ids, not people: the member directory (`profiles`: id, username, display name, picture, role, status, and since 036 the ids of their areas, in the same request) is loaded once, cached, and kept current by the `directory` topic, so no message waits on a join.
 
 ```json
 {
@@ -222,6 +224,8 @@ The database schema is the meeting point of the app. Change this section first, 
 | Action | Company admin | Channel admin | Channel member | Active, not in the channel |
 | --- | --- | --- | --- | --- |
 | See the member directory | Yes | Yes | Yes | Yes |
+| See a person's areas | Yes | Yes | Yes | Yes |
+| Create, rename or delete an area; set a person's areas (036) | Yes | No | No | No |
 | Create a person, reset their password, rename them (032), change a company role, remove a person | Yes | No | No | No |
 | Create a channel (the creator becomes its admin) | Yes | Yes | Yes | Yes |
 | See a public channel in Browse (name, topic, member count) and join it | Yes | — | — | Yes |
@@ -270,7 +274,7 @@ Nobody changes a profile's `role`, `status`, `email` or `id` through the API, a 
 | Topic | Events | Payload |
 | --- | --- | --- |
 | `channel:<channel_id>` | `message_created`, `message_updated` (an edit or a delete), `task_changed`, `channel_changed` (renamed, topic, public or private, archived, or its members changed) | The full message or task (`{ id, channel_id, deleted: true }` for a deleted task, O6); the channel id for `channel_changed`. Only the channel's active members receive it (a company admin only as a member) |
-| `directory` | `profile_changed` (a name, username, picture, role or status changed; a first password chosen; a reset; a removal) | The profile's `id`, `username`, `display_name`, `avatar_path`, `role`, `status`; never the email or the language. Every active person receives it |
+| `directory` | `profile_changed` (a name, username, picture, role or status changed; a first password chosen; a reset; a removal), `areas_changed` (an area created, renamed or deleted, or someone's areas changed, 036) | The profile's `id`, `username`, `display_name`, `avatar_path`, `role`, `status`; never the email or the language. Nothing for `areas_changed`: the app reads the directory and the areas again. Every active person receives it |
 | `user:<user_id>` | `membership_changed` (added to or removed from a channel, a role change, a new direct message), `access_revoked`, `read_changed` (I read a conversation on one of my devices, O1), `notify_changed` (I changed a conversation's notification level on one of my devices, O3) | The channel id; nothing for `access_revoked`; the channel id and the new `last_read_at` for `read_changed`; the channel id and the new level for `notify_changed`. Only that person, while active, receives it |
 
 A connection may join at most 100 topics (Realtime's limit on every plan up to Team): the app joins `directory`, `user:<my id>` and the topics of its 90 most recently active channels and direct messages; any beyond those are refreshed on reconnect and return to the tab, not live (C2).
@@ -372,6 +376,11 @@ Pictures get their small copy in the browser before upload, and their width and 
   - Removing cuts access at once: every policy reads the person's `status`, so their token stops opening anything; their sessions are ended; their open tabs receive `access_revoked` and go to `/login` with a clear message.
   - Their messages stay, shown under their name as a former member. A direct message with them stays readable and can no longer be written to. (Checked in M2 and M3, when messages exist.)
   - **Done when:** with the removed person's tab open in a second browser, that tab is on `/login` within 2 seconds; a request made with their saved token returns no rows; they cannot sign in again; and a test with a raw socket and the old token shows live events stop within the bound written in `AGENTS.md` section 11.
+
+- [ ] **A7 — Areas** (`areas`, `profile_areas`, `/admin`; added 2026-12-11 in 036)
+  - A company admin keeps the list of FMR's areas on `/admin` (create, rename, delete) and gives each person one or more, from their menu or when creating them. It starts with Marketing, Artistas, Producción, Dirección, Desarrollo, Manejo, Administración, Gerencia, Colaborador, Modelo and Diseño.
+  - A person's areas show beside their name on each message, on their card, in Settings (read only), in the members panel and on `/admin`. A change reaches every open app live (`areas_changed`).
+  - **Done when:** an admin creates, renames and deletes an area, gives a person two areas, and a second browser shows them beside that person's name on their messages and on their card without a reload; a member cannot create an area or change anyone's areas, by the app or by a direct request.
 
 ### Channels
 

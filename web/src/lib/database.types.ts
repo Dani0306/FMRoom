@@ -5,7 +5,21 @@ export type Database = {
   
   "public": {
           Tables: {
-            "attachments": {
+            "areas": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"name": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"attachments": {
                   Row: {
                     "channel_id": string,"created_at": string,"duration_ms": number | null,"file_name": string,"height": number | null,"id": string,"kind": Database["public"]['Enums']["attachment_kind"],"message_id": string,"mime_type": string,"position": number,"size_bytes": number,"storage_path": string,"thumb_path": string | null,"waveform": Json | null,"width": number | null
                   }
@@ -164,6 +178,32 @@ isOneToOne: false
       columns: ["reply_to_id"]
 isOneToOne: false
       referencedRelation: "messages"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"profile_areas": {
+                  Row: {
+                    "area_id": string,"profile_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "area_id": string,"profile_id": string
+                  }
+                  Update: {
+                    "area_id"?: string,"profile_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "profile_areas_area_id_fkey"
+      columns: ["area_id"]
+isOneToOne: false
+      referencedRelation: "areas"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profile_areas_profile_id_fkey"
+      columns: ["profile_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]
