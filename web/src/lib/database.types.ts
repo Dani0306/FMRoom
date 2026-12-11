@@ -344,7 +344,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "attachment_kind": "image"|"file"|"voice","channel_kind": "public"|"private"|"dm","channel_role": "admin"|"member","company_role": "admin"|"member","notify_level": "all"|"mentions"|"none","profile_locale": "es"|"en","profile_status": "invited"|"active"|"removed","search_kind": "messages"|"files","task_status": "todo"|"doing"|"done"
+            "attachment_kind": "image"|"file"|"voice"|"video","channel_kind": "public"|"private"|"dm","channel_role": "admin"|"member","company_role": "admin"|"member","notify_level": "all"|"mentions"|"none","profile_locale": "es"|"en","profile_status": "invited"|"active"|"removed","search_kind": "messages"|"files","task_status": "todo"|"doing"|"done"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -460,7 +460,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "attachment_kind": ["image", "file", "voice"],"channel_kind": ["public", "private", "dm"],"channel_role": ["admin", "member"],"company_role": ["admin", "member"],"notify_level": ["all", "mentions", "none"],"profile_locale": ["es", "en"],"profile_status": ["invited", "active", "removed"],"search_kind": ["messages", "files"],"task_status": ["todo", "doing", "done"]
+            "attachment_kind": ["image", "file", "voice", "video"],"channel_kind": ["public", "private", "dm"],"channel_role": ["admin", "member"],"company_role": ["admin", "member"],"notify_level": ["all", "mentions", "none"],"profile_locale": ["es", "en"],"profile_status": ["invited", "active", "removed"],"search_kind": ["messages", "files"],"task_status": ["todo", "doing", "done"]
           }
         }
 } as const

@@ -147,7 +147,7 @@ select function_privs_are('public', 'claim_push', array['uuid'], 'anon', array[]
 select set_config('test.request', (select id::text from private.push_requests where message_id = 'f7000000-0000-4000-8000-000000000001'), true);
 create temporary table claimed as select public.claim_push(current_setting('test.request')::uuid) as c;
 select is((select (c -> 'message') - 'channel_id' from claimed),
-  '{"kind": "public", "channel_name": "pt canal", "author_name": "AU", "first_line": "Hola a todos", "images": 0, "files": 0, "voice": 0}'::jsonb,
+  '{"kind": "public", "channel_name": "pt canal", "author_name": "AU", "first_line": "Hola a todos", "images": 0, "files": 0, "voice": 0, "videos": 0}'::jsonb,
   'the claim gives the text''s parts');
 select is((select jsonb_array_length(c -> 'recipients') from claimed), 3, 'and every device to tell');
 select is((select r ->> 'endpoint' from claimed, jsonb_array_elements(c -> 'recipients') r where r ->> 'locale' = 'en' order by 1 limit 1), 'https://fcm.googleapis.com/fcm/send/en-1', 'with each device''s address and language');
@@ -161,7 +161,8 @@ insert into public.messages (id, channel_id, author_id, body) values
 insert into public.attachments (id, message_id, channel_id, position, kind, storage_path, file_name, mime_type, size_bytes, width, height, duration_ms, waveform) values
   (gen_random_uuid(), 'f7000000-0000-4000-8000-000000000007', 'f6000000-0000-4000-8000-000000000001', 0, 'image', 'pt/a.webp', 'a.webp', 'image/webp', 10, 10, 10, null, null),
   (gen_random_uuid(), 'f7000000-0000-4000-8000-000000000007', 'f6000000-0000-4000-8000-000000000001', 1, 'image', 'pt/b.webp', 'b.webp', 'image/webp', 10, 10, 10, null, null),
-  (gen_random_uuid(), 'f7000000-0000-4000-8000-000000000007', 'f6000000-0000-4000-8000-000000000001', 2, 'voice', 'pt/c.m4a', 'c.m4a', 'audio/mp4', 10, null, null, 1000, '[1]');
+  (gen_random_uuid(), 'f7000000-0000-4000-8000-000000000007', 'f6000000-0000-4000-8000-000000000001', 2, 'voice', 'pt/c.m4a', 'c.m4a', 'audio/mp4', 10, null, null, 1000, '[1]'),
+  (gen_random_uuid(), 'f7000000-0000-4000-8000-000000000007', 'f6000000-0000-4000-8000-000000000001', 3, 'video', 'pt/d.mp4', 'd.mp4', 'video/mp4', 10, 1920, 1080, 61000, null);
 insert into private.push_requests (id, message_id) values
   ('f8000000-0000-4000-8000-000000000006', 'f7000000-0000-4000-8000-000000000006'),
   ('f8000000-0000-4000-8000-000000000007', 'f7000000-0000-4000-8000-000000000007');
@@ -169,7 +170,7 @@ insert into private.push_requests (id, message_id, created_at) values
   ('f8000000-0000-4000-8000-000000000008', 'f7000000-0000-4000-8000-000000000001', now() - interval '11 minutes');
 select is(public.claim_push('f8000000-0000-4000-8000-000000000006') -> 'message' ->> 'first_line', repeat('x', 119) || '…', 'the first line with text, trimmed, cut to 120 characters');
 select is((public.claim_push('f8000000-0000-4000-8000-000000000007') -> 'message') - 'channel_id' - 'kind' - 'channel_name' - 'author_name',
-  '{"first_line": null, "images": 2, "files": 0, "voice": 1}'::jsonb, 'a message with only files: what it carries, counted');
+  '{"first_line": null, "images": 2, "files": 0, "voice": 1, "videos": 1}'::jsonb, 'a message with only files: what it carries, counted');
 select is(public.claim_push('f8000000-0000-4000-8000-000000000008') -> 'found', 'false'::jsonb, 'a request older than 10 minutes is not honoured');
 
 -- ---------------------------------------------------------------- Removal

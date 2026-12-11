@@ -4,7 +4,7 @@
 -- an invited (IN) and a removed (RM) person.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(48);
+select plan(57);
 
 insert into auth.users (id, aud, role, email) values
   ('ec000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'at-au@test.test'),
@@ -136,6 +136,28 @@ select throws_ok($$select public.send_message('ee000000-0000-4000-8000-000000000
 select lives_ok($$select public.send_message('ee000000-0000-4000-8000-000000000005', 'ed000000-0000-4000-8000-000000000001', '', null, '[{"id":"ef000000-0000-4000-8000-0000000000a1","kind":"voice","storage_path":"ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000005/ef000000-0000-4000-8000-0000000000a1.m4a","file_name":"nota-de-voz.m4a","mime_type":"audio/mp4","duration_ms":3000,"waveform":[10,60,100,40]}]')$$, 'a voice note with its length and peaks is sent');
 select results_eq($$select kind::text, duration_ms, jsonb_array_length(waveform) from public.attachments where message_id = 'ee000000-0000-4000-8000-000000000005'$$, $$values ('voice', 3000, 4)$$, 'stored with them');
 reset role;
+
+-- ---------------------------------------------------------------- Videos (037)
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"ec000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+insert into storage.objects (bucket_id, name, owner_id, metadata) values
+  ('attachments', 'ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000006/ef000000-0000-4000-8000-0000000000b1.mp4', 'ec000000-0000-4000-8000-000000000001', '{"size": 2400000, "mimetype": "video/mp4"}'),
+  ('attachments', 'ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000006/ef000000-0000-4000-8000-0000000000b1-thumb.webp', 'ec000000-0000-4000-8000-000000000001', '{"size": 24000, "mimetype": "image/webp"}'),
+  ('attachments', 'ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000007/ef000000-0000-4000-8000-0000000000b2.mov', 'ec000000-0000-4000-8000-000000000001', '{"size": 900000, "mimetype": "video/quicktime"}'),
+  ('attachments', 'ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000007/ef000000-0000-4000-8000-0000000000b3.m4a', 'ec000000-0000-4000-8000-000000000001', '{"size": 9000, "mimetype": "audio/mp4"}');
+select throws_ok($$select public.send_message('ee000000-0000-4000-8000-000000000006', 'ed000000-0000-4000-8000-000000000001', '', null, '[{"id":"ef000000-0000-4000-8000-0000000000b1","kind":"video","storage_path":"ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000006/ef000000-0000-4000-8000-0000000000b1.mp4","thumb_path":"ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000006/ef000000-0000-4000-8000-0000000000b1-thumb.webp","file_name":"clip-ensayo.mp4","mime_type":"video/mp4","width":1920,"height":1080}]')$$, '23514', null, 'a video without its length is refused');
+select throws_ok($$select public.send_message('ee000000-0000-4000-8000-000000000006', 'ed000000-0000-4000-8000-000000000001', '', null, '[{"id":"ef000000-0000-4000-8000-0000000000b1","kind":"video","storage_path":"ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000006/ef000000-0000-4000-8000-0000000000b1.mp4","thumb_path":"ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000006/ef000000-0000-4000-8000-0000000000b1-thumb.webp","file_name":"clip-ensayo.mp4","mime_type":"video/mp4","duration_ms":61000}]')$$, '23514', null, 'nor without its size');
+select throws_ok($$select public.send_message('ee000000-0000-4000-8000-000000000006', 'ed000000-0000-4000-8000-000000000001', '', null, '[{"id":"ef000000-0000-4000-8000-0000000000b1","kind":"video","storage_path":"ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000006/ef000000-0000-4000-8000-0000000000b1.mp4","thumb_path":"ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000006/ef000000-0000-4000-8000-0000000000b1-thumb.webp","file_name":"clip-ensayo.mp4","mime_type":"video/mp4","width":1920,"height":1080,"duration_ms":3600001}]')$$, '23514', null, 'nor over an hour');
+select lives_ok($$select public.send_message('ee000000-0000-4000-8000-000000000006', 'ed000000-0000-4000-8000-000000000001', 'Ensayo', null, '[{"id":"ef000000-0000-4000-8000-0000000000b1","kind":"video","storage_path":"ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000006/ef000000-0000-4000-8000-0000000000b1.mp4","thumb_path":"ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000006/ef000000-0000-4000-8000-0000000000b1-thumb.webp","file_name":"clip-ensayo.mp4","mime_type":"video/mp4","width":1920,"height":1080,"duration_ms":3540000}]')$$, 'a video of 59 minutes with its size, length and poster is sent');
+select results_eq($$select kind::text, width, height, duration_ms, thumb_path is not null, size_bytes from public.attachments where message_id = 'ee000000-0000-4000-8000-000000000006'$$,
+  $$values ('video', 1920, 1080, 3540000, true, 2400000::bigint)$$, 'stored with them, its size read from storage');
+select lives_ok($$select public.send_message('ee000000-0000-4000-8000-000000000007', 'ed000000-0000-4000-8000-000000000001', '', null, '[{"id":"ef000000-0000-4000-8000-0000000000b2","kind":"video","storage_path":"ed000000-0000-4000-8000-000000000001/ee000000-0000-4000-8000-000000000007/ef000000-0000-4000-8000-0000000000b2.mov","file_name":"toma.mov","mime_type":"video/quicktime","width":1080,"height":1920,"duration_ms":4000}]')$$, 'a video without a poster is sent too');
+select is((select count(*)::int from public.search('clip ensayo', null, 'files')), 1, 'search finds a video by its name');
+select is((select file_kind::text from public.search('ensayo', null, 'files') limit 1), 'video', 'as a video');
+reset role;
+-- The voice note's 5 minutes, on the table itself.
+select throws_ok($$insert into public.attachments (id, message_id, channel_id, position, kind, storage_path, file_name, mime_type, size_bytes, duration_ms, waveform)
+  values (gen_random_uuid(), 'ee000000-0000-4000-8000-000000000007', 'ed000000-0000-4000-8000-000000000001', 5, 'voice', 'x/y.m4a', 'y.m4a', 'audio/mp4', 1, 300001, '[1]')$$, '23514', null, 'a voice note over 5 minutes is refused by the table');
 
 select * from finish();
 rollback;

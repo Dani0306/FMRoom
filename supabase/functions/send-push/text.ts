@@ -11,6 +11,8 @@ const es = {
   fileOne: 'Envió un archivo',
   fileOther: 'Envió {count} archivos',
   voice: 'Envió una nota de voz',
+  videoOne: 'Envió un video',
+  videoOther: 'Envió {count} videos',
   someone: 'Alguien',
   taskIn: '{name} te asignó una tarea en #{channel}',
   task: '{name} te asignó una tarea',
@@ -23,6 +25,8 @@ const en: Record<keyof typeof es, string> = {
   fileOne: 'Sent a file',
   fileOther: 'Sent {count} files',
   voice: 'Sent a voice note',
+  videoOne: 'Sent a video',
+  videoOther: 'Sent {count} videos',
   someone: 'Someone',
   taskIn: '{name} gave you a task in #{channel}',
   task: '{name} gave you a task',
@@ -38,6 +42,8 @@ export type PushMessage = {
   images: number
   files: number
   voice: number
+  /** 037: absent from a claim made before videos existed. */
+  videos?: number
 }
 
 function fill(text: string, values: Record<string, string | number>): string {
@@ -52,6 +58,7 @@ export function pushText(locale: Locale, message: PushMessage): { title: string;
   let body = message.first_line ?? ''
   if (!body) {
     if (message.images > 0) body = message.images === 1 ? words.pictureOne : fill(words.pictureOther, { count: message.images })
+    else if ((message.videos ?? 0) > 0) body = message.videos === 1 ? words.videoOne : fill(words.videoOther, { count: message.videos ?? 0 })
     else if (message.voice > 0) body = words.voice
     else if (message.files > 0) body = message.files === 1 ? words.fileOne : fill(words.fileOther, { count: message.files })
   }
