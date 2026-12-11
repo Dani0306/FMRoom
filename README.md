@@ -144,7 +144,7 @@ rm supabase/functions/.env.cloud.local
 supabase functions deploy
 ```
 
-`functions deploy` reads `verify_jwt` from the config: off for `send-push` and `cleanup-attachments`, which the database calls with a one-time request instead of a user's token. The first command makes the cloud's own VAPID pair: the public half goes into `web/.env.cloud.local` for the build, the pair into a file that is sent and then deleted. The five functions are `create-member`, `update-member`, `remove-member`, `send-push` and `cleanup-attachments`. To change the default password later: `supabase secrets set DEFAULT_PASSWORD=…` with a leading space so the shell keeps it out of its history, or the same file again.
+`functions deploy` reads `verify_jwt` from the config: off for `send-push` and `cleanup-attachments`, which the database calls with a one-time request instead of a user's token. The first command makes the cloud's own VAPID pair: the public half goes into `web/.env.cloud.local` for the build, the pair into a file that is sent and then deleted. The five functions are `create-member`, `update-member`, `remove-member`, `send-push` and `cleanup-attachments`. To change the default password later, use the same file again: write the one line `DEFAULT_PASSWORD=…` (no spaces, no quotes), `supabase secrets set --env-file` it, delete it. Typed on the command line instead, the password would be kept in the shell's history (zsh ignores a leading space only with `HIST_IGNORE_SPACE`, off on macOS). If "Crear persona" answers `not_configured` (DevTools → Network → create-member → Response), the secret is missing.
 
 ### 8. Realtime: private topics only
 
