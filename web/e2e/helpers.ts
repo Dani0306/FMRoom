@@ -1,10 +1,11 @@
 import { expect, type Page } from '@playwright/test'
 
-// The seed's invented people (supabase/seed.sql). Local stack only.
+// The seed's invented people (supabase/seed.sql). Local stack only. They sign in with their
+// username (032); these are Auth's hidden addresses behind it, which the API helpers use.
 export const PEOPLE = {
-  ana: 'ana@fmroom.test',
-  beto: 'beto@fmroom.test',
-  caro: 'caro@fmroom.test',
+  ana: 'ana@users.fmroom.invalid',
+  beto: 'beto@users.fmroom.invalid',
+  caro: 'caro@users.fmroom.invalid',
 } as const
 export const PASSWORD = 'fmroom-local'
 
@@ -16,19 +17,22 @@ export const CHANNELS = {
   anaBeto: 'c0000000-0000-4000-8000-000000000004',
 } as const
 
-/** Signs in through the sign-in page and waits to land on `next`. */
+/** Signs in through the sign-in page, by username, and waits to land on `next`. */
 export async function signIn(page: Page, { who = 'beto' as keyof typeof PEOPLE, next = '/' } = {}) {
   await page.goto(`/login?redirect=${encodeURIComponent(next)}`)
-  await page.getByLabel('Correo').fill(PEOPLE[who])
+  await page.getByLabel('Usuario').fill(who)
   await page.getByLabel('Contraseña').fill(PASSWORD)
   await page.getByRole('button', { name: 'Entrar' }).click()
   await expect(page).not.toHaveURL(/\/login/)
 }
 
-/** Signs in anyone (a fresh test person) through the sign-in page and waits to land on `next`. */
+/**
+ * Signs in anyone (a fresh test person) through the sign-in page and waits to land on `next`.
+ * Their username is the part of Auth's address before the `@` (032).
+ */
 export async function signInWith(page: Page, { email, password, next = '/' }: { email: string; password: string; next?: string }) {
   await page.goto(`/login?redirect=${encodeURIComponent(next)}`)
-  await page.getByLabel('Correo').fill(email)
+  await page.getByLabel('Usuario').fill(email.slice(0, email.indexOf('@')))
   await page.getByLabel('Contraseña').fill(password)
   await page.getByRole('button', { name: 'Entrar' }).click()
   await expect(page).not.toHaveURL(/\/login/)

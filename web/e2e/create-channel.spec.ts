@@ -48,7 +48,7 @@ test('C3: a new public and a new private channel open for their creator, and onl
   await expect(sidebar(beto).getByRole('link', { name: 'general' })).toBeVisible()
   await expect(sidebar(beto).getByRole('link', { name: publicName })).toHaveCount(0)
   await expect(sidebar(beto).getByRole('link', { name: new RegExp(`^${privateName}`) })).toHaveCount(0)
-  const token = await tokenFor('beto@fmroom.test')
+  const token = await tokenFor('beto@users.fmroom.invalid')
   const browse = (await (
     await fetch(`${API_URL}/rest/v1/channels?select=id&kind=eq.public&archived_at=is.null`, {
       headers: { apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${token}` },
@@ -126,7 +126,7 @@ test('reopened within 30 s, the app still asks: a channel joined while it was cl
   await first.close()
 
   // While the app is closed, Ana adds them to produccion: no live event reaches anyone.
-  const ana = await tokenFor('ana@fmroom.test')
+  const ana = await tokenFor('ana@users.fmroom.invalid')
   const headers = { apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${ana}`, 'Content-Type': 'application/json' }
   const added = await fetch(`${API_URL}/rest/v1/channel_members`, {
     method: 'POST',

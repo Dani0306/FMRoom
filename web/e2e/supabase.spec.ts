@@ -31,7 +31,7 @@ test('the app client signs in as a seeded person', async ({ page }) => {
   page.on('console', (message) => logged.push(message.text()))
   await page.goto('/')
 
-  const result = await signInFromThePage(page, 'beto@fmroom.test', 'fmroom-local')
+  const result = await signInFromThePage(page, 'beto@users.fmroom.invalid', 'fmroom-local')
 
   expect(result).toEqual({ id: BETO_ID, error: null })
   expect(logged).toContain(`signed in as ${BETO_ID}`)
@@ -40,7 +40,7 @@ test('the app client signs in as a seeded person', async ({ page }) => {
 test('a wrong password is refused', async ({ page }) => {
   await page.goto('/')
 
-  const result = await signInFromThePage(page, 'beto@fmroom.test', 'not-the-password')
+  const result = await signInFromThePage(page, 'beto@users.fmroom.invalid', 'not-the-password')
 
   expect(result.id).toBeNull()
   expect(result.error).not.toBeNull()

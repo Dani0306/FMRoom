@@ -1,7 +1,7 @@
 import { type Browser, type Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { cachedQuery, signIn, signInWith } from './helpers.ts'
-import { API_URL, createActivePerson, emailsTo, freshEmail, invitationTo, PUBLISHABLE_KEY, tokenFor } from './local-stack.ts'
+import { API_URL, createActivePerson, PUBLISHABLE_KEY, tokenFor } from './local-stack.ts'
 
 // Roles change who can do what across the whole file: one test at a time.
 test.describe.configure({ mode: 'serial' })
@@ -65,7 +65,7 @@ test('A6: removing a person sends their open tab to sign-in within 2 s, and thei
   expect(renewed.ok).toBe(false)
 
   // They cannot sign in again.
-  await theirs.getByLabel('Correo').fill(person.email)
+  await theirs.getByLabel('Usuario').fill(person.username)
   await theirs.getByLabel('Contraseña').fill(person.password)
   await theirs.getByRole('button', { name: 'Entrar' }).click()
   await expect(theirs.getByRole('alert')).toHaveText('Tu acceso a FMRoom fue retirado.')
@@ -91,36 +91,23 @@ test('making someone admin opens /admin to them without a reload; making them me
 
 test('the last admin cannot step down', async ({ browser }) => {
   // Earlier runs may have left another admin: make Ana the only one again.
-  const ana = await tokenFor('ana@fmroom.test')
+  const ana = await tokenFor('ana@users.fmroom.invalid')
   const asAna = { apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${ana}`, 'Content-Type': 'application/json' }
   const admins = (await (await fetch(`${API_URL}/rest/v1/profiles?select=id,email&role=eq.admin&status=eq.active`, { headers: asAna })).json()) as {
     id: string
     email: string
   }[]
-  for (const other of admins.filter((a) => a.email !== 'ana@fmroom.test')) {
+  for (const other of admins.filter((a) => a.email !== 'ana@users.fmroom.invalid')) {
     await fetch(`${API_URL}/rest/v1/rpc/set_company_role`, { method: 'POST', headers: asAna, body: JSON.stringify({ p_user_id: other.id, p_role: 'member' }) })
   }
 
   const admin = await openAsAdmin(browser)
   await choose(admin, 'Ana', 'Hacer miembro')
   await expect(admin.getByText('FMRoom necesita al menos un administrador.')).toBeVisible()
-  await expect(admin.getByRole('listitem').filter({ hasText: 'ana@fmroom.test' })).toContainText('Administrador')
+  await expect(admin.getByRole('listitem').filter({ has: admin.getByText('@ana', { exact: true }) })).toContainText('Administrador')
   // And there is no Remove on her own row.
   await admin.getByRole('button', { name: 'Acciones para Ana' }).click()
   await expect(admin.getByRole('menuitem', { name: 'Eliminar de FMRoom' })).toHaveCount(0)
-})
-
-test('an invited person can be sent the invitation again', async ({ browser }) => {
-  const email = freshEmail('again')
-  const admin = await openAsAdmin(browser)
-  await admin.getByLabel('Correo').fill(email)
-  await admin.getByRole('button', { name: 'Enviar invitación' }).click()
-  await invitationTo(email)
-  await expect(admin.getByRole('listitem').filter({ hasText: email })).toContainText('Invitado')
-
-  await choose(admin, email, 'Enviar invitación de nuevo')
-  await expect(admin.getByText(`Enviamos la invitación de nuevo a ${email}.`)).toBeVisible()
-  await expect.poll(async () => (await emailsTo(email)).length).toBe(2)
 })
 
 for (const width of [360, 1280]) {

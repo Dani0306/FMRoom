@@ -18,9 +18,24 @@ export const PUBLISHABLE_KEY = required('VITE_SUPABASE_PUBLISHABLE_KEY')
 export const VAPID_PUBLIC_KEY = required('VITE_VAPID_PUBLIC_KEY')
 const MAILPIT = 'http://127.0.0.1:54324'
 
-/** A fresh invented address for this run. */
-export function freshEmail(prefix = 'e2e') {
-  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}@fmroom.test`
+/**
+ * The local default password every new or reset account starts with (032), an invented one in
+ * the git-ignored supabase/functions/.env, where create-member and update-member read it.
+ */
+export const DEFAULT_PASSWORD = (() => {
+  const line = readFileSync(new URL('../../supabase/functions/.env', import.meta.url), 'utf8')
+    .split('\n')
+    .find((entry) => entry.startsWith('DEFAULT_PASSWORD='))
+  if (!line) throw new Error('DEFAULT_PASSWORD is missing from supabase/functions/.env')
+  return line.slice('DEFAULT_PASSWORD='.length).trim()
+})()
+
+/** Auth's hidden address for a username (032), as the app builds it. */
+export const signInAddress = (username: string) => `${username}@users.fmroom.invalid`
+
+/** A fresh invented username for this run (3–20 of a-z 0-9 . _). */
+export function freshUsername(prefix = 'p') {
+  return `${prefix}_${Math.random().toString(36).slice(2, 12)}`.slice(0, 20)
 }
 
 /** A seeded person's access token, through Auth's password grant. */
@@ -35,77 +50,43 @@ export async function tokenFor(email: string, password = 'fmroom-local'): Promis
   return body.access_token
 }
 
-type MailpitSummary = { ID: string; Subject: string }
-
-/** Every email Mailpit holds for this address, newest first. */
-export async function emailsTo(address: string): Promise<MailpitSummary[]> {
-  const response = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${address}"`)}`)
-  return ((await response.json()) as { messages: MailpitSummary[] }).messages
+/** How many emails the local mail catcher holds: FMRoom sends none (032). */
+export async function mailCount(): Promise<number> {
+  const response = await fetch(`${MAILPIT}/api/v1/messages?limit=1`)
+  return ((await response.json()) as { messages_count?: number; total: number }).total
 }
 
-/** Waits for the newest email holding a link to `path` and returns its subject, text and link. */
-export async function emailLinkTo(address: string, path: string, { count = 1 } = {}) {
-  for (let attempt = 0; attempt < 40; attempt++) {
-    const messages = await emailsTo(address)
-    if (messages.length >= count) {
-      const message = (await (await fetch(`${MAILPIT}/api/v1/message/${messages[0]!.ID}`)).json()) as {
-        Subject: string
-        HTML: string
-        Text: string
-      }
-      const href = new RegExp(`href="([^"]*${path}[^"]*)"`).exec(message.HTML)?.[1]?.replaceAll('&amp;', '&')
-      if (!href) throw new Error(`no ${path} link in the newest email`)
-      return { subject: message.Subject, text: message.Text, link: href, count: messages.length }
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250))
-  }
-  throw new Error(`no email arrived for ${address}`)
-}
-
-/** Waits for the invitation to arrive and returns its subject, text and link. */
-export const invitationTo = (address: string, options?: { count?: number }) => emailLinkTo(address, 'accept-invite', options)
-
-/**
- * A fresh active person, made through the real invitation path over the API: Ana invites,
- * the emailed link is verified, a password is set, the invitation accepted. Tests that change
- * a password use one of these, so the seeded people's passwords never change.
- */
-export async function createActivePerson(prefix = 'person') {
-  const email = freshEmail(prefix)
-  const password = `pw-${Math.random().toString(36).slice(2, 12)}`
-  const ana = await tokenFor('ana@fmroom.test')
-  const invite = await fetch(`${API_URL}/functions/v1/invite-member`, {
+/** Ana creates a person through create-member (032): invited, on the default password. */
+export async function createInvitedPerson(prefix = 'p', role: 'member' | 'admin' = 'member') {
+  const username = freshUsername(prefix)
+  // Unique, so a person can be told apart on /admin among everyone earlier runs left behind.
+  const displayName = `Prueba ${username.slice(username.indexOf('_') + 1)}`
+  const ana = await tokenFor('ana@users.fmroom.invalid')
+  const response = await fetch(`${API_URL}/functions/v1/create-member`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${ana}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, role: 'member' }),
+    body: JSON.stringify({ username, display_name: displayName, role }),
   })
-  if (!invite.ok) throw new Error(`invite failed: ${invite.status}`)
+  if (!response.ok) throw new Error(`create-member failed: ${response.status}`)
+  const { id } = (await response.json()) as { id: string }
+  return { email: signInAddress(username), password: DEFAULT_PASSWORD, username, displayName, id }
+}
 
-  const tokenHash = new URL((await invitationTo(email)).link).searchParams.get('token_hash')
-  const verified = (await (
-    await fetch(`${API_URL}/auth/v1/verify`, {
-      method: 'POST',
-      headers: { apikey: PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'invite', token_hash: tokenHash }),
-    })
-  ).json()) as { access_token?: string }
-  const token = verified.access_token
-  if (!token) throw new Error('the invitation link did not verify')
+/**
+ * A fresh active person, made through the real path over the API: Ana creates them, they sign
+ * in with the default password, choose their own and finish setting up. Tests that change a
+ * password use one of these, so the seeded people's passwords never change.
+ */
+export async function createActivePerson(prefix = 'person') {
+  const person = await createInvitedPerson(prefix.replace(/[^a-z0-9._]/g, '').slice(0, 8) || 'p')
+  const password = `pw-${Math.random().toString(36).slice(2, 12)}`
+  const token = await tokenFor(person.email, DEFAULT_PASSWORD)
   const asThem = { apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
-
   const setPassword = await fetch(`${API_URL}/auth/v1/user`, { method: 'PUT', headers: asThem, body: JSON.stringify({ password }) })
   if (!setPassword.ok) throw new Error(`setting the password failed: ${setPassword.status}`)
-  const username = `p_${Math.random().toString(36).slice(2, 12)}`
-  // Unique, so a person can be told apart on /admin among everyone earlier runs left behind.
-  const displayName = `Prueba ${username.slice(2)}`
-  const accept = await fetch(`${API_URL}/rest/v1/rpc/accept_invitation`, {
-    method: 'POST',
-    headers: asThem,
-    body: JSON.stringify({ p_username: username, p_display_name: displayName }),
-  })
-  if (!accept.ok) throw new Error(`accepting failed: ${accept.status}`)
-  const id = (JSON.parse(atob(token.split('.')[1]!)) as { sub: string }).sub
-  return { email, password, username, displayName, id }
+  const finish = await fetch(`${API_URL}/rest/v1/rpc/finish_setup`, { method: 'POST', headers: asThem, body: '{}' })
+  if (!finish.ok) throw new Error(`finishing failed: ${finish.status}`)
+  return { ...person, password }
 }
 
 /** A password sign-in through Auth's API: the session another device would hold. */
@@ -137,26 +118,12 @@ export async function clientFor(email: string, password: string) {
   return { client, id: data.user.id }
 }
 
-/** An invited person who opened their link but has not accepted: signed in, not active. */
+/** A person created but not set up yet: signed in with the default password, not active. */
 export async function invitedSession() {
-  const email = freshEmail('invited')
-  const ana = await tokenFor('ana@fmroom.test')
-  const invite = await fetch(`${API_URL}/functions/v1/invite-member`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${ana}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, role: 'member' }),
-  })
-  if (!invite.ok) throw new Error(`invite failed: ${invite.status}`)
-  const tokenHash = new URL((await invitationTo(email)).link).searchParams.get('token_hash')
-  const verified = (await (
-    await fetch(`${API_URL}/auth/v1/verify`, {
-      method: 'POST',
-      headers: { apikey: PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'invite', token_hash: tokenHash }),
-    })
-  ).json()) as { access_token?: string; refresh_token?: string }
-  if (!verified.access_token || !verified.refresh_token) throw new Error('the invitation link did not verify')
-  return { email, accessToken: verified.access_token, refreshToken: verified.refresh_token }
+  const person = await createInvitedPerson('invited')
+  const session = await sessionFor(person.email, person.password)
+  if (!session.access_token || !session.refresh_token) throw new Error('the new person could not sign in')
+  return { email: person.email, accessToken: session.access_token, refreshToken: session.refresh_token }
 }
 
 /** The public address of a stored picture. */
@@ -229,7 +196,7 @@ export async function openDmFor(person: { email: string; password: string }, oth
 export async function removePerson(id: string) {
   const response = await fetch(`${API_URL}/functions/v1/remove-member`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${await tokenFor('ana@fmroom.test')}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${await tokenFor('ana@users.fmroom.invalid')}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ user_id: id }),
   })
   if (response.status !== 200) throw new Error(`remove-member failed: ${response.status}`)

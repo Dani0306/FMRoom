@@ -107,7 +107,8 @@ export function CreatePersonForm({ checkUsername, onCreate }: CreatePersonFormPr
         ]}
       />
       <p className="text-small text-muted">{t('admin.create.hint')}</p>
-      <Button type="submit" loading={pending} className="self-start">
+      {/* Busy while the username is checked (C5's rule): a press then waits instead of doing nothing. */}
+      <Button type="submit" loading={pending || usernameState === 'checking'} className="self-start">
         {t('admin.create.submit')}
       </Button>
     </form>

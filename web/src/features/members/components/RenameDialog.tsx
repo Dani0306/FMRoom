@@ -57,7 +57,7 @@ function RenameDialogBody({ person, pending, error, checkUsername, onConfirm, on
           <Button variant="secondary" onClick={onCancel} disabled={pending}>
             {t('common.cancel')}
           </Button>
-          <Button type="submit" form="rename-person" loading={pending} disabled={state === 'unchanged'}>
+          <Button type="submit" form="rename-person" loading={pending || state === 'checking'} disabled={state === 'unchanged'}>
             {t('admin.rename.submit')}
           </Button>
         </>

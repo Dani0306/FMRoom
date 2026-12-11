@@ -157,7 +157,7 @@ test('settings: rename, topic, private and back reach the other browser live; a 
 
 test('a company admin who is a plain member of a private channel can add people to it', async ({ browser }) => {
   const [owner, companyAdmin, guest] = await Promise.all([createActivePerson('cown'), createActivePerson('cadm'), createActivePerson('cguest')])
-  const ana = await as({ email: 'ana@fmroom.test', password: 'fmroom-local' })
+  const ana = await as({ email: 'ana@users.fmroom.invalid', password: 'fmroom-local' })
   const promote = (role: 'admin' | 'member') =>
     fetch(`${API_URL}/rest/v1/rpc/set_company_role`, { method: 'POST', headers: ana, body: JSON.stringify({ p_user_id: companyAdmin.id, p_role: role }) })
   expect((await promote('admin')).ok).toBe(true)

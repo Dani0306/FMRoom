@@ -20,10 +20,19 @@ export default defineConfig({
     {
       name: 'build',
       testMatch: /build\.spec\.ts/,
+      testIgnore: /messages\.build\.spec\.ts/,
       use: { baseURL: 'http://localhost:4173' },
-      // The speed budgets are measured with nothing else running: after every dev test, never beside
-      // one (a Chrome recording audio in the other worker stretched a task past 50 ms, M7).
       dependencies: ['dev'],
+    },
+    {
+      // The speed budgets are measured with nothing else running: after every other test, never
+      // beside one. A Chrome recording audio in the other worker stretched a task past 50 ms (M7),
+      // and P1's content-security test records a voice note on the build, so the budgets left the
+      // build project for their own, which waits for it (032: 59 and 68 ms beside it, 0 alone).
+      name: 'budgets',
+      testMatch: /messages\.build\.spec\.ts/,
+      use: { baseURL: 'http://localhost:4173' },
+      dependencies: ['build'],
     },
   ],
   webServer: [

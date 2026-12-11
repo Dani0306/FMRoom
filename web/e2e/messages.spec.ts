@@ -89,7 +89,7 @@ test("a name changed elsewhere shows on that person's messages live; a removed p
   await fetch(`${API_URL}/rest/v1/profiles?id=eq.${beto.id}`, { method: 'PATCH', headers: await headersFor(beto), body: JSON.stringify({ display_name: renamed }) })
   await expect(log(page).getByText(renamed)).toBeVisible({ timeout: 3000 })
 
-  const adminToken = await tokenFor('ana@fmroom.test')
+  const adminToken = await tokenFor('ana@users.fmroom.invalid')
   const removed = await fetch(`${API_URL}/functions/v1/remove-member`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },

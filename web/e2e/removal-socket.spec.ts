@@ -26,7 +26,7 @@ test('@slow a removed person’s held socket stops receiving when their token ex
   })
 
   // Remove them.
-  const ana = await tokenFor('ana@fmroom.test')
+  const ana = await tokenFor('ana@users.fmroom.invalid')
   const removal = await fetch(`${API_URL}/functions/v1/remove-member`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${ana}`, 'Content-Type': 'application/json' },

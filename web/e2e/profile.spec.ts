@@ -91,16 +91,12 @@ test('A5: changes show at once in my app and reach another browser’s directory
     .poll(async () => ((await cachedQuery(them, ['members', 'directory'])) as Profile[] | undefined)?.some((p) => p.username === person.username))
     .toBe(true)
 
-  // Name and username.
+  // The name (the username is an admin's to change since 032, and shown fixed).
   await expect(me.getByRole('heading', { level: 2, name: 'Perfil' })).toBeVisible()
+  await expect(me.getByText(`@${person.username}`, { exact: true })).toBeVisible()
   const save = me.getByRole('button', { name: 'Guardar cambios' })
   await expect(save).toBeDisabled()
   await me.getByLabel('Tu nombre').fill('Nombre Nuevo')
-  await me.getByLabel('Nombre de usuario').fill('beto')
-  await expect(me.getByText('Ya está en uso. Prueba con otro.')).toBeVisible()
-  const newUsername = `n_${Math.random().toString(36).slice(2, 10)}`
-  await me.getByLabel('Nombre de usuario').fill(newUsername)
-  await expect(me.getByText('Disponible.')).toBeVisible()
   await save.click()
   await expect(me.getByText('Cambios guardados.')).toBeVisible()
   await expect(save).toBeDisabled()
@@ -108,7 +104,7 @@ test('A5: changes show at once in my app and reach another browser’s directory
 
   // The other browser's directory has it, with no reload.
   await expect
-    .poll(async () => ((await cachedQuery(them, ['members', 'directory'])) as Profile[]).find((p) => p.username === newUsername)?.display_name, {
+    .poll(async () => ((await cachedQuery(them, ['members', 'directory'])) as Profile[]).find((p) => p.username === person.username)?.display_name, {
       timeout: 5000,
     })
     .toBe('Nombre Nuevo')
@@ -126,7 +122,7 @@ test('A5: changes show at once in my app and reach another browser’s directory
   expect(stored.headers.get('content-type')).toBe('image/webp')
   expect((await stored.arrayBuffer()).byteLength).toBeLessThan(100 * 1024)
   await expect
-    .poll(async () => ((await cachedQuery(them, ['members', 'directory'])) as Profile[]).find((p) => p.username === newUsername)?.avatar_path)
+    .poll(async () => ((await cachedQuery(them, ['members', 'directory'])) as Profile[]).find((p) => p.username === person.username)?.avatar_path)
     .toBe(firstPath)
 
   // A second picture replaces the first; the first file is gone.

@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts'
-import { CHANNELS, PASSWORD, PEOPLE, signIn, signInWith } from './helpers.ts'
+import { CHANNELS, PASSWORD, signIn, signInWith } from './helpers.ts'
 import { API_URL, createActivePerson, PUBLISHABLE_KEY } from './local-stack.ts'
 
 test('A2: signed out, a page leads to sign-in and back; reload keeps you in; sign-out ends it', async ({ page }) => {
@@ -7,7 +7,7 @@ test('A2: signed out, a page leads to sign-in and back; reload keeps you in; sig
   await expect(page).toHaveURL(/\/login\?redirect=/)
   await expect(page.getByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeVisible()
 
-  await page.getByLabel('Correo').fill(PEOPLE.beto)
+  await page.getByLabel('Usuario').fill('beto')
   await page.getByLabel('Contraseña').fill(PASSWORD)
   await page.getByRole('button', { name: 'Entrar' }).click()
 
@@ -19,7 +19,7 @@ test('A2: signed out, a page leads to sign-in and back; reload keeps you in; sig
   await expect(page.getByRole('heading', { level: 1, name: 'general' })).toBeVisible()
 
   await page.goto('/settings')
-  await expect(page.getByText(`Sesión iniciada como ${PEOPLE.beto}`)).toBeVisible()
+  await expect(page.getByText('Sesión iniciada como @beto')).toBeVisible()
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
   await expect(page).toHaveURL(/\/login$/)
 
@@ -76,7 +76,7 @@ test('a session refused for good while the app starts sends the tab to sign-in, 
   await expect(page).toHaveURL(/\/login\?redirect=%2Fbrowse$/, { timeout: 3000 })
   await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible()
   // And back where they were after signing in again.
-  await page.getByLabel('Correo').fill(person.email)
+  await page.getByLabel('Usuario').fill(person.username)
   await page.getByLabel('Contraseña').fill(person.password)
   await page.getByRole('button', { name: 'Entrar' }).click()
   await expect(page).toHaveURL(/\/browse$/)
@@ -93,7 +93,7 @@ test("FMR's record turns while signing in, and stops once in", async ({ page }) 
   await expect(record).toBeVisible()
   expect(await record.evaluate((img) => getComputedStyle(img).animationName)).toBe('none')
 
-  await page.getByLabel('Correo').fill(PEOPLE.beto)
+  await page.getByLabel('Usuario').fill('beto')
   await page.getByLabel('Contraseña').fill(PASSWORD)
   await page.getByRole('button', { name: 'Entrar' }).click()
 
@@ -111,29 +111,31 @@ test('a signed-in person never sees the sign-in page', async ({ page }) => {
   await expect(page).toHaveURL(/\/browse$/)
 })
 
-test('a wrong password gets one message and keeps the email', async ({ page }) => {
+test('a wrong password gets one message and keeps the username', async ({ page }) => {
   await page.goto('/login')
-  await page.getByLabel('Correo').fill(PEOPLE.beto)
+  await page.getByLabel('Usuario').fill('beto')
   await page.getByLabel('Contraseña').fill('not-the-password')
   await page.getByRole('button', { name: 'Entrar' }).click()
 
-  await expect(page.getByRole('alert')).toHaveText('El correo o la contraseña no son correctos.')
-  await expect(page.getByLabel('Correo')).toHaveValue(PEOPLE.beto)
+  await expect(page.getByRole('alert')).toHaveText('El usuario o la contraseña no son correctos.')
+  await expect(page.getByLabel('Usuario')).toHaveValue('beto')
   await expect(page.getByLabel('Contraseña')).toHaveValue('')
   await expect(page).toHaveURL(/\/login/)
 })
 
-test('an unknown email gets exactly the same message', async ({ page }) => {
+test('an unknown username, or one that could never be, gets exactly the same message', async ({ page }) => {
   await page.goto('/login')
-  await page.getByLabel('Correo').fill('nobody@fmroom.test')
-  await page.getByLabel('Contraseña').fill('whatever')
-  await page.getByRole('button', { name: 'Entrar' }).click()
-  await expect(page.getByRole('alert')).toHaveText('El correo o la contraseña no son correctos.')
+  for (const typed of ['nadie_aqui', 'nobody@fmroom.test']) {
+    await page.getByLabel('Usuario').fill(typed)
+    await page.getByLabel('Contraseña').fill('whatever')
+    await page.getByRole('button', { name: 'Entrar' }).click()
+    await expect(page.getByRole('alert')).toHaveText('El usuario o la contraseña no son correctos.')
+  }
 })
 
 test('a hostile redirect lands inside the app', async ({ page }) => {
   await page.goto('/login?redirect=%2F%2Fevil.test%2Fc%2Fx')
-  await page.getByLabel('Correo').fill(PEOPLE.beto)
+  await page.getByLabel('Usuario').fill('beto')
   await page.getByLabel('Contraseña').fill(PASSWORD)
   await page.getByRole('button', { name: 'Entrar' }).click()
   await expect(page).toHaveURL(/^http:\/\/localhost:5173\/browse$/)
@@ -167,7 +169,7 @@ test('signing out and in as someone else in the same tab shows their app, not an
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
   await expect(page).toHaveURL(/\/login$/)
 
-  await page.getByLabel('Correo').fill(PEOPLE.caro)
+  await page.getByLabel('Usuario').fill('caro')
   await page.getByLabel('Contraseña').fill(PASSWORD)
   await page.getByRole('button', { name: 'Entrar' }).click()
   await expect(sidebar.getByRole('button', { name: 'Crear canal' })).toBeVisible()
