@@ -11,46 +11,57 @@ function setup(impl: OnSubmit = async () => null) {
   render(<LoginForm onSubmit={onSubmit} />)
   return {
     onSubmit,
-    email: screen.getByLabelText('Correo'),
+    username: screen.getByLabelText('Usuario'),
     password: screen.getByLabelText('Contraseña'),
     button: screen.getByRole('button', { name: 'Entrar' }),
   }
 }
 
 describe('LoginForm', () => {
-  it('sends the trimmed email and the password', async () => {
-    const { onSubmit, email, password, button } = setup()
-    await userEvent.type(email, '  beto@fmroom.test ')
+  it('sends the trimmed username and the password', async () => {
+    const { onSubmit, username, password, button } = setup()
+    await userEvent.type(username, '  beto ')
     await userEvent.type(password, 'secret')
     await userEvent.click(button)
-    expect(onSubmit).toHaveBeenCalledWith({ email: 'beto@fmroom.test', password: 'secret' })
+    expect(onSubmit).toHaveBeenCalledWith({ username: 'beto', password: 'secret' })
+  })
+
+  it('asks the browser for a saved username, not an email', () => {
+    const { username } = setup()
+    expect(username).toHaveAttribute('autocomplete', 'username')
+    expect(username).not.toHaveAttribute('type', 'email')
+  })
+
+  it('says why on arrival after an admin reset the password', () => {
+    render(<LoginForm onSubmit={async () => null} initialError="reset" />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Un administrador restableció tu contraseña.')
   })
 
   it('asks for what is missing and sends nothing', async () => {
-    const { onSubmit, button, email } = setup()
+    const { onSubmit, button, username } = setup()
     await userEvent.click(button)
-    expect(screen.getByText('Escribe tu correo.')).toBeInTheDocument()
+    expect(screen.getByText('Escribe tu usuario.')).toBeInTheDocument()
     expect(screen.getByText('Escribe tu contraseña.')).toBeInTheDocument()
-    expect(email).toHaveFocus()
+    expect(username).toHaveFocus()
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
   it('shows one message for a wrong pair, never which field, and clears the password', async () => {
-    const { email, password, button } = setup(async () => 'invalid')
-    await userEvent.type(email, 'beto@fmroom.test')
+    const { username, password, button } = setup(async () => 'invalid')
+    await userEvent.type(username, 'beto')
     await userEvent.type(password, 'wrong')
     await userEvent.click(button)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('El correo o la contraseña no son correctos.')
-    expect(email).toHaveValue('beto@fmroom.test')
-    expect(email).not.toHaveAttribute('aria-invalid')
+    expect(await screen.findByRole('alert')).toHaveTextContent('El usuario o la contraseña no son correctos.')
+    expect(username).toHaveValue('beto')
+    expect(username).not.toHaveAttribute('aria-invalid')
     expect(password).toHaveValue('')
     expect(password).toHaveFocus()
   })
 
   it('says when there is no connection', async () => {
-    const { email, password, button } = setup(async () => 'network')
-    await userEvent.type(email, 'beto@fmroom.test')
+    const { username, password, button } = setup(async () => 'network')
+    await userEvent.type(username, 'beto')
     await userEvent.type(password, 'secret')
     await userEvent.click(button)
     expect(await screen.findByRole('alert')).toHaveTextContent('No hay conexión.')
@@ -59,8 +70,8 @@ describe('LoginForm', () => {
 
   it('is busy while sending and cannot send twice', async () => {
     let finish: (value: null) => void = () => {}
-    const { onSubmit, email, password, button } = setup(() => new Promise<null>((resolve) => (finish = resolve)))
-    await userEvent.type(email, 'beto@fmroom.test')
+    const { onSubmit, username, password, button } = setup(() => new Promise<null>((resolve) => (finish = resolve)))
+    await userEvent.type(username, 'beto')
     await userEvent.type(password, 'secret')
     await userEvent.click(button)
 

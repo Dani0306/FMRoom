@@ -20,7 +20,7 @@ const row = (over: Partial<PersonRow>): PersonRow => ({
 const people = [
   row({ id: 'me', display_name: 'Ana', username: 'ana', role: 'admin' }),
   row({ id: 'b', display_name: 'Beto', username: 'beto' }),
-  row({ id: 'i', display_name: null, username: null, email: 'nuevo@fmroom.test', status: 'invited' }),
+  row({ id: 'i', display_name: 'Dana', username: 'dana', email: 'dana@users.fmroom.invalid', status: 'invited' }),
   row({ id: 'r', display_name: 'Rita', username: 'rita', status: 'removed' }),
 ]
 
@@ -31,14 +31,15 @@ describe('PeopleList', () => {
     expect(items.map((item) => item.textContent)).toEqual([
       expect.stringContaining('AnaTúAdministrador'),
       expect.stringContaining('Beto'),
-      expect.stringContaining('nuevo@fmroom.testInvitado'),
+      expect.stringContaining('DanaEsperando primer ingreso@dana'),
       expect.stringContaining('RitaEliminado'),
     ])
   })
 
-  it('says an invited person’s email once', () => {
+  it('shows usernames and never the hidden sign-in address (032)', () => {
     render(<PeopleList people={people} meId="me" onAction={() => {}} />)
-    expect(screen.getAllByText('nuevo@fmroom.test')).toHaveLength(1)
+    expect(screen.getByText('@dana')).toBeInTheDocument()
+    expect(screen.queryByText(/users\.fmroom\.invalid/)).not.toBeInTheDocument()
   })
 
   it('has no menu for a removed person', () => {
@@ -52,16 +53,19 @@ describe('PeopleList', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Acciones para Beto' }))
     const menu = await screen.findByRole('menu')
     expect(within(menu).getByRole('menuitem', { name: 'Hacer administrador' })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: 'Cambiar usuario' })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: 'Restablecer contraseña' })).toBeInTheDocument()
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Eliminar de FMRoom' }))
     expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }), 'remove')
   })
 
-  it('has no Remove on my own row', async () => {
+  it('has no Remove nor Reset password on my own row', async () => {
     render(<PeopleList people={people} meId="me" onAction={() => {}} />)
     await userEvent.click(screen.getByRole('button', { name: 'Acciones para Ana' }))
     const menu = await screen.findByRole('menu')
     expect(within(menu).getByRole('menuitem', { name: 'Hacer miembro' })).toBeInTheDocument()
     expect(within(menu).queryByRole('menuitem', { name: 'Eliminar de FMRoom' })).not.toBeInTheDocument()
+    expect(within(menu).queryByRole('menuitem', { name: 'Restablecer contraseña' })).not.toBeInTheDocument()
   })
 })
 

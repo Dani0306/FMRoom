@@ -2,13 +2,13 @@ import type { Person } from './api.ts'
 
 // How /admin orders people and what it offers for each. Plain functions, tested on their own.
 
-export type PersonAction = 'makeAdmin' | 'makeMember' | 'sendAgain' | 'remove'
+export type PersonAction = 'makeAdmin' | 'makeMember' | 'resetPassword' | 'rename' | 'remove'
 
 export type PersonRow = Person & { avatarUrl: string | null }
 
-/** The name to show: an invited person has none yet, so their email stands in. */
-export function personName(person: Pick<Person, 'display_name' | 'email'>): string {
-  return person.display_name ?? person.email
+/** The name to show; an admin gives every person one when creating them (032), the username stands in otherwise. */
+export function personName(person: Pick<Person, 'display_name' | 'username' | 'email'>): string {
+  return person.display_name ?? person.username ?? person.email
 }
 
 const statusOrder = { active: 0, invited: 1, removed: 2 } as const
@@ -23,11 +23,13 @@ export function sortPeople<T extends Person>(people: T[], locale: string): T[] {
     )
 }
 
-/** What may be done to a person from this list. None for a removed person; never Remove on my own row. */
+/**
+ * What may be done to a person from this list. None for a removed person. Never Reset password
+ * (Settings has Change password) nor Remove on my own row.
+ */
 export function actionsFor(person: Person, meId: string): PersonAction[] {
   if (person.status === 'removed') return []
-  const actions: PersonAction[] = [person.role === 'admin' ? 'makeMember' : 'makeAdmin']
-  if (person.status === 'invited') actions.push('sendAgain')
-  if (person.id !== meId) actions.push('remove')
+  const actions: PersonAction[] = [person.role === 'admin' ? 'makeMember' : 'makeAdmin', 'rename']
+  if (person.id !== meId) actions.push('resetPassword', 'remove')
   return actions
 }

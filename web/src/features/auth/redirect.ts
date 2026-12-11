@@ -1,7 +1,7 @@
 import type { AuthChangeEvent } from '@supabase/supabase-js'
 import type { AuthState, SignOutReason } from './api.ts'
 
-const SIGN_IN_PAGES = ['/login', '/accept-invite', '/forgot-password', '/reset-password']
+const SIGN_IN_PAGES = ['/login', '/set-password', '/forgot-password']
 
 /**
  * The address to return to after signing in, if it is safe: a path inside this app.
@@ -24,7 +24,7 @@ export function safeRedirect(value: unknown): string {
 }
 
 /** What the app does after an auth event: go to sign-in (with why), re-run the guards, or nothing. */
-export type AfterAuthEvent = 'removed' | 'plain' | 'recheck' | null
+export type AfterAuthEvent = 'removed' | 'reset' | 'plain' | 'recheck' | null
 
 /**
  * The root route's answer to an auth event. A sign-out: this tab's own goes to a plain /login, a

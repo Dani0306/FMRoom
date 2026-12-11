@@ -8,32 +8,27 @@ import { ProfileForm } from './ProfileForm.tsx'
 type FormProps = ComponentProps<typeof ProfileForm>
 
 function setup(submit: FormProps['onSubmit'] = async () => null) {
-  const checkUsername = vi.fn<FormProps['checkUsername']>(async (name) => name !== 'beto')
   const onSubmit = vi.fn<FormProps['onSubmit']>(submit)
-  render(<ProfileForm displayName="Caro" username="caro" checkUsername={checkUsername} onSubmit={onSubmit} />)
+  render(<ProfileForm displayName="Caro" username="caro" onSubmit={onSubmit} />)
   return {
-    checkUsername,
     onSubmit,
     name: screen.getByLabelText('Tu nombre'),
-    username: screen.getByLabelText('Nombre de usuario'),
     save: screen.getByRole('button', { name: 'Guardar cambios' }),
   }
 }
 
 describe('ProfileForm', () => {
   it('starts from the profile, with nothing to save', () => {
-    const { name, username, save } = setup()
+    const { name, save } = setup()
     expect(name).toHaveValue('Caro')
-    expect(username).toHaveValue('caro')
     expect(save).toBeDisabled()
   })
 
-  it('does not ask the server about my own username', async () => {
-    const { username, checkUsername } = setup()
-    await userEvent.type(username, 'x')
-    await userEvent.type(username, '{Backspace}')
-    await new Promise((resolve) => setTimeout(resolve, 400))
-    expect(checkUsername).not.toHaveBeenCalledWith('caro')
+  it('shows the username, which only an admin changes (032)', () => {
+    setup()
+    expect(screen.getByText('@caro')).toBeInTheDocument()
+    expect(screen.getByText('Es con lo que entras a FMRoom. Solo un administrador puede cambiarlo.')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Nombre de usuario' })).not.toBeInTheDocument()
   })
 
   it('saves a changed name and says so', async () => {
@@ -41,27 +36,16 @@ describe('ProfileForm', () => {
     await userEvent.clear(name)
     await userEvent.type(name, '  Caro Díaz ')
     await userEvent.click(save)
-    expect(onSubmit).toHaveBeenCalledWith({ displayName: 'Caro Díaz', username: 'caro' })
+    expect(onSubmit).toHaveBeenCalledWith({ displayName: 'Caro Díaz' })
     expect(await screen.findByText('Cambios guardados.')).toBeInTheDocument()
   })
 
-  it('refuses a taken username before sending', async () => {
-    const { username, save, onSubmit } = setup()
-    await userEvent.clear(username)
-    await userEvent.type(username, 'beto')
-    expect(await screen.findByText('Ya está en uso. Prueba con otro.')).toBeInTheDocument()
+  it('refuses an empty name before sending', async () => {
+    const { name, save, onSubmit } = setup()
+    await userEvent.clear(name)
     await userEvent.click(save)
     expect(onSubmit).not.toHaveBeenCalled()
-    expect(username).toHaveFocus()
-  })
-
-  it('marks a username taken in the meantime', async () => {
-    const { username, save } = setup(async () => 'taken')
-    await userEvent.clear(username)
-    await userEvent.type(username, 'carolina')
-    await screen.findByText('Disponible.')
-    await userEvent.click(save)
-    expect(await screen.findByText('Ya está en uso. Prueba con otro.')).toBeInTheDocument()
+    expect(screen.getByText('Escribe un nombre.')).toBeInTheDocument()
   })
 
   it('says when there is no connection', async () => {

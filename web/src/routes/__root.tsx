@@ -16,14 +16,14 @@ function Root() {
   const router = useRouter()
 
   // When the session ends (afterAuthEvent says how): this tab's own Sign out goes to a plain
-  // /login; a removal (A6) to /login with its message; any other end (a sign-out in another tab,
+  // /login; a removal (A6) or a reset by an admin (032) to /login with its message; any other end (a sign-out in another tab,
   // a refresh refused for good, even one refused before this listener existed) re-runs the
   // guards, which send the person to /login and keep the page they were on.
   useEffect(
     () =>
       onAuthEvent((event) => {
         const next = afterAuthEvent(event, getAuthState(), event === 'SIGNED_OUT' ? takeDeliberateSignOut() : null)
-        if (next === 'removed') void router.navigate({ to: '/login', search: { reason: 'removed' }, replace: true })
+        if (next === 'removed' || next === 'reset') void router.navigate({ to: '/login', search: { reason: next }, replace: true })
         else if (next === 'plain') void router.navigate({ to: '/login', replace: true })
         else if (next === 'recheck') void router.invalidate()
       }),

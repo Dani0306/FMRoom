@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createFileRoute, Outlet, redirect, useRouterState } from '@tanstack/react-router'
+import { createFileRoute, Outlet, redirect, useNavigate, useRouterState } from '@tanstack/react-router'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { getAuthState } from '@/features/auth/api.ts'
 import { signOutRevoked, watchAccess } from '@/features/auth/access.ts'
@@ -85,13 +85,19 @@ function AppShell() {
   // refetched on return, comes back unreadable, or the directory says "removed". Leave the same way.
   // Only with a session still here: a sign-out in another tab also empties the profile, and
   // that is a sign-out, not a removal.
+  // An invited person (032: their first sign-in, or after an admin's reset) has one page to go
+  // to: choosing their own password. Reset while this tab was active: leave like a removal, saying why.
   const wasActive = useRef(false)
+  const navigate = useNavigate()
   useEffect(() => {
     if (me?.status === 'active') wasActive.current = true
     else if (wasActive.current && getAuthState() === 'signed-in' && (me === null || me?.status === 'removed')) {
       void signOutRevoked()
+    } else if (me?.status === 'invited') {
+      if (wasActive.current) void signOutRevoked('reset')
+      else void navigate({ to: '/set-password', replace: true })
     }
-  }, [me])
+  }, [me, navigate])
 
   // The language follows the person: the one in the profile wins on every device.
   useEffect(() => {
@@ -111,6 +117,9 @@ function AppShell() {
   const currentPage: SidebarPage = pathname === '/browse' ? 'browse' : pathname === '/tasks' ? 'tasks' : pathname === '/settings' ? 'settings' : null
   const nameOf = (personId: string) => directory?.find((person) => person.id === personId)?.display_name ?? ''
   const rows = sidebarRows(channels ?? [], nameOf, currentChannelId)
+
+  // On its way to /set-password: nothing of the app is drawn for an invited person.
+  if (me?.status === 'invited') return null
 
   return (
     <div className="flex h-dvh overflow-hidden">

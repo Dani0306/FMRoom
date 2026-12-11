@@ -17,7 +17,7 @@ describe('safeRedirect', () => {
     ['a javascript: address', 'javascript:alert(1)'],
     ['a relative path', 'c/abc'],
     ['the sign-in page itself', '/login?redirect=/c/abc'],
-    ['another sign-in page', '/reset-password'],
+    ['another sign-in page', '/set-password'],
     ['nothing', undefined],
     ['not a string', 42],
     ['an empty string', ''],

@@ -20,9 +20,9 @@ export function NewPasswordField({
   const tooShort = showError && value.length < PASSWORD_MIN
   return (
     <Field
-      label={label ?? t('invite.password')}
-      hint={tooShort ? undefined : t('invite.passwordHint', { min: PASSWORD_MIN })}
-      error={tooShort ? t('invite.passwordShort', { min: PASSWORD_MIN }) : undefined}
+      label={label ?? t('setPassword.new')}
+      hint={tooShort ? undefined : t('password.hint', { min: PASSWORD_MIN })}
+      error={tooShort ? t('password.short', { min: PASSWORD_MIN }) : undefined}
     >
       <Input
         icon={LockKeyhole}

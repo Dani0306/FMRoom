@@ -2,18 +2,14 @@ import { AuthApiError, AuthRetryableFetchError } from '@supabase/supabase-js'
 import { describe, expect, it, vi } from 'vitest'
 
 const auth = vi.hoisted(() => ({
-  resetPasswordForEmail: vi.fn(),
-  updateUser: vi.fn(),
+  signInWithPassword: vi.fn(),
   signOut: vi.fn(),
 }))
 vi.mock('@/lib/supabase.ts', () => ({ supabase: { auth }, AUTH_STORAGE_KEY: 'fmroom-auth' }))
 const {
-  acceptErrorKind,
+  AuthFailed,
   authErrorKind,
-  newPasswordErrorKind,
-  NewPasswordFailed,
-  requestPasswordReset,
-  setNewPassword,
+  signIn,
   signOut,
   signOutRevoked,
   stateFromStorage,
@@ -58,56 +54,17 @@ describe('stateFromStorage: who gets into the app, decided on the device', () =>
   })
 })
 
-describe('acceptErrorKind', () => {
-  it.each([
-    ['a taken username (unique violation)', { code: '23505' }, 'taken'],
-    ['a malformed username or name (check violation)', { code: '23514' }, 'invalid'],
-    ['no pending invitation', { code: 'P0001', hint: 'not_invited' }, 'notInvited'],
-    ['a weak password', new AuthApiError('weak', 422, 'weak_password'), 'weakPassword'],
-    ['no network', new AuthRetryableFetchError('Failed to fetch', 0), 'network'],
-    ['anything else', { code: 'XX000' }, 'unknown'],
-  ])('%s', (_name, error, kind) => {
-    expect(acceptErrorKind(error)).toBe(kind)
-  })
-})
-
-describe('requestPasswordReset: one answer whether or not the email has an account', () => {
-  it.each([
-    ['sent', { error: null }, 'sent'],
-    ['refused for another reason, still answered as sent', { error: new AuthApiError('nope', 400, 'validation_failed') }, 'sent'],
-    ['too many requests', { error: new AuthApiError('slow down', 429, 'over_email_send_rate_limit') }, 'rateLimit'],
-    ['no network', { error: new AuthRetryableFetchError('Failed to fetch', 0) }, 'network'],
-  ])('%s', async (_name, answer, result) => {
-    auth.resetPasswordForEmail.mockResolvedValueOnce({ data: {}, ...answer })
-    expect(await requestPasswordReset('someone@fmroom.test')).toBe(result)
-  })
-})
-
-describe('newPasswordErrorKind', () => {
-  it.each([
-    ['the same password', new AuthApiError('same', 422, 'same_password'), 'same'],
-    ['a weak password', new AuthApiError('weak', 422, 'weak_password'), 'weak'],
-    ['no network', new AuthRetryableFetchError('Failed to fetch', 0), 'network'],
-    ['anything else', new Error('boom'), 'unknown'],
-  ])('%s', (_name, error, kind) => {
-    expect(newPasswordErrorKind(error)).toBe(kind)
-  })
-})
-
-describe('setNewPassword', () => {
-  it('saves the password, then signs out the other devices only', async () => {
-    auth.updateUser.mockResolvedValueOnce({ data: {}, error: null })
-    auth.signOut.mockResolvedValueOnce({ error: null })
-    await setNewPassword('a-new-password')
-    expect(auth.updateUser).toHaveBeenCalledWith({ password: 'a-new-password' })
-    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'others' })
+describe('signIn: by username (032)', () => {
+  it('signs in at the hidden address built from what was typed', async () => {
+    auth.signInWithPassword.mockResolvedValueOnce({ data: {}, error: null })
+    await signIn(' @Ana ', 'a-password')
+    expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: 'ana@users.fmroom.invalid', password: 'a-password' })
   })
 
-  it('signs nobody out when the password is refused', async () => {
-    auth.signOut.mockClear()
-    auth.updateUser.mockResolvedValueOnce({ data: {}, error: new AuthApiError('same', 422, 'same_password') })
-    await expect(setNewPassword('the-old-one')).rejects.toEqual(new NewPasswordFailed('same'))
-    expect(auth.signOut).not.toHaveBeenCalled()
+  it('answers a name that can never be a username like a wrong pair, with no request', async () => {
+    auth.signInWithPassword.mockClear()
+    await expect(signIn('ana@fmroom.test', 'a-password')).rejects.toEqual(new AuthFailed('invalid'))
+    expect(auth.signInWithPassword).not.toHaveBeenCalled()
   })
 })
 
@@ -130,5 +87,11 @@ describe('signing out, and why', () => {
     await Promise.all([first, second])
     expect(auth.signOut).toHaveBeenCalledOnce()
     expect(takeDeliberateSignOut()).toBe('removed')
+  })
+
+  it('a reset by an admin is marked reset (032)', async () => {
+    auth.signOut.mockResolvedValue({ error: null })
+    await signOutRevoked('reset')
+    expect(takeDeliberateSignOut()).toBe('reset')
   })
 })

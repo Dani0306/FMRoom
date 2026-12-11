@@ -32,7 +32,7 @@ describe('labels for fixed values', () => {
     expect(en[companyRoleLabel(role)]).toBe(english)
   })
   it.each([
-    ['invited', 'Invitado', 'Invited'],
+    ['invited', 'Esperando primer ingreso', 'Waiting for first sign-in'],
     ['removed', 'Eliminado', 'Removed'],
   ] as const)('profile status %s', (status, spanish, english) => {
     expect(es[profileStatusLabel(status)]).toBe(spanish)

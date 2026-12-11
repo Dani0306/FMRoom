@@ -245,10 +245,7 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "accept_invitation":
-{ Args: { "p_display_name": string,"p_username": string }; Returns: undefined
-                           },
-"browse_channels":
+            "browse_channels":
 { Args: Record<PropertyKey, never>; Returns: {
               "id": string,"member_count": number,"name": string,"topic": string
             }[]
@@ -268,6 +265,9 @@ isOneToOne: false
 "claim_push":
 { Args: { "p_request": string }; Returns: Json
                            },
+"finish_setup":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "mark_read":
 { Args: { "p_channel_id": string,"p_through"?: string }; Returns: string
                            },
@@ -279,7 +279,13 @@ isOneToOne: false
 "open_dm":
 { Args: { "p_user_id": string }; Returns: string
                            },
+"prepare_person":
+{ Args: { "p_display_name": string,"p_role": Database["public"]['Enums']["company_role"],"p_user_id": string,"p_username": string }; Returns: undefined
+                           },
 "remove_person":
+{ Args: { "p_user_id": string }; Returns: undefined
+                           },
+"reset_person":
 { Args: { "p_user_id": string }; Returns: undefined
                            },
 "search":

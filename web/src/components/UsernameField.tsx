@@ -7,22 +7,23 @@ import { USERNAME_MAX } from '@/lib/profile-rules.ts'
 import type { UsernameState } from '@/lib/use-username-check.ts'
 
 const message: Record<UsernameState, Key> = {
-  empty: 'invite.usernameRule',
-  rule: 'invite.usernameRule',
-  checking: 'invite.usernameChecking',
-  available: 'invite.usernameAvailable',
-  taken: 'invite.usernameTaken',
-  unknown: 'invite.usernameRule',
-  unchanged: 'invite.usernameRule',
+  empty: 'username.rule',
+  rule: 'username.rule',
+  checking: 'username.checking',
+  available: 'username.available',
+  taken: 'username.taken',
+  unknown: 'username.rule',
+  unchanged: 'username.rule',
 }
 
-/** The username, with what its state says under it. Shared by the invitation and Settings. */
+/** A username being chosen, with what its state says under it: an admin creating or renaming someone (032). */
 export function UsernameField({
   value,
   onChange,
   state,
   submitted,
   inputRef,
+  autoComplete = 'off',
 }: {
   value: string
   onChange: (value: string) => void
@@ -30,12 +31,14 @@ export function UsernameField({
   /** After a send attempt an empty username is an error, not a hint. */
   submitted: boolean
   inputRef?: Ref<HTMLInputElement>
+  /** Off by default: it is someone else's username, never the browser's saved one. */
+  autoComplete?: string
 }) {
   const t = useT()
   const bad = state === 'rule' || state === 'taken' || (submitted && state === 'empty')
   return (
     <Field
-      label={t('invite.username')}
+      label={t('username.label')}
       hint={bad ? undefined : t(message[state])}
       error={bad ? t(message[state]) : undefined}
     >
@@ -43,7 +46,7 @@ export function UsernameField({
         ref={inputRef}
         icon={AtSign}
         name="username"
-        autoComplete="username"
+        autoComplete={autoComplete}
         autoCapitalize="none"
         spellCheck={false}
         maxLength={USERNAME_MAX}

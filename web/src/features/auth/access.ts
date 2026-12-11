@@ -5,12 +5,13 @@ import { signOutRevoked } from './api.ts'
 // whose sign-in and sign-out mutations only the pages that use them should load.
 
 /**
- * Listens on my own `user:` topic for `access_revoked`: an admin removed me, so this tab signs
- * itself out at once. Returns a function that stops listening.
+ * Listens on my own `user:` topic for `access_revoked`: an admin removed me, or reset my password
+ * (032, `{ reason: 'reset' }`), so this tab signs itself out at once and says which. Returns a
+ * function that stops listening.
  */
 export function watchAccess(myId: string): () => void {
-  return listen(`user:${myId}`, 'access_revoked', () => {
-    void signOutRevoked()
+  return listen(`user:${myId}`, 'access_revoked', (payload) => {
+    void signOutRevoked((payload as { reason?: unknown } | null)?.reason === 'reset' ? 'reset' : 'removed')
   })
 }
 

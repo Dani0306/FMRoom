@@ -3,8 +3,9 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { Button } from '@/components/ui/Button.tsx'
 import { RadioGroup } from '@/components/ui/RadioGroup.tsx'
 import { showToast } from '@/components/ui/toast-manager.ts'
-import { isUsernameAvailable } from '@/features/auth/api.ts'
-import { useSignedInEmail, useSignOut } from '@/features/auth/queries.ts'
+import { changePassword, NewPasswordFailed } from '@/features/auth/api-writes.ts'
+import { ChangePasswordForm } from '@/features/auth/components/ChangePasswordForm.tsx'
+import { useSignedInUsername, useSignOut } from '@/features/auth/queries.ts'
 import { AvatarPicker, type AvatarError } from '@/features/members/components/AvatarPicker.tsx'
 import { ProfileForm } from '@/features/members/components/ProfileForm.tsx'
 import {
@@ -35,7 +36,7 @@ function SettingsPage() {
   const t = useT()
   const locale = useLocale()
   const themeChoice = useThemeChoice()
-  const email = useSignedInEmail()
+  const username = useSignedInUsername()
   const signOut = useSignOut()
   const { data: me } = useMyProfile()
   const updateProfile = useUpdateProfile()
@@ -72,7 +73,6 @@ function SettingsPage() {
           <ProfileForm
             displayName={name}
             username={me.username ?? ''}
-            checkUsername={isUsernameAvailable}
             onSubmit={async (values) => {
               try {
                 await updateProfile.mutateAsync({ id: me.id, ...values })
@@ -123,11 +123,27 @@ function SettingsPage() {
 
       <NotificationsSection myId={me?.id ?? null} />
 
+      <section aria-labelledby="password-heading" className="flex flex-col gap-3 border-t border-divider pt-6">
+        <h2 id="password-heading" className="text-title font-semibold">
+          {t('changePassword.title')}
+        </h2>
+        <ChangePasswordForm
+          onSubmit={async ({ current, next }) => {
+            try {
+              await changePassword(current, next)
+              return null
+            } catch (error) {
+              return error instanceof NewPasswordFailed ? error.kind : 'unknown'
+            }
+          }}
+        />
+      </section>
+
       <section aria-labelledby="account-heading" className="flex flex-col gap-3 border-t border-divider pt-6">
         <h2 id="account-heading" className="text-title font-semibold">
           {t('settings.account')}
         </h2>
-        {email ? <p className="text-small text-muted">{t('settings.signedInAs', { email })}</p> : null}
+        {username ? <p className="text-small text-muted">{t('settings.signedInAs', { username })}</p> : null}
         {/* For company admins; the sidebar (C2) has no admin button, so this is the way in. */}
         {me?.role === 'admin' && me.status === 'active' ? (
           <Link to="/admin" className="self-start text-small">

@@ -2,19 +2,24 @@ import { PageHeader } from '@/components/PageHeader.tsx'
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { showToast } from '@/components/ui/toast-manager.ts'
-import { InviteForm } from '@/features/members/components/InviteForm.tsx'
+import { CreatePersonForm } from '@/features/members/components/CreatePersonForm.tsx'
 import { PeopleList } from '@/features/members/components/PeopleList.tsx'
-import { personName, type PersonAction, type PersonRow } from '@/features/members/people.ts'
 import { RemoveDialog } from '@/features/members/components/RemoveDialog.tsx'
+import { RenameDialog } from '@/features/members/components/RenameDialog.tsx'
+import { ResetDialog } from '@/features/members/components/ResetDialog.tsx'
 import {
+  AccountActionFailed,
   AdminActionFailed,
-  InviteFailed,
-  useInviteMember,
+  isUsernameAvailable,
+  useCreateMember,
   useRemoveMember,
+  useRenameMember,
+  useResetPassword,
   useSetCompanyRole,
+  type AccountErrorKind,
   type AdminErrorKind,
-  type InviteErrorKind,
 } from '@/features/members/mutations.ts'
+import { personName, type PersonAction, type PersonRow } from '@/features/members/people.ts'
 import { avatarUrl, myProfileQuery, useMyProfile, usePeople } from '@/features/members/queries.ts'
 import { companyRoleLabel, pluralForm } from '@/lib/format.ts'
 import { useLocale, useT, type Key } from '@/lib/i18n/index.ts'
@@ -39,16 +44,20 @@ const adminError: Record<AdminErrorKind, Key> = {
   unknown: 'admin.error.unknown',
 }
 
-const inviteError: Record<InviteErrorKind, Key> = {
-  already_member: 'admin.invite.error.already_member',
-  removed: 'admin.invite.error.removed',
-  not_admin: 'admin.invite.error.not_admin',
-  invalid: 'admin.invite.error.invalid',
+const accountError: Record<AccountErrorKind, Key> = {
+  taken: 'username.taken',
+  removed: 'admin.error.removed',
+  self: 'admin.error.selfReset',
+  last_admin: 'admin.error.last_admin',
+  not_admin: 'admin.error.not_admin',
+  not_found: 'admin.error.not_found',
+  invalid: 'admin.create.error.invalid',
   network: 'auth.error.network',
-  unknown: 'admin.invite.error.unknown',
+  unknown: 'admin.error.unknown',
 }
 
-const errorKey = (error: unknown): Key => adminError[error instanceof AdminActionFailed ? error.kind : 'unknown']
+const errorKey = (error: unknown): Key =>
+  error instanceof AccountActionFailed ? accountError[error.kind] : adminError[error instanceof AdminActionFailed ? error.kind : 'unknown']
 
 function AdminPage() {
   const t = useT()
@@ -56,10 +65,14 @@ function AdminPage() {
   const navigate = useNavigate()
   const { data: me } = useMyProfile()
   const { data: people } = usePeople()
-  const invite = useInviteMember()
+  const create = useCreateMember()
   const setRole = useSetCompanyRole()
   const remove = useRemoveMember()
+  const reset = useResetPassword()
+  const rename = useRenameMember()
   const [removing, setRemoving] = useState<PersonRow | null>(null)
+  const [resetting, setResetting] = useState<PersonRow | null>(null)
+  const [renaming, setRenaming] = useState<PersonRow | null>(null)
   const peopleHeading = useRef<HTMLHeadingElement>(null)
 
   // Demoted or removed while here (the `directory` topic updates my profile live): leave.
@@ -74,18 +87,12 @@ function AdminPage() {
     if (action === 'remove') {
       remove.reset()
       setRemoving(person)
-    } else if (action === 'sendAgain') {
-      invite.mutate(
-        { email: person.email, role: person.role },
-        {
-          onSuccess: () => showToast({ title: t('admin.invite.sentAgain', { email: person.email }) }),
-          onError: (error) =>
-            showToast({
-              title: t(inviteError[error instanceof InviteFailed ? error.kind : 'unknown']),
-              tone: 'danger',
-            }),
-        },
-      )
+    } else if (action === 'resetPassword') {
+      reset.reset()
+      setResetting(person)
+    } else if (action === 'rename') {
+      rename.reset()
+      setRenaming(person)
     } else {
       const role = action === 'makeAdmin' ? 'admin' : 'member'
       setRole.mutate(
@@ -102,17 +109,18 @@ function AdminPage() {
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-6 md:px-6 md:py-10">
       <PageHeader title={t('page.admin')} />
 
-      <section aria-labelledby="invite-heading" className="flex flex-col gap-4">
-        <h2 id="invite-heading" className="text-title font-semibold">
-          {t('admin.invite.title')}
+      <section aria-labelledby="create-heading" className="flex flex-col gap-4">
+        <h2 id="create-heading" className="text-title font-semibold">
+          {t('admin.create.title')}
         </h2>
-        <InviteForm
-          onInvite={async ({ email, role }) => {
+        <CreatePersonForm
+          checkUsername={isUsernameAvailable}
+          onCreate={async (values) => {
             try {
-              const sent = await invite.mutateAsync({ email, role })
-              return { sent, email }
+              await create.mutateAsync(values)
+              return null
             } catch (error) {
-              return { error: error instanceof InviteFailed ? error.kind : 'unknown' }
+              return error instanceof AccountActionFailed ? error.kind : 'unknown'
             }
           }}
         />
@@ -151,6 +159,46 @@ function AdminPage() {
               },
             },
           )
+        }}
+      />
+
+      <ResetDialog
+        name={resetting ? personName(resetting) : null}
+        pending={reset.isPending}
+        error={reset.error ? t(errorKey(reset.error)) : null}
+        onCancel={() => setResetting(null)}
+        onConfirm={() => {
+          if (!resetting) return
+          const name = personName(resetting)
+          reset.mutate(
+            { id: resetting.id },
+            {
+              onSuccess: () => {
+                setResetting(null)
+                showToast({ title: t('admin.reset.done', { name }) })
+              },
+            },
+          )
+        }}
+      />
+
+      <RenameDialog
+        person={renaming ? { name: personName(renaming), username: renaming.username ?? '' } : null}
+        pending={rename.isPending}
+        error={rename.error && !(rename.error instanceof AccountActionFailed && rename.error.kind === 'taken') ? t(errorKey(rename.error)) : null}
+        checkUsername={isUsernameAvailable}
+        onCancel={() => setRenaming(null)}
+        onConfirm={async (username) => {
+          if (!renaming) return true
+          const name = personName(renaming)
+          try {
+            await rename.mutateAsync({ id: renaming.id, username })
+          } catch (error) {
+            return !(error instanceof AccountActionFailed && error.kind === 'taken')
+          }
+          setRenaming(null)
+          showToast({ title: t('admin.rename.done', { name, username }) })
+          return true
         }}
       />
     </main>

@@ -78,7 +78,7 @@ export function CreateChannelDialog({ open, onOpenChange, checkName, onCreate, r
   }
 
   const nameError = missing ? t('channel.create.nameMissing') : taken ? t('channel.create.nameTaken') : undefined
-  const nameHint = waiting && trimmed ? t('invite.usernameChecking') : t('channel.create.nameHint', { max: CHANNEL_NAME_MAX })
+  const nameHint = waiting && trimmed ? t('username.checking') : t('channel.create.nameHint', { max: CHANNEL_NAME_MAX })
 
   return (
     <Dialog

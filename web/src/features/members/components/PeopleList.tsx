@@ -10,7 +10,8 @@ import { actionsFor, personName, sortPeople, type PersonAction, type PersonRow }
 const actionLabel = {
   makeAdmin: 'admin.makeAdmin',
   makeMember: 'admin.makeMember',
-  sendAgain: 'admin.sendAgain',
+  rename: 'admin.rename',
+  resetPassword: 'admin.resetPassword',
   remove: 'admin.remove',
 } as const
 
@@ -20,7 +21,7 @@ type PeopleListProps = {
   onAction: (person: PersonRow, action: PersonAction) => void
 }
 
-/** Everyone in FMRoom, with their role and status, and a menu of what an admin can do. */
+/** Everyone in FMRoom, with their username, role and status, and a menu of what an admin can do. */
 export function PeopleList({ people, meId, onAction }: PeopleListProps) {
   const t = useT()
   const locale = useLocale()
@@ -49,13 +50,8 @@ export function PeopleList({ people, meId, onAction }: PeopleListProps) {
                   <Badge tone={person.status === 'removed' ? 'danger' : 'neutral'}>{t(profileStatusLabel(person.status))}</Badge>
                 ) : null}
               </div>
-              {/* An invited person's name is already their email: say it once. */}
-              {person.display_name ? (
-                <span className="truncate text-small text-muted">
-                  {person.username ? `@${person.username} · ` : ''}
-                  {person.email}
-                </span>
-              ) : null}
+              {/* The username is what they sign in with; the address behind it is never shown (032). */}
+              {person.username ? <span className="truncate text-small text-muted">@{person.username}</span> : null}
             </div>
             {items.length > 0 ? (
               <Menu trigger={<IconButton icon={MoreHorizontal} label={t('admin.actions', { name })} />} items={items} />

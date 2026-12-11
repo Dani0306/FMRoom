@@ -13,8 +13,11 @@ const person = (over: Partial<Parameters<typeof personName>[0] & Record<string, 
 })
 
 describe('personName', () => {
-  it('uses the email for an invited person with no name yet', () => {
-    expect(personName({ display_name: null, email: 'nuevo@fmroom.test' })).toBe('nuevo@fmroom.test')
+  it('uses the display name an admin gave', () => {
+    expect(personName({ display_name: 'Dana', username: 'dana', email: 'dana@users.fmroom.invalid' })).toBe('Dana')
+  })
+  it('falls back on the username, never the hidden sign-in address', () => {
+    expect(personName({ display_name: null, username: 'dana', email: 'dana@users.fmroom.invalid' })).toBe('dana')
   })
 })
 
@@ -32,16 +35,16 @@ describe('sortPeople', () => {
 
 describe('actionsFor', () => {
   it('offers Make admin and Remove for an active member', () => {
-    expect(actionsFor(person({ id: 'b' }), 'me')).toEqual(['makeAdmin', 'remove'])
+    expect(actionsFor(person({ id: 'b' }), 'me')).toEqual(['makeAdmin', 'rename', 'resetPassword', 'remove'])
   })
   it('offers Make member for an admin', () => {
-    expect(actionsFor(person({ id: 'b', role: 'admin' }), 'me')).toEqual(['makeMember', 'remove'])
+    expect(actionsFor(person({ id: 'b', role: 'admin' }), 'me')).toEqual(['makeMember', 'rename', 'resetPassword', 'remove'])
   })
-  it('offers Send again only to an invited person', () => {
-    expect(actionsFor(person({ id: 'b', status: 'invited' }), 'me')).toEqual(['makeAdmin', 'sendAgain', 'remove'])
+  it('offers the same to a person waiting for their first sign-in', () => {
+    expect(actionsFor(person({ id: 'b', status: 'invited' }), 'me')).toEqual(['makeAdmin', 'rename', 'resetPassword', 'remove'])
   })
-  it('never offers Remove on my own row', () => {
-    expect(actionsFor(person({ id: 'me', role: 'admin' }), 'me')).toEqual(['makeMember'])
+  it('never offers Reset password nor Remove on my own row', () => {
+    expect(actionsFor(person({ id: 'me', role: 'admin' }), 'me')).toEqual(['makeMember', 'rename'])
   })
   it('offers nothing for a removed person', () => {
     expect(actionsFor(person({ id: 'b', status: 'removed' }), 'me')).toEqual([])

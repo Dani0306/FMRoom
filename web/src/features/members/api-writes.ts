@@ -10,32 +10,49 @@ export type { CompanyRole }
 
 type ProfileRow = Database['public']['Tables']['profiles']['Row']
 
-export type InviteResult = 'invited' | 'sent_again'
-export type InviteErrorKind = 'already_member' | 'removed' | 'not_admin' | 'invalid' | 'network' | 'unknown'
+// --- Accounts (032): an admin creates people, resets passwords and renames, through functions
+// that hold the secret key. No email is ever sent.
 
-export class InviteFailed extends Error {
-  readonly kind: InviteErrorKind
-  constructor(kind: InviteErrorKind) {
-    super(`Invite failed: ${kind}`)
+export type AccountErrorKind = 'taken' | 'removed' | 'self' | 'last_admin' | 'not_admin' | 'not_found' | 'invalid' | 'network' | 'unknown'
+
+export class AccountActionFailed extends Error {
+  readonly kind: AccountErrorKind
+  constructor(kind: AccountErrorKind) {
+    super(`Account action failed: ${kind}`)
     this.kind = kind
   }
 }
 
-/** Asks the invite-member Edge Function to invite (or invite again) this email. */
-export async function inviteMember(email: string, role: CompanyRole): Promise<InviteResult> {
-  const { data, error } = await supabase.functions.invoke<{ status: InviteResult }>('invite-member', {
-    body: { email, role },
-  })
-  if (!error && data) return data.status
-  if (error instanceof FunctionsFetchError) throw new InviteFailed('network')
+const ACCOUNT_ERRORS: readonly string[] = ['taken', 'removed', 'self', 'last_admin', 'not_admin', 'not_found']
+
+async function callAccounts(name: 'create-member' | 'update-member', body: Record<string, string>): Promise<void> {
+  const { error } = await supabase.functions.invoke(name, { body })
+  if (!error) return
+  if (error instanceof FunctionsFetchError) throw new AccountActionFailed('network')
   if (error instanceof FunctionsHttpError) {
-    const body = (await error.context.json().catch(() => ({}))) as { error?: string }
-    if (body.error === 'already_member' || body.error === 'removed' || body.error === 'not_admin') {
-      throw new InviteFailed(body.error)
-    }
-    if (body.error === 'invalid_body') throw new InviteFailed('invalid')
+    const answer = (await error.context.json().catch(() => ({}))) as { error?: string }
+    if (answer.error && ACCOUNT_ERRORS.includes(answer.error)) throw new AccountActionFailed(answer.error as AccountErrorKind)
+    if (answer.error === 'invalid_body') throw new AccountActionFailed('invalid')
   }
-  throw new InviteFailed('unknown')
+  throw new AccountActionFailed('unknown')
+}
+
+/** Creates a person who signs in with this username and the shared default password, once. */
+export const createMember = (values: { username: string; displayName: string; role: CompanyRole }) =>
+  callAccounts('create-member', { username: values.username, display_name: values.displayName, role: values.role })
+
+/** Puts the default password back: the person chooses a new one at their next sign-in. */
+export const resetPassword = (userId: string) => callAccounts('update-member', { action: 'reset_password', user_id: userId })
+
+/** Changes the username, which is also what the person signs in with. */
+export const renameMember = (userId: string, username: string) =>
+  callAccounts('update-member', { action: 'rename', user_id: userId, username })
+
+/** Whether a username has the right form and nobody has it, a removed person included. */
+export async function isUsernameAvailable(username: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('username_available', { p_username: username })
+  if (error) throw error
+  return data
 }
 
 export type ProfileErrorKind = 'taken' | 'invalid' | 'network' | 'unknown'
@@ -58,15 +75,15 @@ export function profileErrorKind(error: unknown): ProfileErrorKind {
   return 'unknown'
 }
 
-async function updateMine(id: string, changes: Partial<Pick<ProfileRow, 'username' | 'display_name' | 'avatar_path' | 'locale'>>) {
+async function updateMine(id: string, changes: Partial<Pick<ProfileRow, 'display_name' | 'avatar_path' | 'locale'>>) {
   const { data, error } = await supabase.from('profiles').update(changes).eq('id', id).select(MY_PROFILE_COLUMNS).single()
   if (error) throw new ProfileFailed(profileErrorKind(error))
   return data
 }
 
-/** Saves the name and username together. */
-export function updateProfile(id: string, values: { displayName: string; username: string }): Promise<MyProfile> {
-  return updateMine(id, { display_name: values.displayName, username: values.username })
+/** Saves the display name. The username is an admin's to set (032). */
+export function updateProfile(id: string, values: { displayName: string }): Promise<MyProfile> {
+  return updateMine(id, { display_name: values.displayName })
 }
 
 /** Keeps the language in the profile, so it follows the person to every device. */

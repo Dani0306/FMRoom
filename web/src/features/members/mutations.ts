@@ -1,10 +1,12 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
+  AccountActionFailed,
   AdminActionFailed,
   AvatarFailed,
-  InviteFailed,
-  inviteMember,
+  createMember,
   ProfileFailed,
+  renameMember,
+  resetPassword,
   removeAvatar,
   removeMember,
   setCompanyRole,
@@ -19,8 +21,9 @@ import { applyProfileChange, myProfileQuery, peopleQuery, pickPublic, type Profi
 // The members mutations. Kept apart from queries.ts so that the app shell, which reads the
 // directory on every page, does not carry the writes made only from Settings and Admin.
 
-export { AdminActionFailed, AvatarFailed, InviteFailed, ProfileFailed }
-export type { AdminErrorKind, InviteErrorKind, InviteResult, ProfileErrorKind } from './api-writes.ts'
+export { AccountActionFailed, AdminActionFailed, AvatarFailed, ProfileFailed }
+export { isUsernameAvailable } from './api-writes.ts'
+export type { AccountErrorKind, AdminErrorKind, ProfileErrorKind } from './api-writes.ts'
 
 /** My own changes go into both caches at once, without waiting for the live event. */
 function saveMine(client: QueryClient, profile: MyProfile) {
@@ -34,7 +37,7 @@ function saveMine(client: QueryClient, profile: MyProfile) {
 export function useUpdateProfile() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, ...values }: { id: string; displayName: string; username: string }) => updateProfile(id, values),
+    mutationFn: ({ id, ...values }: { id: string; displayName: string }) => updateProfile(id, values),
     networkMode: 'always',
     onSuccess: (profile) => saveMine(client, profile),
   })
@@ -83,14 +86,33 @@ export function useRemoveAvatar() {
   })
 }
 
-export function useInviteMember() {
+// Account changes (032) run or fail now: a person created or reset hours later, when the
+// connection returned, would surprise everyone. Each changes rows the list shows: ask again.
+
+export function useCreateMember() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ email, role }: { email: string; role: CompanyRole }) => inviteMember(email, role),
-    // Run or fail now: an invitation paused offline and sent hours later would surprise everyone.
+    mutationFn: createMember,
     networkMode: 'always',
-    // A new invited person creates a row no live event announces: ask for the list again.
     onSuccess: () => client.invalidateQueries({ queryKey: peopleQuery.queryKey }),
+  })
+}
+
+export function useResetPassword() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id }: { id: string }) => resetPassword(id),
+    networkMode: 'always',
+    onSuccess: () => client.invalidateQueries({ queryKey: peopleQuery.queryKey }),
+  })
+}
+
+export function useRenameMember() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, username }: { id: string; username: string }) => renameMember(id, username),
+    networkMode: 'always',
+    onSuccess: () => client.invalidateQueries({ queryKey: ['members'] }),
   })
 }
 
