@@ -34,7 +34,7 @@ const base = {
   loading: false,
   currentChannelId: 'p',
   currentPage: null,
-  me: { name: 'Ana', avatarUrl: null },
+  me: { id: '11111111-1111-4111-8111-111111111111', name: 'Ana', avatarUrl: null },
   avatarUrlOf: () => null,
   onCreateChannel: () => {},
   onStartDm: () => {},

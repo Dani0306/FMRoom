@@ -359,6 +359,7 @@ function ChannelPage() {
         kind={channel.kind}
         topic={channel.topic}
         personAvatarUrl={avatarUrl(person?.avatar_path ?? null)}
+        personId={person?.id ?? null}
         personUsername={person?.username ?? null}
         personRemoved={person?.status === 'removed'}
         memberCount={channel.member_count}

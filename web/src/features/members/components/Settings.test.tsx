@@ -57,7 +57,7 @@ describe('ProfileForm', () => {
 })
 
 describe('AvatarPicker', () => {
-  const props = { name: 'Caro', busy: false, error: null, onPick: () => {}, onRemove: () => {} }
+  const props = { name: 'Caro', colorKey: '33333333-3333-4333-8333-333333333333', busy: false, error: null, onPick: () => {}, onRemove: () => {} }
 
   it('offers Remove only when there is a picture', () => {
     const { rerender } = render(<AvatarPicker {...props} src={null} />)

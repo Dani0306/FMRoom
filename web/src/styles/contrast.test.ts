@@ -36,13 +36,15 @@ function resolve(theme: Record<string, string>, name: string): string {
   return value
 }
 
-const grounds = ['surface', 'surface-soft', 'surface-raised', 'surface-hover', 'surface-selected']
+// The shell (the sidebar) is a ground like any other since 035: one theme everywhere.
+const grounds = ['surface', 'surface-soft', 'surface-raised', 'surface-hover', 'surface-selected', 'shell']
 
 // [foreground, background, minimum]
 const pairs: [string, string, number][] = [
   ...grounds.flatMap((g): [string, string, number][] => [
     ['text', g, 4.5],
     ['text-muted', g, 4.5],
+    ['text-message', g, 4.5], // message bodies (035)
     ['action', g, 4.5], // links
     ['danger', g, 4.5], // error text
     ['attention-text', g, 4.5],
@@ -59,6 +61,9 @@ const pairs: [string, string, number][] = [
   ['on-danger', 'danger-hover', 4.5],
   ['danger', 'danger-soft', 4.5],
   ['text', 'danger-soft', 4.5],
+  ['border', 'shell', 3],
+  // A person's initials on their color (035).
+  ...Array.from({ length: 12 }, (_, i): [string, string, number] => [`avatar-${i + 1}-ink`, `avatar-${i + 1}-bg`, 4.5]),
 ]
 
 for (const [name, theme] of Object.entries(themes)) {
@@ -84,31 +89,27 @@ describe('the owner palette is kept as given', () => {
   })
 })
 
-// The shell (the sidebar) is a dark island in both themes: only the dark theme's text ever
-// sits on it, and it must be the same forge black whichever theme the page is in.
+// The shell follows the page's theme (035): forge black in dark, a soft panel in light.
 describe('the shell', () => {
-  const textOnShell: [string, number][] = [
-    ['text', 4.5],
-    ['text-muted', 4.5],
-    ['action', 4.5],
-    ['danger', 4.5],
-    ['attention-text', 4.5],
-    ['focus', 3],
-    ['border', 3],
-  ]
-  it.each(textOnShell)('dark %s on the shell is at least %s:1', (fg, min) => {
-    const ratio = contrast(resolve(themes.dark, fg), resolve(themes.dark, 'shell'))
-    expect(ratio).toBeGreaterThanOrEqual(min)
-  })
-
-  it('is forge black in both themes', () => {
-    expect(resolve(themes.light, 'shell')).toBe('#0b0b0d')
+  it('is forge black in dark and the soft panel in light', () => {
     expect(resolve(themes.dark, 'shell')).toBe('#0b0b0d')
+    expect(resolve(themes.light, 'shell')).toBe('#f7f6f3')
   })
 
   it('stands apart from every dark ground a panel can use', () => {
     for (const ground of ['surface', 'surface-soft', 'surface-raised']) {
       expect(resolve(themes.dark, ground), ground).not.toBe(resolve(themes.dark, 'shell'))
+    }
+  })
+})
+
+describe('message text', () => {
+  it('is softer than names, in both themes', () => {
+    for (const theme of Object.values(themes)) {
+      const names = contrast(resolve(theme, 'text'), resolve(theme, 'surface'))
+      const body = contrast(resolve(theme, 'text-message'), resolve(theme, 'surface'))
+      expect(body).toBeLessThan(names)
+      expect(body).toBeGreaterThanOrEqual(7)
     }
   })
 })

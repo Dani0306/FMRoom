@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/Button.tsx'
 import { Dialog } from '@/components/ui/Dialog.tsx'
 import { useT } from '@/lib/i18n/index.ts'
 
-export type CardPerson = { name: string; username: string | null; avatarUrl: string | null; removed: boolean }
+export type CardPerson = { id: string; name: string; username: string | null; avatarUrl: string | null; removed: boolean }
 
 type PersonCardProps = {
   open: boolean
@@ -38,7 +38,7 @@ export function PersonCard({ open, onOpenChange, person, canMessage, pending, on
       }
     >
       <div className="flex items-center gap-3">
-        <Avatar name={person.name} src={person.avatarUrl} size="lg" decorative />
+        <Avatar name={person.name} src={person.avatarUrl} colorKey={person.id} size="lg" decorative />
         <div className="flex min-w-0 flex-col gap-1">
           {person.username ? <span className="truncate text-small text-muted">@{person.username}</span> : null}
           {person.removed ? <Badge className="self-start">{t('messages.former')}</Badge> : null}

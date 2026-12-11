@@ -55,7 +55,7 @@ export default function MentionPicker({ id, people, active, onPick, onHover }: M
           onPointerEnter={() => onHover(index)}
           className={cx('flex min-h-11 cursor-default items-center gap-3 rounded-control px-2', index === active && 'bg-surface-hover')}
         >
-          <Avatar name={person.name} src={person.avatarUrl} size="xs" decorative />
+          <Avatar name={person.name} src={person.avatarUrl} colorKey={person.id} size="xs" decorative />
           <span className="truncate text-small font-medium text-text">{person.name}</span>
           <span className="truncate text-small text-muted">@{person.username}</span>
         </div>

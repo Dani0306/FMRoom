@@ -7,7 +7,7 @@ import { PersonCard } from './PersonCard.tsx'
 const base = {
   open: true,
   onOpenChange: () => {},
-  person: { name: 'Beto', username: 'beto', avatarUrl: null, removed: false },
+  person: { id: '22222222-2222-4222-8222-222222222222', name: 'Beto', username: 'beto', avatarUrl: null, removed: false },
   canMessage: true,
   pending: false,
   onMessage: () => {},

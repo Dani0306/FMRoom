@@ -200,14 +200,15 @@ components:
 
 **Creative North Star: "The Forge Shell"**
 
-FMRoom is a quiet working chat whose identity lives in two places only: FMR's forge-black shell, kept black in both themes, and color used strictly as meaning. Everything else steps back. The grounds are white and warm soft white by day, near-black by night; text is forge black or iron; the device's own typeface does the talking. A person opening it sees at once where they are (a purple tint) and what asks for them (an ember fill), reads, and answers.
+FMRoom is a quiet working chat whose identity lives in color used strictly as meaning. (Until 035 it also lived in a forge-black sidebar kept black in both themes; the owner asked for one theme everywhere.) Everything else steps back. The grounds are white and warm soft white by day, near-black by night; text is forge black or iron; the device's own typeface does the talking. A person opening it sees at once where they are (a purple tint) and what asks for them (an ember fill), reads, and answers.
 
 The density is that of a tool used many times a day on a phone: 44 px rows and targets, a five-step type ramp, hairline dividers, near-square corners. Depth is almost absent; only what floats (menus, popovers, dialogs, sheets, toasts, tooltips) lifts off the page, with one soft shadow. Motion is short and functional.
 
 FMR's wider identity ("The Forge Floor") supplies the black, iron, ember and cherry; its stencil type, grain and heat gradients are deliberately not part of FMRoom. The rejected default is a grey screen with one accent and no shell identity, and any color spent on decoration.
 
 **Key Characteristics:**
-- A forge-black shell (sidebar) in both themes, built as a dark-theme island.
+- One theme everywhere: the sidebar is a soft panel in light and forge black in dark (035).
+- A color per person behind initials, one of twelve, from their id (035).
 - Color as meaning: purple acts and marks where you are, ember asks for you, cherry warns; counts of plain news stay neutral.
 - The device's own typeface, five sizes, nothing downloaded.
 - Near-square corners: 3 px on controls, 6 px on floating surfaces, round only for avatars and counts.
@@ -248,7 +249,11 @@ Tokens are layered: primitives (the hex values above) feed semantic roles per th
 
 **The Neutral News Rule.** An unread count is news, not a demand: it is neutral. Only a mention, which is addressed to you, earns ember.
 
-**The Shell Rule.** The sidebar is forge black in both themes, set as a `data-theme="dark"` island so its rows use the dark roles. The dark page sits one step above it so the shell still reads as FMR's.
+**The Shell Rule.** The sidebar follows the page's theme (035): `--shell` is the soft panel `#F7F6F3` in light, with a divider against the conversation, and forge black in dark, where the page sits one step above it.
+
+**The Name Rule.** In a message, the author's name is bold in `--text`; the body is `--text-message` (`#3A3D44` light, `#C9C4B9` dark), a step softer and still over 10:1.
+
+**The Person Color Rule.** Initials sit on one of twelve pairs (`--avatar-N-bg`, `--avatar-N-ink`): a soft tint and a deep ink in light, a deep tone and a light ink in dark, every ink over 6.6:1. The pair is chosen from the person's id, so a person has the same color everywhere.
 
 **The Measured Pair Rule.** A color enters the system only with its contrast measured: every text pair at least 4.5:1 and every border and focus ring at least 3:1 on every ground in both themes (`web/src/styles/contrast.test.ts`). A failing color gets a lightness-moved variant of the same hue, never a looser threshold.
 
@@ -331,7 +336,7 @@ Plain and certain: a solid block with a near-square corner.
 - **Checkbox** (20 px, purple when checked), **radio**, **switch** (40 by 24 px track, purple when on) and **select** share the same border, corner and 44 px row.
 
 ### Navigation
-- **Sidebar row:** a 44 px row inside the forge-black shell: a 16 px icon, the name in 14 px, a count at the end.
+- **Sidebar row:** a 44 px row on the shell: a 16 px icon, the name in 14 px, a count at the end.
 - **States:** read rows in steel; unread rows in iron and semibold with a neutral count; mentions with an ember count; the current channel on the purple-tinted selected ground; hover lifts to forge-hover. A muted channel shows no count, a bell-off icon, and a quiet dot for mentions.
 - **Private channels** carry a lock icon in place of the hash.
 - **Tabs:** 44 px, 14 px medium, muted until active; a 2 px purple indicator slides under the active tab by transform.

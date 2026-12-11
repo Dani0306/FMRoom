@@ -18,6 +18,8 @@ type ChannelHeaderProps = {
   topic: string | null
   /** A direct message's other person, for their picture. */
   personAvatarUrl?: string | null
+  /** A direct message's other person's id: their color behind the initials (035). */
+  personId?: string | null
   /** A direct message's other person: their username under the name, and whether they left FMRoom. */
   personUsername?: string | null
   personRemoved?: boolean
@@ -42,6 +44,7 @@ export function ChannelHeader({
   kind,
   topic,
   personAvatarUrl = null,
+  personId = null,
   personUsername = null,
   personRemoved = false,
   memberCount,
@@ -60,7 +63,7 @@ export function ChannelHeader({
     <header className="flex min-h-14 shrink-0 items-center gap-2 border-b border-divider px-2 md:px-4">
       <IconLink icon={ArrowLeft} label={t('nav.backToList')} link={<Link to="/channels" />} className="md:hidden" />
       {kind === 'dm' ? (
-        <Avatar name={name} src={personAvatarUrl} size="sm" decorative />
+        <Avatar name={name} src={personAvatarUrl} colorKey={personId} size="sm" decorative />
       ) : (
         <Icon icon={kind === 'private' ? Lock : Hash} size="sm" className="text-muted" label={kind === 'private' ? t('nav.private') : undefined} />
       )}

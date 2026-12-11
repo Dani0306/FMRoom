@@ -137,7 +137,7 @@ function AppShell() {
           loading={channels === undefined && channelsPending}
           currentChannelId={currentChannelId}
           currentPage={currentPage}
-          me={me && me.status === 'active' ? { name: me.display_name ?? '', avatarUrl: avatarUrl(me.avatar_path) } : null}
+          me={me && me.status === 'active' ? { id: me.id, name: me.display_name ?? '', avatarUrl: avatarUrl(me.avatar_path) } : null}
           avatarUrlOf={(personId) => avatarUrl(directory?.find((person) => person.id === personId)?.avatar_path ?? null)}
           onCreateChannel={() => setCreate((state) => ({ open: true, key: state.key + 1, loaded: true }))}
           createButtonRef={createButton}

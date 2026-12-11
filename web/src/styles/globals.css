@@ -51,6 +51,62 @@
   --forge-pressed: #303338;
   --forge-selected: #271c42;
   --forge-danger: #2b1512;
+
+  /* 035: message text, a step softer than names (both >= 10:1). */
+  --graphite: #3a3d44;
+  --parchment: #c9c4b9;
+
+  /* 035: a color per person, for initials with no picture: twelve hues round the OKLCH wheel
+     (25 to 345). Light: a soft tint and a deep ink; dark: a deep tone and a light ink. Every
+     ink is >= 6.6:1 on its ground. */
+  --tint-1: #fed2cd;
+  --tint-1-ink: #7f2021;
+  --deep-1: #652b28;
+  --deep-1-ink: #ffd6d2;
+  --tint-2: #fed4bd;
+  --tint-2-ink: #723302;
+  --deep-2: #62300f;
+  --deep-2-ink: #fed8c4;
+  --tint-3: #f8d9af;
+  --tint-3-ink: #624001;
+  --deep-3: #573902;
+  --deep-3-ink: #fddbae;
+  --tint-4: #e4e1af;
+  --tint-4-ink: #4f4a02;
+  --deep-4: #464102;
+  --deep-4-ink: #e8e5af;
+  --tint-5: #c8e9c1;
+  --tint-5-ink: #165701;
+  --deep-5: #254a1c;
+  --deep-5-ink: #c9edc1;
+  --tint-6: #b6ecd3;
+  --tint-6-ink: #00563c;
+  --deep-6: #024c35;
+  --deep-6-ink: #b6f1d6;
+  --tint-7: #abeceb;
+  --tint-7-ink: #015353;
+  --deep-7: #004a4a;
+  --deep-7-ink: #aaf1f0;
+  --tint-8: #aee9fc;
+  --tint-8-ink: #025062;
+  --deep-8: #014858;
+  --deep-8-ink: #b2ecff;
+  --tint-9: #c6e1fe;
+  --tint-9-ink: #024981;
+  --deep-9: #16426b;
+  --deep-9-ink: #cce4fe;
+  --tint-10: #d7dbff;
+  --tint-10-ink: #3d3b8b;
+  --deep-10: #38396b;
+  --deep-10-ink: #dbdfff;
+  --tint-11: #ebd3ff;
+  --tint-11-ink: #5d2e7b;
+  --deep-11: #4d3161;
+  --deep-11-ink: #edd7ff;
+  --tint-12: #ffcde8;
+  --tint-12-ink: #752257;
+  --deep-12: #5e2b4a;
+  --deep-12-ink: #ffd3ea;
 }
 
 /* --- 2. Semantic roles ---------------------------------------------------- */
@@ -61,14 +117,15 @@
 
   --surface: var(--paper);
   --surface-soft: var(--paper-soft);
-  /* The sidebar's ground: FMR's forge black in both themes (the signature). */
-  --shell: var(--forge);
+  /* The sidebar's ground: a soft panel in light, forge black in dark (one theme everywhere, 035). */
+  --shell: var(--paper-soft);
   --surface-raised: var(--paper);
   --surface-hover: var(--paper-hover);
   --surface-pressed: var(--paper-pressed);
   --surface-selected: var(--paper-selected);
 
   --text: var(--forge);
+  --text-message: var(--graphite);
   --text-muted: var(--steel-ink);
 
   --border: var(--steel-line);
@@ -92,6 +149,31 @@
   --skeleton: var(--paper-pressed);
   --scrim: rgb(11 11 13 / 0.45);
   --shadow-overlay-value: 0 10px 28px -8px rgb(11 11 13 / 0.22), 0 2px 6px -1px rgb(11 11 13 / 0.1);
+
+  --avatar-1-bg: var(--tint-1);
+  --avatar-1-ink: var(--tint-1-ink);
+  --avatar-2-bg: var(--tint-2);
+  --avatar-2-ink: var(--tint-2-ink);
+  --avatar-3-bg: var(--tint-3);
+  --avatar-3-ink: var(--tint-3-ink);
+  --avatar-4-bg: var(--tint-4);
+  --avatar-4-ink: var(--tint-4-ink);
+  --avatar-5-bg: var(--tint-5);
+  --avatar-5-ink: var(--tint-5-ink);
+  --avatar-6-bg: var(--tint-6);
+  --avatar-6-ink: var(--tint-6-ink);
+  --avatar-7-bg: var(--tint-7);
+  --avatar-7-ink: var(--tint-7-ink);
+  --avatar-8-bg: var(--tint-8);
+  --avatar-8-ink: var(--tint-8-ink);
+  --avatar-9-bg: var(--tint-9);
+  --avatar-9-ink: var(--tint-9-ink);
+  --avatar-10-bg: var(--tint-10);
+  --avatar-10-ink: var(--tint-10-ink);
+  --avatar-11-bg: var(--tint-11);
+  --avatar-11-ink: var(--tint-11-ink);
+  --avatar-12-bg: var(--tint-12);
+  --avatar-12-ink: var(--tint-12-ink);
 }
 
 [data-theme='dark'] {
@@ -108,6 +190,7 @@
   --surface-selected: var(--forge-selected);
 
   --text: var(--iron);
+  --text-message: var(--parchment);
   --text-muted: var(--steel);
 
   --border: var(--steel-line-dark);
@@ -131,6 +214,31 @@
   --skeleton: var(--forge-hover);
   --scrim: rgb(0 0 0 / 0.6);
   --shadow-overlay-value: 0 12px 32px -8px rgb(0 0 0 / 0.7), 0 2px 6px -1px rgb(0 0 0 / 0.5);
+
+  --avatar-1-bg: var(--deep-1);
+  --avatar-1-ink: var(--deep-1-ink);
+  --avatar-2-bg: var(--deep-2);
+  --avatar-2-ink: var(--deep-2-ink);
+  --avatar-3-bg: var(--deep-3);
+  --avatar-3-ink: var(--deep-3-ink);
+  --avatar-4-bg: var(--deep-4);
+  --avatar-4-ink: var(--deep-4-ink);
+  --avatar-5-bg: var(--deep-5);
+  --avatar-5-ink: var(--deep-5-ink);
+  --avatar-6-bg: var(--deep-6);
+  --avatar-6-ink: var(--deep-6-ink);
+  --avatar-7-bg: var(--deep-7);
+  --avatar-7-ink: var(--deep-7-ink);
+  --avatar-8-bg: var(--deep-8);
+  --avatar-8-ink: var(--deep-8-ink);
+  --avatar-9-bg: var(--deep-9);
+  --avatar-9-ink: var(--deep-9-ink);
+  --avatar-10-bg: var(--deep-10);
+  --avatar-10-ink: var(--deep-10-ink);
+  --avatar-11-bg: var(--deep-11);
+  --avatar-11-ink: var(--deep-11-ink);
+  --avatar-12-bg: var(--deep-12);
+  --avatar-12-ink: var(--deep-12-ink);
 }
 
 /* --- 3. Component tokens -------------------------------------------------- */
@@ -221,6 +329,7 @@
   --color-surface-selected: var(--surface-selected);
   --color-shell: var(--shell);
   --color-text: var(--text);
+  --color-message: var(--text-message);
   --color-muted: var(--text-muted);
   --color-border: var(--border);
   --color-divider: var(--divider);
@@ -341,4 +450,55 @@
 
 @utility safe-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* --- 035: a person's color. `Avatar` sets data-avatar="1"…"12"; the pair comes from the
+   nearest theme by inheritance, so an overlay follows its own theme. */
+[data-avatar='1'] {
+  --avatar-bg: var(--avatar-1-bg);
+  --avatar-ink: var(--avatar-1-ink);
+}
+[data-avatar='2'] {
+  --avatar-bg: var(--avatar-2-bg);
+  --avatar-ink: var(--avatar-2-ink);
+}
+[data-avatar='3'] {
+  --avatar-bg: var(--avatar-3-bg);
+  --avatar-ink: var(--avatar-3-ink);
+}
+[data-avatar='4'] {
+  --avatar-bg: var(--avatar-4-bg);
+  --avatar-ink: var(--avatar-4-ink);
+}
+[data-avatar='5'] {
+  --avatar-bg: var(--avatar-5-bg);
+  --avatar-ink: var(--avatar-5-ink);
+}
+[data-avatar='6'] {
+  --avatar-bg: var(--avatar-6-bg);
+  --avatar-ink: var(--avatar-6-ink);
+}
+[data-avatar='7'] {
+  --avatar-bg: var(--avatar-7-bg);
+  --avatar-ink: var(--avatar-7-ink);
+}
+[data-avatar='8'] {
+  --avatar-bg: var(--avatar-8-bg);
+  --avatar-ink: var(--avatar-8-ink);
+}
+[data-avatar='9'] {
+  --avatar-bg: var(--avatar-9-bg);
+  --avatar-ink: var(--avatar-9-ink);
+}
+[data-avatar='10'] {
+  --avatar-bg: var(--avatar-10-bg);
+  --avatar-ink: var(--avatar-10-ink);
+}
+[data-avatar='11'] {
+  --avatar-bg: var(--avatar-11-bg);
+  --avatar-ink: var(--avatar-11-ink);
+}
+[data-avatar='12'] {
+  --avatar-bg: var(--avatar-12-bg);
+  --avatar-ink: var(--avatar-12-ink);
 }

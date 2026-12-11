@@ -121,7 +121,7 @@ const SWATCHES: Swatch[] = [
   { role: 'attention', use: 'Mentions, live, due today', on: 'on-attention', min: 4.5 },
   { role: 'danger', use: 'Errors, overdue, delete', on: 'on-danger', min: 4.5 },
   { role: 'border', use: 'Control borders', on: 'surface', min: 3 },
-  { role: 'shell', use: 'Sidebar, both themes', on: 'iron', min: 4.5 },
+  { role: 'shell', use: 'Sidebar, in the page\'s theme', on: 'text', min: 4.5 },
 ]
 
 /** Reads the panel's own resolved tokens, so the numbers are the CSS, not a copy of it. */
@@ -352,6 +352,13 @@ function Display() {
         <Avatar name="Caro Gómez" size="md" />
         <Avatar name="Caro Gómez" size="lg" />
       </Row>
+      <Row label="A color per person, from their id: the same everywhere">
+        {['Ana', 'Beto', 'Caro', 'Dani', 'Eli', 'Fer', 'Gabi', 'Hugo', 'Isa', 'Juli', 'Kike', 'Lu'].map((name, index) => (
+          <span key={name} data-avatar={index + 1} className="inline-flex size-(--avatar-md) items-center justify-center rounded-full bg-(--avatar-bg) text-small font-semibold text-(--avatar-ink)">
+            {name.slice(0, 1)}
+          </span>
+        ))}
+      </Row>
       <Row label="First load only: skeletons shaped like the content">
         <div className="flex w-full items-center gap-3">
           <Skeleton className="size-10 rounded-full" />
@@ -460,15 +467,15 @@ function Brand() {
   )
 }
 
-// --- The signature: sidebar rows on the forge-black shell ----------------
+// --- Sidebar rows, on the shell in the page's theme -----------------------
 
 function SidebarRows() {
   return (
     <Section
       title="Sidebar rows"
-      note="On the forge-black shell in both themes. Purple marks where you are, an ember count asks for you, a neutral count is news. 44 px rows."
+      note="On the shell, in the page's theme (a soft panel in light, forge black in dark). Purple marks where you are, an ember count asks for you, a neutral count is news. 44 px rows."
     >
-      <div data-theme="dark" className="flex flex-col rounded-overlay bg-shell p-2 text-text">
+      <div className="flex flex-col rounded-overlay border border-divider bg-shell p-2 text-text">
         <NavItem icon={Hash} label="general" href="#rows" />
         <NavItem icon={Hash} label="eventos" href="#rows" unread={4} />
         <NavItem icon={Hash} label="produccion" href="#rows" unread={3} mentions={1} />
@@ -495,10 +502,9 @@ const CHANNELS = [
 
 function Sample() {
   return (
-    <Section title="In context" note="The sidebar is forge black in both themes: purple marks where you are, ember marks what needs you.">
+    <Section title="In context" note="One theme everywhere: purple marks where you are, ember marks what needs you. Names bold, message text a step softer.">
       <div className="flex min-h-96 flex-col overflow-hidden rounded-overlay border border-divider sm:flex-row">
-        {/* The sidebar is a dark island in both themes. */}
-        <nav data-theme="dark" aria-label="Canales" className="flex shrink-0 flex-col gap-1 border-divider bg-shell p-2 text-text max-sm:border-b sm:w-52 sm:border-r">
+        <nav aria-label="Canales" className="flex shrink-0 flex-col gap-1 border-divider bg-shell p-2 text-text max-sm:border-b sm:w-52 sm:border-r">
           <Mark size="sm" className="px-2 py-2" />
           <ul className="flex flex-col">
             {CHANNELS.map((channel) => (
@@ -532,9 +538,9 @@ function Sample() {
               <Avatar name="Ana Restrepo" size="sm" />
               <div className="min-w-0">
                 <p className="text-small">
-                  <span className="font-semibold">Ana</span> <span className="text-caption text-muted tabular-nums">9:41</span>
+                  <span className="font-bold">Ana</span> <span className="text-caption text-muted tabular-nums">9:41</span>
                 </p>
-                <p className="text-body">
+                <p className="text-body text-message">
                   Master listo,{' '}
                   <Mention username="beto" self />{' '}
                   revisa el minuto 2.
@@ -545,7 +551,7 @@ function Sample() {
               <Avatar name="Beto" size="sm" />
               <div className="min-w-0">
                 <p className="text-small">
-                  <span className="font-semibold">Beto</span>{' '}
+                  <span className="font-bold">Beto</span>{' '}
                   <span className="inline-flex items-center gap-1 text-caption font-medium text-danger">
                     <Icon icon={TriangleAlert} size="sm" />
                     No enviado

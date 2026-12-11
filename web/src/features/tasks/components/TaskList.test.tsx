@@ -14,7 +14,7 @@ const task = (id: string, over: Partial<Task> = {}): Task => ({
 })
 const props = {
   loading: false,
-  ownerOf: () => ({ name: 'Beto', avatarUrl: null, former: false }),
+  ownerOf: () => ({ id: '22222222-2222-4222-8222-222222222222', name: 'Beto', avatarUrl: null, former: false }),
   readOnly: () => false,
   canDelete: () => true,
   onStatus: vi.fn(),

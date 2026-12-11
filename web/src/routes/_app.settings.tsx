@@ -58,6 +58,7 @@ function SettingsPage() {
           </h2>
           <AvatarPicker
             name={name}
+            colorKey={me.id}
             src={avatarUrl(me.avatar_path)}
             busy={avatarBusy}
             error={avatarError(changeAvatar.error ?? removeAvatar.error)}

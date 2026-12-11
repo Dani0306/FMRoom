@@ -17,7 +17,7 @@ import { groupTasks, STATUSES } from '../group.ts'
 const statusIcon: Record<TaskStatus, LucideIcon> = { todo: Circle, doing: CircleDot, done: CircleCheck }
 const groupLabel: Record<TaskStatus, Key> = { todo: 'task.group.todo', doing: 'task.group.doing', done: 'task.group.done' }
 
-export type Owner = { name: string; avatarUrl: string | null; former: boolean }
+export type Owner = { id: string; name: string; avatarUrl: string | null; former: boolean }
 
 type TaskListProps = {
   tasks: Task[]
@@ -185,7 +185,7 @@ function TaskRow({
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted">
           {where ? <span className="break-words">{where}</span> : null}
           <span className="inline-flex min-w-0 items-center gap-1.5">
-            <Avatar name={owner.name} src={owner.avatarUrl} size="xs" decorative />
+            <Avatar name={owner.name} src={owner.avatarUrl} colorKey={owner.id} size="xs" decorative />
             <span className="break-words">{owner.name}</span>
             {owner.former ? <Badge>{t('messages.former')}</Badge> : null}
           </span>

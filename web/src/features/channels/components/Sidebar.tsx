@@ -19,7 +19,7 @@ type SidebarProps = {
   loading: boolean
   currentChannelId: string | null
   currentPage: SidebarPage
-  me: { name: string; avatarUrl: string | null } | null
+  me: { id: string; name: string; avatarUrl: string | null } | null
   avatarUrlOf: (personId: string) => string | null
   /** Opens "Crear canal". */
   onCreateChannel: () => void
@@ -31,7 +31,8 @@ type SidebarProps = {
 
 /**
  * My channels, then my direct messages, each by last activity; a field that filters them and
- * offers a message search; Browse, Tasks, and me (Settings). Forge black in both themes.
+ * offers a message search; Browse, Tasks, and me (Settings). In the page's theme (035): a soft
+ * panel in light, forge black in dark.
  */
 export function Sidebar({
   channels,
@@ -54,7 +55,7 @@ export function Sidebar({
   const nothingAtAll = !loading && channels.length === 0 && directMessages.length === 0
 
   return (
-    <nav data-theme="dark" aria-label={t('nav.sidebar')} className="safe-bottom flex h-full min-h-0 w-full flex-col bg-shell text-text">
+    <nav aria-label={t('nav.sidebar')} className="safe-bottom flex h-full min-h-0 w-full flex-col bg-shell text-text md:border-e md:border-divider">
       <div className="flex items-center px-4 pt-4 pb-3">
         <Mark size="sm" />
       </div>
@@ -120,7 +121,7 @@ export function Sidebar({
               {shownMessages.map((row) => (
                 <li key={row.id}>
                   <NavItem
-                    leading={<Avatar name={row.name} src={row.personId ? avatarUrlOf(row.personId) : null} size="xs" decorative />}
+                    leading={<Avatar name={row.name} src={row.personId ? avatarUrlOf(row.personId) : null} colorKey={row.personId} size="xs" decorative />}
                     label={row.name}
                     link={<Link to="/c/$channelId" params={{ channelId: row.id }} />}
                     current={row.id === currentChannelId}
@@ -146,7 +147,7 @@ export function Sidebar({
       {me ? (
         <div className="border-t border-divider p-2">
           <NavItem
-            leading={<Avatar name={me.name} src={me.avatarUrl} size="xs" decorative />}
+            leading={<Avatar name={me.name} src={me.avatarUrl} colorKey={me.id} size="xs" decorative />}
             label={me.name}
             description={t('page.settings')}
             link={<Link to="/settings" />}

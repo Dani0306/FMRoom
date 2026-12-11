@@ -41,7 +41,7 @@ function TasksPage() {
       <TaskList
         tasks={shown}
         loading={tasks === undefined && isPending}
-        ownerOf={() => ({ name: myProfile?.display_name || myProfile?.username || '', avatarUrl: avatarUrl(myProfile?.avatar_path ?? null), former: false })}
+        ownerOf={(ownerId) => ({ id: ownerId, name: myProfile?.display_name || myProfile?.username || '', avatarUrl: avatarUrl(myProfile?.avatar_path ?? null), former: false })}
         whereOf={(channelId) => {
           const channel = conversations.get(channelId)
           if (!channel) return null

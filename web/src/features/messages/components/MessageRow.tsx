@@ -97,20 +97,20 @@ export const MessageRow = memo(function MessageRow({
           onClick={(event) => onActions(message.id, event.currentTarget)}
         />
       ) : null}
-      <div className="w-(--avatar-sm) shrink-0">{startsRun ? <Avatar name={author.name} src={author.avatarUrl} size="sm" decorative /> : null}</div>
+      <div className="w-(--avatar-sm) shrink-0">{startsRun ? <Avatar name={author.name} src={author.avatarUrl} colorKey={authorId} size="sm" decorative /> : null}</div>
       <div className="flex min-w-0 flex-1 flex-col">
         {startsRun ? (
           <p className="flex flex-wrap items-baseline gap-x-2 text-small">
             {onOpenPerson && authorId ? (
               <button
                 type="button"
-                className="min-w-0 rounded-control text-start font-semibold text-text hover:underline"
+                className="min-w-0 rounded-control text-start font-bold text-text hover:underline"
                 onClick={(event) => onOpenPerson(authorId, event.currentTarget)}
               >
                 {author.name}
               </button>
             ) : (
-              <span className="font-semibold text-text">{author.name}</span>
+              <span className="font-bold text-text">{author.name}</span>
             )}
             {author.former ? <Badge>{t('messages.former')}</Badge> : null}
             <span className="text-caption text-muted tabular-nums">{time}</span>
@@ -136,7 +136,7 @@ export const MessageRow = memo(function MessageRow({
         {deleted ? (
           <p className="text-body text-muted italic">{t('messages.deleted')}</p>
         ) : message.body === '' ? null : (
-          <p className="text-body whitespace-pre-wrap wrap-anywhere">
+          <p className="text-body text-message whitespace-pre-wrap wrap-anywhere">
             {linkify(message.body).map((part, index) =>
               part.kind === 'link' ? (
                 <a key={index} href={part.href} target="_blank" rel="noopener noreferrer">

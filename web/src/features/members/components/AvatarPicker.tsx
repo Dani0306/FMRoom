@@ -14,6 +14,8 @@ const errorKey = {
 
 type AvatarPickerProps = {
   name: string
+  /** My id: my color behind the initials (035). */
+  colorKey: string
   src: string | null
   /** A picture is being processed, uploaded or removed. */
   busy: boolean
@@ -26,7 +28,7 @@ type AvatarPickerProps = {
  * The picture and its two actions. A chosen picture shows at once from the device while it is
  * processed and uploaded; the stored copy replaces it when it is saved.
  */
-export function AvatarPicker({ name, src, busy, error, onPick, onRemove }: AvatarPickerProps) {
+export function AvatarPicker({ name, colorKey, src, busy, error, onPick, onRemove }: AvatarPickerProps) {
   const t = useT()
   const inputRef = useRef<HTMLInputElement>(null)
   const changeRef = useRef<HTMLButtonElement>(null)
@@ -57,7 +59,7 @@ export function AvatarPicker({ name, src, busy, error, onPick, onRemove }: Avata
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-4">
-        <Avatar name={name} src={shown} size="lg" />
+        <Avatar name={name} src={shown} colorKey={colorKey} size="lg" />
         <div className="flex flex-wrap gap-2">
           <Button ref={changeRef} variant="secondary" loading={busy} onClick={() => inputRef.current?.click()}>
             {t('settings.photo.change')}

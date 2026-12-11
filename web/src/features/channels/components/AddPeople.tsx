@@ -41,7 +41,7 @@ export function AddPeople({ candidates, addingId, onAdd, onDone }: AddPeopleProp
         <ul className="flex flex-col">
           {shown.map((person) => (
             <li key={person.id} className="flex min-h-12 items-center gap-3 py-1">
-              <Avatar name={person.name} src={person.avatarUrl} size="sm" decorative />
+              <Avatar name={person.name} src={person.avatarUrl} colorKey={person.id} size="sm" decorative />
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate font-medium">{person.name}</span>
                 {person.username ? <span className="truncate text-small text-muted">@{person.username}</span> : null}

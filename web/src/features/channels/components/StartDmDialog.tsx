@@ -56,7 +56,7 @@ export function StartDmDialog({ open, onOpenChange, people, pendingId, onPick, r
                 onClick={() => onPick(person)}
                 className="flex min-h-12 w-full items-center gap-3 rounded-control px-2 py-1 text-left transition-colors duration-(--duration-fast) hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-45"
               >
-                <Avatar name={person.name} src={person.avatarUrl} size="sm" decorative />
+                <Avatar name={person.name} src={person.avatarUrl} colorKey={person.id} size="sm" decorative />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-medium">{person.name}</span>
                   {person.username ? <span className="truncate text-small text-muted">@{person.username}</span> : null}

@@ -65,7 +65,7 @@ export function MembersPanel({ members, loading, rights, busy, onAddPeople, onMe
                 ]
             return (
               <li key={member.id} className="flex min-h-12 items-center gap-3 py-1">
-                <Avatar name={member.name} src={member.avatarUrl} size="sm" decorative />
+                <Avatar name={member.name} src={member.avatarUrl} colorKey={member.id} size="sm" decorative />
                 <div className="flex min-w-0 flex-1 flex-col">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="truncate font-medium">{member.name}</span>

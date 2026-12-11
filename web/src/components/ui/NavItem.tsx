@@ -26,7 +26,7 @@ type NavItemProps = {
 }
 
 /**
- * A row in the sidebar: always inside the forge-black shell (data-theme="dark").
+ * A row in the sidebar, on the shell's ground in either theme (035).
  * Purple marks where you are; an ember count asks for you (mentions); a neutral count is
  * news (unread). Every state also carries words for screen readers.
  */

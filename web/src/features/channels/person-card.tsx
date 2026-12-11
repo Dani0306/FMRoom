@@ -34,7 +34,7 @@ export default function PersonCardOpener({
     <PersonCard
       open={open}
       onOpenChange={onOpenChange}
-      person={{ name: person.display_name ?? '', username: person.username, avatarUrl: avatarUrl(person.avatar_path), removed }}
+      person={{ id: person.id, name: person.display_name ?? '', username: person.username, avatarUrl: avatarUrl(person.avatar_path), removed }}
       canMessage={canMessage}
       pending={dm.pendingId === personId}
       returnFocus={leaving ? false : returnFocus}

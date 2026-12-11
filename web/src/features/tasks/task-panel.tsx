@@ -43,7 +43,7 @@ export default function TaskPanel({ channel, draft, onOpenMessage }: TaskPanelPr
   const profile = (id: string) => directory?.find((person) => person.id === id)
   const ownerOf = (id: string): Owner => {
     const person = profile(id)
-    return { name: person?.display_name || person?.username || t('messages.someone'), avatarUrl: avatarUrl(person?.avatar_path ?? null), former: person?.status === 'removed' }
+    return { id, name: person?.display_name || person?.username || t('messages.someone'), avatarUrl: avatarUrl(person?.avatar_path ?? null), former: person?.status === 'removed' }
   }
   const people = (members ?? [])
     .map((member) => profile(member.user_id))
