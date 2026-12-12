@@ -59,6 +59,7 @@ import { Tooltip } from '@/components/ui/Tooltip.tsx'
 import { Vinyl } from '@/components/ui/Vinyl.tsx'
 import { Wordmark } from '@/components/ui/Wordmark.tsx'
 import { contrast } from '@/lib/contrast.ts'
+import { TaskNotice } from '@/features/messages/components/TaskNotice.tsx'
 
 export default function Showcase() {
   return (
@@ -345,6 +346,11 @@ function Display() {
             ]}
           />
         </p>
+      </Row>
+      <Row label="Task notice: the database's quiet line when someone changes a task (O7); no actions">
+        <ul className="w-full">
+          <TaskNotice text="Beto marcó «Master final» como hecha" time="9:44" />
+        </ul>
       </Row>
       <Row label="Avatars: picture or initials, space reserved">
         <Avatar name="Ana Restrepo" size="xs" />

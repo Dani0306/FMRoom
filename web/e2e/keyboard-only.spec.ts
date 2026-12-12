@@ -53,7 +53,7 @@ test('DoD 25: the whole flow with the keyboard alone, on a desktop', async () =>
   await tabTo(page, field)
   await page.keyboard.type(`Hola con el ${word}`)
   await page.keyboard.press('Enter')
-  await expect(log.getByText(`Hola con el ${word}`)).toBeVisible()
+  await expect(log.getByText(`Hola con el ${word}`, { exact: true })).toBeVisible()
 
   // A picture: the paperclip opens its menu on Enter (037), and "Foto o video" the device's picker.
   await tabTo(page, page.getByRole('button', { name: 'Adjuntar archivos' }))
@@ -105,6 +105,6 @@ test('DoD 25: the whole flow with the keyboard alone, on a desktop', async () =>
   await tabTo(page, result)
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(new RegExp(`/c/${channel.id}`))
-  await expect(log.getByText(`Hola con el ${word}`)).toBeVisible()
+  await expect(log.getByText(`Hola con el ${word}`, { exact: true })).toBeVisible()
   await context.close()
 })

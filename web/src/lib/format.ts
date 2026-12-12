@@ -71,6 +71,36 @@ export function dueLabel(due: string, now: Date, locale: Locale): { relative: 't
   return { text }
 }
 
+/**
+ * A due date as a plain date, never "Hoy" (O7: a notice is a record, and "today" goes stale): the
+ * day and month, with the year when it is not this year. From the date's own parts, as dueLabel().
+ */
+export function formatDueDate(due: string, now: Date, locale: Locale): string {
+  const [year, month, day] = due.split('-').map(Number) as [number, number, number]
+  const sameYear = year === now.getFullYear()
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, month - 1, day)),
+  )
+}
+
+// --- Task notices (O7) ---
+
+/** The sentence a task notice reads as: by what changed (and for a status, to what). */
+export function taskNoticeKey(event: { action: 'created' | 'status' | 'owner' | 'due' | 'deleted'; status: 'todo' | 'doing' | 'done'; due_date: string | null }): Key {
+  switch (event.action) {
+    case 'created':
+      return 'taskNotice.created'
+    case 'status':
+      return event.status === 'todo' ? 'taskNotice.status.todo' : event.status === 'doing' ? 'taskNotice.status.doing' : 'taskNotice.status.done'
+    case 'owner':
+      return 'taskNotice.owner'
+    case 'due':
+      return event.due_date ? 'taskNotice.due' : 'taskNotice.dueRemoved'
+    case 'deleted':
+      return 'taskNotice.deleted'
+  }
+}
+
 // --- Times and days (M2) ---
 
 const timeFormats = new Map<Locale, Intl.DateTimeFormat>()

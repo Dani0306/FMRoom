@@ -1,5 +1,5 @@
 import { dayKey } from '@/lib/format.ts'
-import type { Message } from './api.ts'
+import { isNotice, type Message, type TaskEvent } from './api.ts'
 import type { SendState } from './thread.ts'
 
 /** Messages from one person within this time read as one run: their name and picture once. */
@@ -10,6 +10,8 @@ export type ListItem =
   /** "Nuevos": above the first message I had not read when I opened the conversation (O1). */
   | { kind: 'unread'; key: string }
   | { kind: 'message'; key: string; message: Message & { state?: SendState }; startsRun: boolean }
+  /** A task notice (O7): its own line, never part of a run, never "Nuevos". */
+  | { kind: 'notice'; key: string; message: Message & { task_event: TaskEvent } }
 
 /**
  * Oldest first in, the list's rows out: a day separator before each new day, and runs by author.
@@ -32,6 +34,11 @@ export function toListItems(
     const day = dayKey(message.created_at)
     const newDay = !previous || dayKey(previous.created_at) !== day
     if (newDay) items.push({ kind: 'day', key: `day-${day}`, at: message.created_at })
+    if (isNotice(message)) {
+      items.push({ kind: 'notice', key: message.id, message })
+      previous = message
+      continue
+    }
     // Never above my own: what I wrote is not news to me.
     const firstUnread =
       !marked &&
@@ -49,6 +56,8 @@ export function toListItems(
       firstUnread ||
       runStarts.has(message.id) ||
       !previous ||
+      // After a notice the name comes again: the notice stood between them.
+      isNotice(previous) ||
       previous.author_id !== message.author_id ||
       Date.parse(message.created_at) - Date.parse(previous.created_at) > RUN_GAP_MS
     items.push({ kind: 'message', key: message.id, message, startsRun })

@@ -19,7 +19,34 @@ const message = (over: Partial<Message>): Message => ({
   ...over,
 })
 
+const notice = (over: Partial<Message>): Message =>
+  message({
+    body: '',
+    kind: 'task',
+    task_event: { task_id: 't', action: 'status', title: 'Master', status: 'done', owner_id: 'beto', due_date: null },
+    ...over,
+  })
+
 describe('toListItems', () => {
+  it('draws a task notice on its own line, ending the run before it, never as news (O7)', () => {
+    const items = toListItems(
+      [
+        message({ id: '1', author_id: 'beto', created_at: at('2026-12-08T10:00:00') }),
+        notice({ id: 'n', author_id: 'beto', created_at: at('2026-12-08T10:01:00') }),
+        message({ id: '2', author_id: 'beto', created_at: at('2026-12-08T10:02:00') }),
+      ],
+      new Set(),
+      { after: at('2026-12-08T10:00:30'), until: at('2026-12-08T10:05:00'), myId: 'ana' },
+    )
+    expect(items.map((item) => (item.kind === 'message' ? `${item.message.id}${item.startsRun ? '*' : ''}` : item.kind === 'notice' ? `notice-${item.message.id}` : item.kind))).toEqual([
+      'day',
+      '1*',
+      'notice-n',
+      'unread',
+      '2*',
+    ])
+  })
+
   it('starts a run on a new author, after 5 minutes, and on a new day, with a day separator', () => {
     const items = toListItems([
       message({ id: '1', created_at: at('2026-12-08T10:00:00') }),

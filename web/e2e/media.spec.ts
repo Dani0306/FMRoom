@@ -146,7 +146,7 @@ test('M8: a video plays in the other browser in place, its poster and length sho
   expect(before!.height).toBe(240)
 
   // Stored as a video, with its size, length and poster.
-  const stored = (await sql(`select kind || ' ' || width || 'x' || height || ' ' || (duration_ms between 1500 and 2600) || ' ' || (thumb_path is not null) from public.attachments a join public.messages m on m.id = a.message_id where m.channel_id = '${channel.id}'`)).trim()
+  const stored = (await sql(`select a.kind || ' ' || width || 'x' || height || ' ' || (duration_ms between 1500 and 2600) || ' ' || (thumb_path is not null) from public.attachments a join public.messages m on m.id = a.message_id where m.channel_id = '${channel.id}'`)).trim()
   expect(stored).toBe('video 320x240 true true')
   expect(videoRequests).toEqual([])
 

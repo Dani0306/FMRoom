@@ -2,7 +2,7 @@ import { infiniteQueryOptions, keepPreviousData, useInfiniteQuery, useIsRestorin
 import { useEffect, useRef } from 'react'
 import { noteMessage, refreshMyChannels } from '@/features/channels/queries.ts'
 import { listen, onResync } from '@/lib/realtime.ts'
-import { getPage, getThrough, PAGE_SIZE, signFiles, type Cursor, type Message } from './api.ts'
+import { getPage, getThrough, isNotice, PAGE_SIZE, signFiles, type Cursor, type Message } from './api.ts'
 import { hasMessage, restoredOutbox, withMessage, withOlderPages, type InfinitePages, type OutboxEntry } from './thread.ts'
 
 export type { Message, OutboxEntry }
@@ -124,7 +124,8 @@ export function useMessageTopics(client: QueryClient, channelIds: string[], enab
       const stopCreated = listen(`channel:${id}`, 'message_created', (payload) => {
         if (!isMessage(payload)) return
         applyMessage(client, payload)
-        noteMessage(client, payload, me.current)
+        // A task notice (O7) is quiet: never unread, never the sidebar's preview.
+        if (!isNotice(payload)) noteMessage(client, payload, me.current)
       })
       const stopUpdated = listen(`channel:${id}`, 'message_updated', (payload) => {
         if (!isMessage(payload)) return

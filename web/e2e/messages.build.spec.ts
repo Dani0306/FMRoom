@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { cachedQuery, signInWith } from './helpers.ts'
-import { countMessages, createActivePerson, freshChannel, sendMessages, sendPicture, sendVideo, sendVoiceNote } from './local-stack.ts'
+import { API_URL, countMessages, createActivePerson, freshChannel, headersFor, sendMessages, sendPicture, sendVideo, sendVoiceNote } from './local-stack.ts'
 
 // On the production build (`npm run preview`, port 4173): the service worker for the offline
 // tests, and React in production mode for the speed budgets.
@@ -91,7 +91,8 @@ test('budget 7: no layout shift while older pages load; budget 9: 500 messages b
   const { id } = await freshChannel(ana, 'public', [bob])
   // Every fifth answers the one before it, so rows with a quote are measured too (M5); a picture
   // after each 125, so pictures load in the older pages while they are measured (M6), two voice
-  // notes (M7) and two videos (037): 508 messages, so the oldest page is short too.
+  // notes (M7), two videos (037) and two task notices after each 125 (O7): 516 rows, so the oldest
+  // page is short too.
   for (let start = 0; start < 500; start += 125) {
     // Every tenth mentions someone, so rows with a chip are measured too (O2).
     await sendMessages(
@@ -105,6 +106,11 @@ test('budget 7: no layout shift while older pages load; budget 9: 500 messages b
     if (start % 250 === 0) await sendVoiceNote(ana, id)
     // And a video (037): a box of its stored size with its poster, nothing of it fetched.
     else await sendVideo(ana, id)
+    // And a task made and moved (O7): two notices, the database's own quiet lines.
+    const task = crypto.randomUUID()
+    const headers = await headersFor(ana)
+    await fetch(`${API_URL}/rest/v1/tasks`, { method: 'POST', headers, body: JSON.stringify({ id: task, channel_id: id, title: `Tarea ${start}`, owner_id: bob.id }) })
+    await fetch(`${API_URL}/rest/v1/tasks?id=eq.${task}`, { method: 'PATCH', headers, body: JSON.stringify({ status: 'done' }) })
   }
   await openUnderWorker(page, ana, id)
   await expect(log(page).getByText('Mensaje número 500 de quinientos', { exact: false })).toBeVisible()

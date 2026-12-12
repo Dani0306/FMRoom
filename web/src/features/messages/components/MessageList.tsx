@@ -2,12 +2,13 @@ import { ArrowDown } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button.tsx'
 import { Skeleton } from '@/components/ui/Skeleton.tsx'
-import { dayLabel, formatTime } from '@/lib/format.ts'
+import { dayLabel, formatDueDate, formatTime, taskNoticeKey } from '@/lib/format.ts'
 import { useLocale, useT } from '@/lib/i18n/index.ts'
 import type { Attachment, Message } from '../api.ts'
 import type { ListItem } from '../group.ts'
 import { useLongPress } from '../use-long-press.ts'
 import { MessageRow, type Author } from './MessageRow.tsx'
+import { TaskNotice } from './TaskNotice.tsx'
 
 type MessageListProps = {
   /** Oldest first. */
@@ -84,11 +85,12 @@ export function MessageList({
     if (id && onActions) onActions(id, row)
   })
 
-  const messages = items.filter((item) => item.kind === 'message')
+  // Messages and task notices (O7): both are rows of the conversation, for where it starts and ends.
+  const messages = items.filter((item) => item.kind === 'message' || item.kind === 'notice')
   const first = messages[0]?.key ?? null
   const lastItem = messages.at(-1)
   const last = lastItem?.key ?? null
-  const lastIsMine = lastItem?.kind === 'message' && lastItem.message.author_id === myId
+  const lastIsMine = (lastItem?.kind === 'message' || lastItem?.kind === 'notice') && lastItem.message.author_id === myId
 
   // Before paint: keep the view where it should be (budget 7).
   useLayoutEffect(() => {
@@ -123,8 +125,8 @@ export function MessageList({
   // Read (O1): the newest message stored (not one of mine on its way) is on screen when the view is
   // at the bottom; the page is told while the tab is visible, on arrival, on scrolling down to it,
   // and on coming back to the tab.
-  const newest = [...messages].reverse().find((item) => item.kind === 'message' && !item.message.state)
-  const newestMessage = newest?.kind === 'message' ? newest.message : null
+  const newest = [...messages].reverse().find((item) => item.kind === 'notice' || (item.kind === 'message' && !item.message.state))
+  const newestMessage = newest?.kind === 'message' || newest?.kind === 'notice' ? newest.message : null
   const seen = useRef<(() => void) | null>(null)
   useEffect(() => {
     seen.current = () => {
@@ -222,6 +224,21 @@ export function MessageList({
                       <span aria-hidden="true" className="h-px flex-1 bg-attention" />
                       <span className="text-caption font-semibold text-attention-text">{t('messages.unreadLine')}</span>
                     </li>
+                  )
+                }
+                if (item.kind === 'notice') {
+                  const event = item.message.task_event
+                  return (
+                    <TaskNotice
+                      key={item.key}
+                      text={t(taskNoticeKey(event), {
+                        actor: authorOf(item.message.author_id).name,
+                        title: event.title,
+                        owner: authorOf(event.owner_id).name,
+                        date: event.due_date ? formatDueDate(event.due_date, now, locale) : '',
+                      })}
+                      time={formatTime(item.message.created_at, locale)}
+                    />
                   )
                 }
                 if (item.kind === 'day') {

@@ -24,13 +24,38 @@ export type Attachment = {
 export type Quote = { id: string; author_id: string | null; body: string; created_at: string; deleted: boolean }
 
 /**
+ * A task notice's snapshot (O7): what changed, by the database when a person changed a task. The
+ * title, status, owner and date are the task's at that moment; a deleted task's notice still has them.
+ */
+export type TaskEvent = {
+  task_id: string
+  action: 'created' | 'status' | 'owner' | 'due' | 'deleted'
+  title: string
+  status: Database['public']['Enums']['task_status']
+  owner_id: string
+  due_date: string | null
+}
+
+/**
  * A message as the app holds it (private.message_json): the row, the quote of what it answers
- * (M5; absent in a copy cached before M5, read as none), its files (M6), its mentions (O2).
+ * (M5; absent in a copy cached before M5, read as none), its files (M6), its mentions (O2), and its
+ * kind with a task notice's snapshot (O7; absent on a message still being sent, read as `text`).
  */
 export type Message = Pick<
   MessageRow,
   'id' | 'channel_id' | 'author_id' | 'body' | 'reply_to_id' | 'created_at' | 'edited_at' | 'deleted_at'
-> & { reply_to?: Quote | null; attachments: Attachment[]; mentions: string[] }
+> & {
+  reply_to?: Quote | null
+  attachments: Attachment[]
+  mentions: string[]
+  kind?: Database['public']['Enums']['message_kind']
+  task_event?: TaskEvent | null
+}
+
+/** A task notice (O7): the database's line about a task, not something a person wrote. */
+export function isNotice(message: Pick<Message, 'kind' | 'task_event'>): message is Message & { kind: 'task'; task_event: TaskEvent } {
+  return message.kind === 'task' && message.task_event != null
+}
 
 /** Where a page ends: the next one starts just before this message. */
 export type Cursor = { created_at: string; id: string }
