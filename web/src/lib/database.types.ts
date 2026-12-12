@@ -275,14 +275,14 @@ isOneToOne: false
                   ]
                 },"tasks": {
                   Row: {
-                    "channel_id": string,"completed_at": string | null,"created_at": string,"created_by": string | null,"due_date": string | null,"id": string,"owner_id": string,"source_message_id": string | null,"status": Database["public"]['Enums']["task_status"],"title": string,"updated_at": string
+                    "channel_id": string,"completed_at": string | null,"created_at": string,"created_by": string | null,"due_date": string | null,"id": string,"owner_id": string | null,"source_message_id": string | null,"status": Database["public"]['Enums']["task_status"],"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "channel_id": string,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"due_date"?: string | null,"id": string,"owner_id": string,"source_message_id"?: string | null,"status"?: Database["public"]['Enums']["task_status"],"title": string,"updated_at"?: string
+                    "channel_id": string,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"due_date"?: string | null,"id": string,"owner_id"?: string | null,"source_message_id"?: string | null,"status"?: Database["public"]['Enums']["task_status"],"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "channel_id"?: string,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"due_date"?: string | null,"id"?: string,"owner_id"?: string,"source_message_id"?: string | null,"status"?: Database["public"]['Enums']["task_status"],"title"?: string,"updated_at"?: string
+                    "channel_id"?: string,"completed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"due_date"?: string | null,"id"?: string,"owner_id"?: string | null,"source_message_id"?: string | null,"status"?: Database["public"]['Enums']["task_status"],"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {

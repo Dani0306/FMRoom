@@ -1,4 +1,4 @@
-import { pushText, type PushMessage } from './text.ts'
+import { pushText, taskText, type PushMessage } from './text.ts'
 
 // No assert library: nothing is downloaded at test time.
 function assertEquals(actual: string, expected: string) {
@@ -20,4 +20,13 @@ Deno.test('pictures come first, and the first line wins over any file', () => {
 Deno.test('a claim from before videos still reads', () => {
   const { videos: _videos, ...old } = base
   assertEquals(pushText('es', { ...old, files: 1 }).body, 'Envió un archivo')
+})
+
+Deno.test('a task for everyone says so, in a channel and in a direct message (O8)', () => {
+  const task = { kind: 'public' as const, channel_name: 'general', actor_name: 'Ana', title: 'Revisar portada', everyone: true }
+  assertEquals(taskText('es', task).title, 'Ana asignó una tarea a todos en #general')
+  assertEquals(taskText('en', task).title, 'Ana gave everyone a task in #general')
+  assertEquals(taskText('es', { ...task, kind: 'dm', channel_name: null }).title, 'Ana les asignó una tarea')
+  assertEquals(taskText('es', { ...task, everyone: false }).title, 'Ana te asignó una tarea en #general')
+  assertEquals(taskText('es', { kind: 'public', channel_name: 'general', actor_name: 'Ana', title: 'x' }).body, 'x')
 })

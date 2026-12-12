@@ -16,6 +16,8 @@ const es = {
   someone: 'Alguien',
   taskIn: '{name} te asignó una tarea en #{channel}',
   task: '{name} te asignó una tarea',
+  taskEveryoneIn: '{name} asignó una tarea a todos en #{channel}',
+  taskEveryone: '{name} les asignó una tarea',
 }
 
 const en: Record<keyof typeof es, string> = {
@@ -30,6 +32,8 @@ const en: Record<keyof typeof es, string> = {
   someone: 'Someone',
   taskIn: '{name} gave you a task in #{channel}',
   task: '{name} gave you a task',
+  taskEveryoneIn: '{name} gave everyone a task in #{channel}',
+  taskEveryone: '{name} gave you both a task',
 }
 
 const dictionaries: Record<Locale, typeof es> = { es, en }
@@ -70,12 +74,21 @@ export type PushTask = {
   channel_name: string | null
   actor_name: string
   title: string
+  /** Given to everyone in the conversation (O8), not to the receiver alone. */
+  everyone?: boolean
 }
 
 /** A task given to the receiver (O6): who gave it and where, and the task's title. */
 export function taskText(locale: Locale, task: PushTask): { title: string; body: string } {
   const words = dictionaries[locale] ?? es
   const name = task.actor_name || words.someone
-  const title = task.kind === 'dm' || !task.channel_name ? fill(words.task, { name }) : fill(words.taskIn, { name, channel: task.channel_name })
+  const inChannel = task.kind !== 'dm' && task.channel_name
+  const title = task.everyone
+    ? inChannel
+      ? fill(words.taskEveryoneIn, { name, channel: task.channel_name ?? '' })
+      : fill(words.taskEveryone, { name })
+    : inChannel
+      ? fill(words.taskIn, { name, channel: task.channel_name ?? '' })
+      : fill(words.task, { name })
   return { title, body: task.title }
 }

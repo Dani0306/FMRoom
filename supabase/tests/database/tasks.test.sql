@@ -150,7 +150,7 @@ select is((select count(*)::int from private.push_requests where task_id = 'f110
 select is((select count(*)::int from private.push_requests where task_id = 'f1100000-0000-4000-8000-000000000002'), 0, 'a task I give myself tells nobody');
 select is(
   (public.claim_push((select id from private.push_requests where task_id = 'f1100000-0000-4000-8000-000000000001')) -> 'task') - 'channel_id',
-  '{"kind": "public", "channel_name": "tk canal", "actor_name": "CR", "title": "Revisar la mezcla final"}'::jsonb,
+  '{"kind": "public", "channel_name": "tk canal", "actor_name": "CR", "title": "Revisar la mezcla final", "everyone": false}'::jsonb,
   'the claim gives the task''s text parts and who gave it');
 update public.channel_members set notify = 'none' where channel_id = 'fe000000-0000-4000-8000-000000000001' and user_id = 'fd000000-0000-4000-8000-000000000005';
 set local role authenticated;
