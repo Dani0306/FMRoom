@@ -209,7 +209,7 @@ export const es = {
   'members.addNamed': 'Agregar a {name}',
   'members.done': 'Listo',
   'members.filter': 'Buscar personas',
-  'members.noneToAdd': 'Todos ya están en este canal.',
+  'members.noneToAdd': 'No hay miembros disponibles para agregar.',
   'members.remove': 'Quitar del canal',
   'members.removed': '{name} ya no está en el canal.',
   'members.added': 'Agregaste a {name}.',

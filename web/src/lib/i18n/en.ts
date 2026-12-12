@@ -210,7 +210,7 @@ export const en: Dictionary = {
   'members.addNamed': 'Add {name}',
   'members.done': 'Done',
   'members.filter': 'Find people',
-  'members.noneToAdd': 'Everyone is already in this channel.',
+  'members.noneToAdd': 'No members available to add.',
   'members.remove': 'Remove from channel',
   'members.removed': '{name} is no longer in the channel.',
   'members.added': 'You added {name}.',

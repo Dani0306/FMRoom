@@ -70,7 +70,7 @@ describe('AddPeople', () => {
   })
   it('says when everyone is already in', () => {
     render(<AddPeople candidates={[]} addingId={null} onAdd={() => {}} onDone={() => {}} />)
-    expect(screen.getByText('Todos ya están en este canal.')).toBeInTheDocument()
+    expect(screen.getByText('No hay miembros disponibles para agregar.')).toBeInTheDocument()
   })
 })
 
