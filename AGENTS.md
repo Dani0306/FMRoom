@@ -443,6 +443,16 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **A notice's date is a plain date** (`formatDueDate()`), never "Hoy": a record must not go stale.
 - **The API returns at most 1,000 rows** (`max_rows` in `config.jsonc`), and `getDirectory()` asks for everyone in one request, by name. Every test run leaves its people in the local database: past 1,000 (1,307 on 2026-12-11), the directory loses the names at the end of the alphabet (Arabic after Latin), and member panels show empty rows. `supabase db reset` before a full run when the count is high (`select count(*) from public.profiles`). FMR has about 50 people; a team past 1,000 would need the directory paged.
 
+**Reactions (M9)**
+
+- **The browser names the message and the emoji; the database fills the rest** (`private.stamp_reaction()`, run as the caller): `channel_id` from the message, `user_id`, `created_at`. Insert is granted on `(message_id, emoji)` only, so naming `user_id` or `channel_id` answers 403. The generated `Insert` type still asks for both, so `react()` casts its row, with the reason beside it.
+- **Once per person per emoji is the primary key** `(message_id, user_id, emoji)`: a repeated insert answers `23505`, which `react()` treats as done.
+- **`reaction_changed` carries the message's whole list,** not "someone added 👍": applied twice it changes nothing, and `withReactions()` patches only a message already loaded.
+- **A message's reactions come from `private.message_reactions()`** inside `message_json()`, run as the caller: a page asks nothing more (budget 8), and a page of 50 with reactions on every message took the same 22–25 ms as without.
+- **The emoji row is the design system's `Menu` `quick` option:** Base UI `CheckboxItem`s (`menuitemcheckbox`, `aria-checked`) in a `Group`, drawn before the actions. Mine checked, never colour alone; the chip under the message has `aria-pressed` and a stronger border.
+- **Playwright waits about 800 ms before clicking a menu item** (its actionability checks while the menu settles): time a reaction from the reacting person's own chip, drawn in the frame of the press, not from before the click. The real path is about 20 ms to the other browser.
+- **Two menus on `/design-system` with the same trigger name broke its overlay test:** give every demo trigger its own name.
+
 **Deploy (P1)**
 
 - **`supabase config push` sends everything the config declares,** `localhost` as the site address included. The cloud's own values live in `remotes.production` in `supabase/config.jsonc`, applied only when a command targets its `project_id`. The CLI validates that `project_id` even locally (20 lowercase letters; an unresolved `env()` fails every local command), so it is a placeholder until the real ref is written in. `config diff` shows a push before it happens.
