@@ -24,7 +24,8 @@ export type NewTask = {
   id: string
   channel_id: string
   title: string
-  owner_id: string
+  /** Null: everyone in the conversation (O8). */
+  owner_id: string | null
   due_date: string | null
   source_message_id: string | null
 }
@@ -35,7 +36,7 @@ export async function createTask(task: NewTask): Promise<void> {
   if (error && error.code !== '23505') fail(error)
 }
 
-export type TaskChanges = Partial<{ title: string; owner_id: string; due_date: string | null; status: TaskStatus }>
+export type TaskChanges = Partial<{ title: string; owner_id: string | null; due_date: string | null; status: TaskStatus }>
 
 /** A change the policies let through changes one row; none means it was refused (left, archived). */
 export async function updateTask(id: string, changes: TaskChanges): Promise<void> {

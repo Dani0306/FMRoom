@@ -1,4 +1,4 @@
-import { AlarmClock, CalendarDays, Circle, CircleCheck, CircleDot, Ellipsis, type LucideIcon } from 'lucide-react'
+import { AlarmClock, CalendarDays, Circle, CircleCheck, CircleDot, Ellipsis, Users, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Avatar } from '@/components/ui/Avatar.tsx'
 import { Badge } from '@/components/ui/Badge.tsx'
@@ -81,7 +81,7 @@ export function TaskList({ tasks, loading, ownerOf, whereOf, readOnly, canDelete
                   task={task}
                   now={now}
                   locale={locale}
-                  owner={ownerOf(task.owner_id)}
+                  owner={task.owner_id ? ownerOf(task.owner_id) : null}
                   where={whereOf?.(task.channel_id)}
                   readOnly={readOnly(task)}
                   canDelete={canDelete(task)}
@@ -142,7 +142,8 @@ function TaskRow({
   task: Task
   now: Date
   locale: ReturnType<typeof useLocale>
-  owner: Owner
+  /** Null: given to everyone in the conversation (O8). */
+  owner: Owner | null
   where?: ReactNode
   readOnly: boolean
   canDelete: boolean
@@ -185,9 +186,18 @@ function TaskRow({
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted">
           {where ? <span className="break-words">{where}</span> : null}
           <span className="inline-flex min-w-0 items-center gap-1.5">
-            <Avatar name={owner.name} src={owner.avatarUrl} colorKey={owner.id} size="xs" decorative />
-            <span className="break-words">{owner.name}</span>
-            {owner.former ? <Badge>{t('messages.former')}</Badge> : null}
+            {owner ? (
+              <>
+                <Avatar name={owner.name} src={owner.avatarUrl} colorKey={owner.id} size="xs" decorative />
+                <span className="break-words">{owner.name}</span>
+                {owner.former ? <Badge>{t('messages.former')}</Badge> : null}
+              </>
+            ) : (
+              <>
+                <Icon icon={Users} size="sm" />
+                <span>{t('task.everyone')}</span>
+              </>
+            )}
           </span>
           {overdue ? (
             <Badge tone="danger">

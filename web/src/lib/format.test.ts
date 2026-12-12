@@ -58,3 +58,11 @@ describe('task notices (O7)', () => {
     expect(formatDueDate('2027-01-05', now, 'en')).toBe('Jan 5, 2027')
   })
 })
+
+describe('task notices for everyone (O8)', () => {
+  it('names everyone when the task has no owner', () => {
+    expect(taskNoticeKey({ action: 'created', status: 'todo', due_date: null, owner_id: null })).toBe('taskNotice.createdEveryone')
+    expect(taskNoticeKey({ action: 'owner', status: 'todo', due_date: null, owner_id: null })).toBe('taskNotice.ownerEveryone')
+    expect(taskNoticeKey({ action: 'created', status: 'todo', due_date: null, owner_id: 'beto' })).toBe('taskNotice.created')
+  })
+})

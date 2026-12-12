@@ -5,7 +5,11 @@ import { Input } from '@/components/ui/Input.tsx'
 import { Select } from '@/components/ui/Select.tsx'
 import { useT } from '@/lib/i18n/index.ts'
 
-export type TaskValues = { title: string; ownerId: string; due: string | null }
+/** `ownerId` null: everyone in the conversation (O8). */
+export type TaskValues = { title: string; ownerId: string | null; due: string | null }
+
+/** The select's value for everyone: never a person's id (those are uuids). */
+const EVERYONE = 'everyone'
 
 type TaskFormProps = {
   initial: TaskValues
@@ -23,7 +27,7 @@ type TaskFormProps = {
 export function TaskForm({ initial, people, submitLabel, busy, onSubmit, onCancel, autoFocusTitle = false }: TaskFormProps) {
   const t = useT()
   const [title, setTitle] = useState(initial.title)
-  const [ownerId, setOwnerId] = useState(initial.ownerId)
+  const [ownerId, setOwnerId] = useState(initial.ownerId ?? EVERYONE)
   const [due, setDue] = useState(initial.due ?? '')
   const [problem, setProblem] = useState<'missing' | 'long' | null>(null)
   const titleRef = useRef<HTMLInputElement>(null)
@@ -38,7 +42,7 @@ export function TaskForm({ initial, people, submitLabel, busy, onSubmit, onCance
       titleRef.current?.focus()
       return
     }
-    onSubmit({ title: clean, ownerId, due: due || null })
+    onSubmit({ title: clean, ownerId: ownerId === EVERYONE ? null : ownerId, due: due || null })
   }
 
   return (
@@ -68,7 +72,11 @@ export function TaskForm({ initial, people, submitLabel, busy, onSubmit, onCance
       <div className="flex flex-col gap-4 sm:flex-row">
         <div className="min-w-0 flex-1">
           <Field label={t('task.owner')}>
-            <Select options={people.map((person) => ({ value: person.id, label: person.name }))} value={ownerId} onValueChange={setOwnerId} />
+            <Select
+              options={[{ value: EVERYONE, label: t('task.everyone') }, ...people.map((person) => ({ value: person.id, label: person.name }))]}
+              value={ownerId}
+              onValueChange={setOwnerId}
+            />
           </Field>
         </div>
         <div className="min-w-0 flex-1">

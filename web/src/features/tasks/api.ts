@@ -15,9 +15,9 @@ export async function getChannelTasks(channelId: string): Promise<Task[]> {
   return data
 }
 
-/** My tasks in every conversation I am in: one request for /tasks. */
+/** My tasks, and everyone's (O8), in every conversation I am in: one request for /tasks. */
 export async function getMyTasks(myId: string): Promise<Task[]> {
-  const { data, error } = await supabase.from('tasks').select(COLUMNS).eq('owner_id', myId)
+  const { data, error } = await supabase.from('tasks').select(COLUMNS).or(`owner_id.eq.${myId},owner_id.is.null`)
   if (error) throw error
   return data
 }

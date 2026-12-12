@@ -32,7 +32,8 @@ export type TaskEvent = {
   action: 'created' | 'status' | 'owner' | 'due' | 'deleted'
   title: string
   status: Database['public']['Enums']['task_status']
-  owner_id: string
+  /** Null: everyone in the conversation (O8). */
+  owner_id: string | null
   due_date: string | null
 }
 

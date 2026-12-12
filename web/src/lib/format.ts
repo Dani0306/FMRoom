@@ -121,14 +121,14 @@ export function reactionNameKey(emoji: ReactionEmoji): Key {
 // --- Task notices (O7) ---
 
 /** The sentence a task notice reads as: by what changed (and for a status, to what). */
-export function taskNoticeKey(event: { action: 'created' | 'status' | 'owner' | 'due' | 'deleted'; status: 'todo' | 'doing' | 'done'; due_date: string | null }): Key {
+export function taskNoticeKey(event: { action: 'created' | 'status' | 'owner' | 'due' | 'deleted'; status: 'todo' | 'doing' | 'done'; due_date: string | null; owner_id?: string | null }): Key {
   switch (event.action) {
     case 'created':
-      return 'taskNotice.created'
+      return event.owner_id === null ? 'taskNotice.createdEveryone' : 'taskNotice.created'
     case 'status':
       return event.status === 'todo' ? 'taskNotice.status.todo' : event.status === 'doing' ? 'taskNotice.status.doing' : 'taskNotice.status.done'
     case 'owner':
-      return 'taskNotice.owner'
+      return event.owner_id === null ? 'taskNotice.ownerEveryone' : 'taskNotice.owner'
     case 'due':
       return event.due_date ? 'taskNotice.due' : 'taskNotice.dueRemoved'
     case 'deleted':

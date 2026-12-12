@@ -240,7 +240,7 @@ export function MessageList({
                       text={t(taskNoticeKey(event), {
                         actor: authorOf(item.message.author_id).name,
                         title: event.title,
-                        owner: authorOf(event.owner_id).name,
+                        owner: event.owner_id ? authorOf(event.owner_id).name : '',
                         date: event.due_date ? formatDueDate(event.due_date, now, locale) : '',
                       })}
                       time={formatTime(item.message.created_at, locale)}

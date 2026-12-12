@@ -29,7 +29,8 @@ export function applyTask(client: QueryClient, task: Task, myId: string | null):
   client.setQueryData<Task[]>(['tasks', task.channel_id], (list) => upsert(list, task))
   client.setQueryData<Task[]>(['tasks', 'mine'], (list) => {
     if (!list) return list
-    if (task.owner_id === myId) return upsert(list, task)
+    // Mine, or everyone's (O8).
+    if (task.owner_id === myId || task.owner_id === null) return upsert(list, task)
     return list.filter((item) => item.id !== task.id)
   })
 }
