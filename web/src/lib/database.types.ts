@@ -241,6 +241,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"reactions": {
+                  Row: {
+                    "channel_id": string,"created_at": string,"emoji": Database["public"]['Enums']["reaction_emoji"],"message_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "channel_id": string,"created_at"?: string,"emoji": Database["public"]['Enums']["reaction_emoji"],"message_id": string,"user_id": string
+                  }
+                  Update: {
+                    "channel_id"?: string,"created_at"?: string,"emoji"?: Database["public"]['Enums']["reaction_emoji"],"message_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reactions_channel_id_fkey"
+      columns: ["channel_id"]
+isOneToOne: false
+      referencedRelation: "channels"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reactions_message_id_fkey"
+      columns: ["message_id"]
+isOneToOne: false
+      referencedRelation: "messages"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reactions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"tasks": {
                   Row: {
                     "channel_id": string,"completed_at": string | null,"created_at": string,"created_by": string | null,"due_date": string | null,"id": string,"owner_id": string,"source_message_id": string | null,"status": Database["public"]['Enums']["task_status"],"title": string,"updated_at": string
@@ -344,7 +376,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "attachment_kind": "image"|"file"|"voice"|"video","channel_kind": "public"|"private"|"dm","channel_role": "admin"|"member","company_role": "admin"|"member","message_kind": "text"|"task","notify_level": "all"|"mentions"|"none","profile_locale": "es"|"en","profile_status": "invited"|"active"|"removed","search_kind": "messages"|"files","task_status": "todo"|"doing"|"done"
+            "attachment_kind": "image"|"file"|"voice"|"video","channel_kind": "public"|"private"|"dm","channel_role": "admin"|"member","company_role": "admin"|"member","message_kind": "text"|"task","notify_level": "all"|"mentions"|"none","profile_locale": "es"|"en","profile_status": "invited"|"active"|"removed","reaction_emoji": "thumbs_up"|"heart"|"laugh"|"wow"|"sad"|"pray"|"fire"|"check","search_kind": "messages"|"files","task_status": "todo"|"doing"|"done"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -460,7 +492,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "attachment_kind": ["image", "file", "voice", "video"],"channel_kind": ["public", "private", "dm"],"channel_role": ["admin", "member"],"company_role": ["admin", "member"],"message_kind": ["text", "task"],"notify_level": ["all", "mentions", "none"],"profile_locale": ["es", "en"],"profile_status": ["invited", "active", "removed"],"search_kind": ["messages", "files"],"task_status": ["todo", "doing", "done"]
+            "attachment_kind": ["image", "file", "voice", "video"],"channel_kind": ["public", "private", "dm"],"channel_role": ["admin", "member"],"company_role": ["admin", "member"],"message_kind": ["text", "task"],"notify_level": ["all", "mentions", "none"],"profile_locale": ["es", "en"],"profile_status": ["invited", "active", "removed"],"reaction_emoji": ["thumbs_up", "heart", "laugh", "wow", "sad", "pray", "fire", "check"],"search_kind": ["messages", "files"],"task_status": ["todo", "doing", "done"]
           }
         }
 } as const

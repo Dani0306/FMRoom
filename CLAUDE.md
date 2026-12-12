@@ -163,6 +163,7 @@ The database schema is the meeting point of the app. Change this section first, 
 | `tasks` | Tasks of a channel (O6). The browser makes the `id`; the database sets `created_by`, `created_at`, `updated_at` and `completed_at` (set when the status becomes `done`, cleared when it leaves it). The owner is an active member of the conversation when the task is given; `source_message_id` is a message of the same conversation. Deleting removes the row. Read-only in an archived conversation | `id`, `channel_id`, `title` (1 to 200 characters, no spaces at either end), `owner_id`, `due_date` (a date with no time), `status`, `source_message_id`, `created_by`, `created_at`, `updated_at`, `completed_at` |
 | `push_subscriptions` | One row per device that accepted notifications. Read, added and deleted only by the person while active, never changed; `endpoint` must be a known push service's (Chrome's, Firefox's, Apple's, Windows'); deleted by `remove_person()` and by `send-push` when the push service answers that it is gone (O4) | `id`, `user_id`, `endpoint` (unique), `p256dh`, `auth`, `user_agent`, `created_at` |
 | `channel_focus` | The conversation a person has open and in focus, for 45 seconds after the app last said so; `send-push` skips them there. Only the person reads and writes theirs, as an active member of that conversation (O4) | `user_id`, `channel_id`, `until` (the database's clock plus 45 s, whatever the browser sends) |
+| `reactions` | Who reacted to which message with which emoji (M9): one of each emoji per person per message. The browser sends only the message and the emoji; the database sets the channel (copied from the message), the person and the time. Read by the conversation's active members; added and taken back only by the person, where they may write (never in an archived conversation); never on a deleted message or a task notice, and deleted with the message when it is deleted. Never unread, never pushed | `message_id`, `channel_id`, `user_id`, `emoji`, `created_at` (the key is message, person and emoji) |
 | `areas` | FMR's areas (036), a list a company admin keeps: Marketing, Artistas… Read by every active person; only an active company admin creates, renames or deletes one. Its name is shown as written, in both languages | `id`, `name` (1 to 40 characters, no spaces at either end, unique without regard to case), `created_at` |
 | `profile_areas` | Which areas a person is in, several allowed (036). Deleted with the person's profile or the area; a removed person keeps theirs. Read by every active person; only an active company admin adds or deletes a row | `profile_id`, `area_id` (both the key) |
 
@@ -180,6 +181,7 @@ The database schema is the meeting point of the app. Change this section first, 
 | Task status (`tasks.status`, type `task_status`) | `todo`, `doing`, `done` |
 | Search kind (`search()`'s `kind`, type `search_kind`) | `messages`, `files` |
 | Message kind (`messages.kind`, type `message_kind`) | `text`, `task` (O7) |
+| Reaction (`reactions.emoji`, type `reaction_emoji`) | `thumbs_up`, `heart`, `laugh`, `wow`, `sad`, `pray`, `fire`, `check` (👍 ❤️ 😂 😮 😢 🙏 🔥 ✅, M9) |
 
 **Limits.** Message body up to 4,000 characters. Up to 10 attachments per message, 25 MB each. Voice notes up to 5 minutes; videos up to 1 hour (and 25 MB, like any file). Username 3 to 20 characters: lowercase letters, digits, `.` and `_`. Display name 1 to 60 characters. Channel name 1 to 50 characters, no spaces at either end. Channel topic up to 250 characters. Task title up to 200. Area name 1 to 40 characters.
 
@@ -213,11 +215,13 @@ The database schema is the meeting point of the app. Change this section first, 
   ],
   "mentions": ["b7e2a9c0-2222-4333-8444-555566667777"],
   "kind": "text",
-  "task_event": null
+  "task_event": null,
+  "reactions": [{ "emoji": "thumbs_up", "users": ["b7e2a9c0-2222-4333-8444-555566667777"] }]
 }
 ```
 
 - A reply carries a short quote of what it answers, built by the database (M5): `"reply_to": { "id", "author_id", "body" (its first 140 characters, empty once deleted), "created_at", "deleted" }`, `null` for a message that answers nothing. A reply and its original are always in the same channel.
+- Its reactions (M9) come with it, built by the database: one entry per emoji in use, in the fixed set's order, with who reacted, oldest first.
 - In the browser only, a message also has a send state: `sending`, `sent` or `failed`. It is never stored in the database.
 - A deleted message keeps its row with `deleted_at` set; its body is emptied and its files are removed from storage. The app shows "Message deleted" in its place.
 - Order is `created_at`, then `id`. Pages are fetched by that pair (keyset), 50 at a time, never by offset.
@@ -241,6 +245,7 @@ The database schema is the meeting point of the app. Change this section first, 
 | Leave a channel | — | Yes, unless they are its last admin | Yes | — |
 | Edit a message | — | Own messages | Own messages | No |
 | Delete a message | Any message where they are a member | Any message | Own messages | No |
+| React to a message, take back my own reaction (M9) | Only as a member | Yes | Yes | No |
 | Create a task, edit it, change its status | Only as a member | Yes | Yes | No |
 | Delete a task | Only as a member | Yes | The ones they created | No |
 | Start a direct message with any active person | Yes | Yes | Yes | Yes |
@@ -276,7 +281,7 @@ Nobody changes a profile's `role`, `status`, `email` or `id` through the API, a 
 
 | Topic | Events | Payload |
 | --- | --- | --- |
-| `channel:<channel_id>` | `message_created`, `message_updated` (an edit or a delete), `task_changed`, `channel_changed` (renamed, topic, public or private, archived, or its members changed) | The full message or task (`{ id, channel_id, deleted: true }` for a deleted task, O6); the channel id for `channel_changed`. Only the channel's active members receive it (a company admin only as a member) |
+| `channel:<channel_id>` | `message_created`, `message_updated` (an edit or a delete), `reaction_changed` (M9: `{ message_id, channel_id, reactions }`, the message's whole list after the change), `task_changed`, `channel_changed` (renamed, topic, public or private, archived, or its members changed) | The full message or task (`{ id, channel_id, deleted: true }` for a deleted task, O6); the channel id for `channel_changed`. Only the channel's active members receive it (a company admin only as a member) |
 | `directory` | `profile_changed` (a name, username, picture, role or status changed; a first password chosen; a reset; a removal), `areas_changed` (an area created, renamed or deleted, or someone's areas changed, 036) | The profile's `id`, `username`, `display_name`, `avatar_path`, `role`, `status`; never the email or the language. Nothing for `areas_changed`: the app reads the directory and the areas again. Every active person receives it |
 | `user:<user_id>` | `membership_changed` (added to or removed from a channel, a role change, a new direct message), `access_revoked`, `read_changed` (I read a conversation on one of my devices, O1), `notify_changed` (I changed a conversation's notification level on one of my devices, O3) | The channel id; nothing for `access_revoked`; the channel id and the new `last_read_at` for `read_changed`; the channel id and the new level for `notify_changed`. Only that person, while active, receives it |
 
@@ -465,6 +470,11 @@ Pictures get their small copy in the browser before upload, and their width and 
   - A push for a message with only videos says "Envió un video"; search's Files tab finds videos.
   - **Done when:** an original JPEG arrives with its bytes equal to the picked file's but for its location, shown inline and downloaded as sent; a video sent either way plays in the other browser in place, its poster and length shown before any of it downloads, with no layout shift (budget 7); a 30 MB video is refused before upload.
 
+- [ ] **M9 — Reactions** (added 2026-12-11 in 039)
+  - Eight emojis, from a message's actions: 👍 ❤️ 😂 😮 😢 🙏 🔥 ✅. Under the message, one chip per emoji in use with its count, mine marked; pressing a chip adds mine or takes it back.
+  - Live to everyone in the conversation; it comes with the message, so no screen asks for reactions apart. Never unread, never pushed. A deleted message loses them.
+  - **Done when:** a reaction added from a message's actions in one browser shows under it in the second within a second with its count; pressing the same chip in the second makes it 2 in both, and again back to 1; a reload shows them with the page and no request beyond it; a deleted message loses its reactions; a non-member, or anyone in an archived conversation, cannot add one by request, and nobody adds or takes back someone else's.
+
 ### Staying organized
 
 - [x] **O1 — Unread markers** (`mark_read()`)
@@ -576,7 +586,7 @@ Proposed wording. The dictionaries in `src/lib/i18n/` are the only place a label
 
 ### Later (only after every box above is ticked)
 
-Opening a search result or a quote more than 1,000 messages back (O5 reaches as far as M5's quotes) · Slack-style threads · reactions · typing indicators and online dots · system messages ("Ana joined"; task notices are O7) · `@channel` · pinned and saved messages · link previews · read receipts · task reminders on the due date · group direct messages · message drafts synced across devices · scheduled messages · a desktop wrapper · native apps. Each one changes the data model, so update that section first.
+Opening a search result or a quote more than 1,000 messages back (O5 reaches as far as M5's quotes) · Slack-style threads · typing indicators and online dots · system messages ("Ana joined"; task notices are O7) · `@channel` · pinned and saved messages · link previews · read receipts · task reminders on the due date · group direct messages · message drafts synced across devices · scheduled messages · a desktop wrapper · native apps. Each one changes the data model, so update that section first.
 
 ### Explicitly out of scope
 
