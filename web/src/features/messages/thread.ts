@@ -10,9 +10,19 @@ export type SendState = 'sending' | 'failed'
 /** A message of mine not yet confirmed by the server, kept in the persisted outbox. */
 export type OutboxEntry = Message & { state: SendState }
 
-/** Newest first, as the pages hold them: by created_at, then id. */
+/** The microseconds past the millisecond in a database time ("…:05.123456+00:00" → 456); 0 when it has none. */
+function microsOf(iso: string): number {
+  const fraction = /\.(\d+)/.exec(iso)?.[1] ?? ''
+  return Number(fraction.padEnd(6, '0').slice(3, 6))
+}
+
+/**
+ * Newest first, as the pages hold them: by created_at, then id, as the database orders them. Times
+ * are compared to the microsecond, which Date.parse drops: two task notices of one edit (O7) are
+ * written microseconds apart and would otherwise be ordered by their random ids.
+ */
 export function newerFirst(a: Pick<Message, 'created_at' | 'id'>, b: Pick<Message, 'created_at' | 'id'>): number {
-  const byTime = Date.parse(b.created_at) - Date.parse(a.created_at)
+  const byTime = Date.parse(b.created_at) - Date.parse(a.created_at) || microsOf(b.created_at) - microsOf(a.created_at)
   return byTime !== 0 ? byTime : b.id.localeCompare(a.id)
 }
 
