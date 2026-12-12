@@ -453,6 +453,14 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **Playwright waits about 800 ms before clicking a menu item** (its actionability checks while the menu settles): time a reaction from the reacting person's own chip, drawn in the frame of the press, not from before the click. The real path is about 20 ms to the other browser.
 - **Two menus on `/design-system` with the same trigger name broke its overlay test:** give every demo trigger its own name.
 
+**Tasks for everyone (O8)**
+
+- **Everyone is `owner_id = null`,** not a flag beside the owner: one fact, nothing to keep in step. `stamp_task()` checks a named owner only; `task_audience()` joins every member when there is none, minus the giver, the muted and those in focus. Moving a task was always open to every member (O6), so no policy changed.
+- **"Mis tareas" is mine or everyone's:** `.or('owner_id.eq.<me>,owner_id.is.null')`, limited to my conversations by the policies; the live `/tasks` patch keeps a task with no owner too.
+- **Zod drops fields its object does not name:** `send-push` parses the claim, so the new `everyone` flag vanished and a task for everyone was told as "te asignó una tarea" until the schema named it (optional, so older claims read). A field added to `claim_push()` must be added to the claim schema in `send-push/index.ts` too, and the cloud's `send-push` deployed again.
+- **The local functions folder is mounted live** (`supabase/functions` into the runtime): an edit needs no restart; a stale-looking answer is the code, not the runtime.
+- **The task form's "Todos" is the select value `everyone`,** never a person's id (those are uuids), turned into `null` on submit.
+
 **Deploy (P1)**
 
 - **`supabase config push` sends everything the config declares,** `localhost` as the site address included. The cloud's own values live in `remotes.production` in `supabase/config.jsonc`, applied only when a command targets its `project_id`. The CLI validates that `project_id` even locally (20 lowercase letters; an unresolved `env()` fails every local command), so it is a placeholder until the real ref is written in. `config diff` shows a push before it happens.
