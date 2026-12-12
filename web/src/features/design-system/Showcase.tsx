@@ -9,6 +9,7 @@ import {
   Check,
   Copy,
   Ellipsis,
+  SmilePlus,
   Hash,
   ListTodo,
   Lock,
@@ -630,7 +631,7 @@ function MenuQuickDemo() {
   const glyphs: Record<string, string> = { thumbs_up: '👍', heart: '❤️', laugh: '😂', wow: '😮', sad: '😢', pray: '🙏', fire: '🔥', check: '✅' }
   return (
     <Menu
-      trigger={<IconButton icon={Ellipsis} label="Acciones del mensaje" variant="secondary" />}
+      trigger={<IconButton icon={SmilePlus} label="Reacciones y acciones" variant="secondary" />}
       quick={{
         label: 'Reaccionar',
         options: Object.entries(glyphs).map(([value, glyph]) => ({ value, glyph, label: value, checked: mine.includes(value) })),
