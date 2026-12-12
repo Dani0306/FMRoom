@@ -15,6 +15,8 @@ export type SidebarPage = 'browse' | 'tasks' | 'settings' | null
 type SidebarProps = {
   channels: SidebarRow[]
   directMessages: SidebarRow[]
+  /** The first admin's channels they are not in (A9): read-only, shown last. */
+  otherChannels?: SidebarRow[]
   /** Nothing cached yet: show the skeleton (only ever on the very first load). */
   loading: boolean
   currentChannelId: string | null
@@ -37,6 +39,7 @@ type SidebarProps = {
 export function Sidebar({
   channels,
   directMessages,
+  otherChannels = [],
   loading,
   currentChannelId,
   currentPage,
@@ -52,6 +55,7 @@ export function Sidebar({
   const typed = query.trim()
   const shownChannels = filterRows(channels, query)
   const shownMessages = filterRows(directMessages, query)
+  const shownOthers = filterRows(otherChannels, query)
   const nothingAtAll = !loading && channels.length === 0 && directMessages.length === 0
 
   return (
@@ -132,7 +136,22 @@ export function Sidebar({
                 </li>
               ))}
             </RowGroup>
-            {typed && shownChannels.length === 0 && shownMessages.length === 0 ? (
+            {shownOthers.length > 0 ? (
+              <RowGroup id="sidebar-others" title={t('nav.otherChannels')}>
+                {shownOthers.map((row) => (
+                  <li key={row.id}>
+                    <NavItem
+                      icon={row.kind === 'private' ? Lock : Hash}
+                      label={row.name}
+                      description={t('nav.readOnly')}
+                      link={<Link to="/c/$channelId" params={{ channelId: row.id }} />}
+                      current={row.id === currentChannelId}
+                    />
+                  </li>
+                ))}
+              </RowGroup>
+            ) : null}
+            {typed && shownChannels.length === 0 && shownMessages.length === 0 && shownOthers.length === 0 ? (
               <p className="px-2 pt-4 pb-1 text-small text-muted">{t('nav.noMatch')}</p>
             ) : null}
             {typed ? (

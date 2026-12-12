@@ -39,7 +39,8 @@ export default function TaskPanel({ channel, draft, onOpenMessage }: TaskPanelPr
   // A new form after each task made (it starts empty again).
   const [formKey, setFormKey] = useState(0)
 
-  const readOnly = channel.archived_at !== null
+  // Archived (O6), or a channel the first admin reads without being in it (A9).
+  const readOnly = channel.archived_at !== null || channel.viewOnly === true
   const profile = (id: string) => directory?.find((person) => person.id === id)
   const ownerOf = (id: string): Owner => {
     const person = profile(id)
@@ -74,7 +75,7 @@ export default function TaskPanel({ channel, draft, onOpenMessage }: TaskPanelPr
   return (
     <div className="flex flex-col gap-6">
       {readOnly ? (
-        <InlineAlert tone="neutral">{t('task.readOnly')}</InlineAlert>
+        <InlineAlert tone="neutral">{t(channel.viewOnly ? 'task.viewOnly' : 'task.readOnly')}</InlineAlert>
       ) : editing ? (
         <section aria-label={t('task.editing')} className="flex flex-col gap-3">
           <h3 className="text-body font-semibold">{t('task.editing')}</h3>

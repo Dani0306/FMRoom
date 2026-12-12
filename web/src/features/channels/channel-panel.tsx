@@ -64,13 +64,15 @@ export default function ChannelPanel({
   const dm = useOpenDm()
 
   const kind = channel.kind
-  const rights = channelRights({
+  const computed = channelRights({
     kind,
     archived: channel.archived_at !== null,
     myRole: channel.role,
     companyAdmin: me?.role === 'admin' && me.status === 'active',
     adminCount: countAdmins(members),
   })
+  // Read without being in it (A9): nothing to leave.
+  const rights = channel.viewOnly ? { ...computed, canLeave: false } : computed
   const person = (id: string) => directory?.find((profile) => profile.id === id)
   const rows: MemberRow[] = sortMembers(
     (members ?? []).map((member) => ({

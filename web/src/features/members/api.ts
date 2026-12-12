@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase.ts'
 
 type ProfileRow = Database['public']['Tables']['profiles']['Row']
 
-export type MyProfile = Pick<ProfileRow, 'id' | 'email' | 'username' | 'display_name' | 'avatar_path' | 'role' | 'status' | 'locale'>
+export type MyProfile = Pick<ProfileRow, 'id' | 'email' | 'username' | 'display_name' | 'avatar_path' | 'role' | 'status' | 'locale' | 'founder'>
 /** What everyone sees of a person: the directory, and the `directory` topic's payload. */
 export type DirectoryProfile = Pick<ProfileRow, 'id' | 'username' | 'display_name' | 'avatar_path' | 'role' | 'status'>
 export type ProfileLocale = Database['public']['Enums']['profile_locale']
@@ -19,7 +19,7 @@ export type DirectoryPerson = DirectoryProfile & { areas: Area[] }
 /** What a company admin sees of each person on /admin: the directory plus the email. */
 export type Person = Pick<ProfileRow, 'id' | 'email' | 'username' | 'display_name' | 'avatar_path' | 'role' | 'status' | 'founder'> & { areas: Area[] }
 
-export const MY_PROFILE_COLUMNS = 'id, email, username, display_name, avatar_path, role, status, locale'
+export const MY_PROFILE_COLUMNS = 'id, email, username, display_name, avatar_path, role, status, locale, founder'
 // Each person's areas come in the same request, through profile_areas' foreign keys (036).
 const DIRECTORY_COLUMNS = 'id, username, display_name, avatar_path, role, status, profile_areas(areas(id, name))'
 const PEOPLE_COLUMNS = 'id, email, username, display_name, avatar_path, role, status, founder, profile_areas(areas(id, name))'

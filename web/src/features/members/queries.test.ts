@@ -15,7 +15,7 @@ const betoIn = { ...beto, areas: [] }
 function clientWith() {
   const client = new QueryClient()
   client.setQueryData(directoryQuery.queryKey, [anaIn, betoIn])
-  client.setQueryData(myProfileQuery.queryKey, { ...beto, email: 'beto@fmroom.test', locale: 'es' })
+  client.setQueryData(myProfileQuery.queryKey, { ...beto, email: 'beto@fmroom.test', locale: 'es', founder: false })
   return client
 }
 

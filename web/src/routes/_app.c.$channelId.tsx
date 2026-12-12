@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { Archive, WifiOff } from 'lucide-react'
+import { Archive, Eye, WifiOff } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@/components/ui/Icon.tsx'
 import { showToast } from '@/components/ui/toast-manager.ts'
@@ -9,7 +9,8 @@ import { Skeleton } from '@/components/ui/Skeleton.tsx'
 import type { PanelView } from '@/features/channels/channel-panel.tsx'
 import type { TaskDraft } from '@/features/tasks/task-panel.tsx'
 import { ChannelHeader } from '@/features/channels/components/ChannelHeader.tsx'
-import { readThrough, useChannelMembers, useMyChannels } from '@/features/channels/queries.ts'
+import { readThrough, useChannelMembers, useMyChannels, useOtherChannels } from '@/features/channels/queries.ts'
+import { asViewOnly } from '@/features/channels/api.ts'
 import { areaLine, avatarUrl, useDirectory, useMyProfile } from '@/features/members/queries.ts'
 import { useReportFocus } from '@/features/notifications/focus.ts'
 import { Composer } from '@/features/messages/components/Composer.tsx'
@@ -19,7 +20,7 @@ import { toListItems } from '@/features/messages/group.ts'
 import { messageActions } from '@/features/messages/actions.ts'
 import { signFile, type Attachment, type Message, type Quote, type Reaction } from '@/features/messages/api.ts'
 import { useChanges, useReact, useSending } from '@/features/messages/mutations.ts'
-import { loadThrough, useFileUrls, useMessages, useOutbox } from '@/features/messages/queries.ts'
+import { loadThrough, useFileUrls, useMessageTopics, useMessages, useOutbox } from '@/features/messages/queries.ts'
 import { useAttachments } from '@/features/messages/attachments/use-attachments.ts'
 import type { Recorded } from '@/features/messages/voice/recorder.ts'
 import type { Refusal } from '@/features/messages/attachments/limits.ts'
@@ -63,8 +64,14 @@ function ChannelPage() {
   const { data: channels } = useMyChannels()
   const { data: directory } = useDirectory()
   const { data: me } = useMyProfile()
-  const channel = channels?.find((item) => item.id === channelId)
-  const notMine = channels !== undefined && !channel
+  // The first admin also reads channels they are not in (A9): found among their others, read-only.
+  const founder = me?.founder === true
+  const { data: others } = useOtherChannels(founder)
+  const mine = channels?.find((item) => item.id === channelId)
+  const other = mine ? undefined : others?.find((item) => item.id === channelId)
+  const channel = useMemo(() => mine ?? (other ? asViewOnly(other) : undefined), [mine, other])
+  const viewOnly = channel?.viewOnly === true
+  const notMine = channels !== undefined && (!founder || others !== undefined) && !channel
   const client = useQueryClient()
   const online = useOnline()
   const conversation = useMessages(channelId, channel !== undefined)
@@ -92,7 +99,9 @@ function ChannelPage() {
   const idOfUsername = useMemo(() => new Map((directory ?? []).flatMap((person) => (person.username ? [[person.username, person.id] as const] : []))), [directory])
   const myId = me?.id ?? null
   // While this conversation is in focus, no push about it reaches me (O4).
-  useReportFocus(channelId, myId, channel !== undefined && channel.archived_at === null)
+  useReportFocus(channelId, myId, channel !== undefined && channel.archived_at === null && !viewOnly)
+  // Live while open, for a channel I read without being in it (A9): its topic is not among mine.
+  useMessageTopics(client, viewOnly ? [channelId] : [], viewOnly, myId)
   const mentionKind = useCallback(
     (username: string, mentions: string[]) => {
       const id = idOfUsername.get(username)
@@ -329,15 +338,15 @@ function ChannelPage() {
     ? messageActions(actionMessage, {
         myId: me?.id ?? null,
         canModerate: channel.kind !== 'dm' && (channel.role === 'admin' || (me?.role === 'admin' && me.status === 'active')),
-        readOnly: channel.archived_at !== null,
-        canWrite: channel.archived_at === null && person?.status !== 'removed',
+        readOnly: channel.archived_at !== null || viewOnly,
+        canWrite: channel.archived_at === null && person?.status !== 'removed' && !viewOnly,
       })
     : []
 
   // Reactions where I may write (M9): not archived, not a direct message with someone removed.
-  const canReact = channel.archived_at === null && person?.status !== 'removed'
+  const canReact = channel.archived_at === null && person?.status !== 'removed' && !viewOnly
   // Files may be attached where I may write, and not while editing (M6).
-  const canAttach = channel.archived_at === null && person?.status !== 'removed' && editing === null
+  const canAttach = channel.archived_at === null && person?.status !== 'removed' && editing === null && !viewOnly
 
   async function saveEdit(message: Message, text: string) {
     setEditing(null)
@@ -399,7 +408,7 @@ function ChannelPage() {
         tasksButtonRef={tasksButton}
         membersButtonRef={membersButton}
         settingsButtonRef={settingsButton}
-        notify={channel.archived_at === null ? channel.notify : undefined}
+        notify={channel.archived_at === null && !viewOnly ? channel.notify : undefined}
         onOpenNotify={(bell) => {
           setNotifyLoaded(true)
           setNotifyAnchor(bell)
@@ -434,7 +443,7 @@ function ChannelPage() {
         fileUrls={fileUrls}
         onOpenFile={openFile}
         signFile={signFile}
-        onSeenNewest={seenNewest}
+        onSeenNewest={viewOnly ? undefined : seenNewest}
         mentionKind={mentionKind}
         peopleOf={peopleOf}
         onReact={canReact ? react : undefined}
@@ -443,6 +452,11 @@ function ChannelPage() {
         <p className="flex items-center gap-2 border-t border-divider px-4 py-3 text-small text-muted">
           <Icon icon={Archive} size="sm" />
           {t('channel.archived')}
+        </p>
+      ) : viewOnly ? (
+        <p className="flex items-center gap-2 border-t border-divider px-4 py-3 text-small text-muted">
+          <Icon icon={Eye} size="sm" />
+          {t('channel.viewOnly')}
         </p>
       ) : person?.status === 'removed' ? (
         <p className="border-t border-divider px-4 py-3 text-small text-muted">{t('composer.dmRemoved', { name: person.display_name ?? '' })}</p>

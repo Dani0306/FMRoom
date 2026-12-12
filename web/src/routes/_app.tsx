@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { getAuthState } from '@/features/auth/api.ts'
 import { signOutRevoked, watchAccess } from '@/features/auth/access.ts'
 import { Sidebar, type SidebarPage } from '@/features/channels/components/Sidebar.tsx'
-import { startChannelsLive, unreadTotal, useChannelTopics, useMyChannels } from '@/features/channels/queries.ts'
+import { startChannelsLive, unreadTotal, useChannelTopics, useMyChannels, useOtherChannels } from '@/features/channels/queries.ts'
 import { sidebarRows, topicsToJoin } from '@/features/channels/sidebar.ts'
 import { resendFailed } from '@/features/messages/mutations.ts'
 import { startMessagesResync, useMessageTopics, useRestoreOutbox } from '@/features/messages/queries.ts'
@@ -124,6 +124,11 @@ function AppShell() {
   const currentPage: SidebarPage = pathname === '/browse' ? 'browse' : pathname === '/tasks' ? 'tasks' : pathname === '/settings' ? 'settings' : null
   const nameOf = (personId: string) => directory?.find((person) => person.id === personId)?.display_name ?? ''
   const rows = sidebarRows(channels ?? [], nameOf, currentChannelId)
+  // The first admin's "Otros canales" (A9): one more request, for them alone.
+  const { data: others } = useOtherChannels(active && me?.founder === true)
+  const otherRows = (others ?? [])
+    .filter((channel) => channel.archived_at === null)
+    .map((channel) => ({ id: channel.id, name: channel.name ?? '', kind: channel.kind, personId: null, unread: 0, mentions: 0, muted: false }))
 
   // On its way to /set-password: nothing of the app is drawn for an invited person.
   if (me?.status === 'invited') return null
@@ -134,6 +139,7 @@ function AppShell() {
         <Sidebar
           channels={rows.channels}
           directMessages={rows.directMessages}
+          otherChannels={otherRows}
           loading={channels === undefined && channelsPending}
           currentChannelId={currentChannelId}
           currentPage={currentPage}

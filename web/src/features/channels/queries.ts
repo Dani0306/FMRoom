@@ -1,7 +1,7 @@
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { listen, onResync } from '@/lib/realtime.ts'
-import { getBrowse, getChannelMembers, getMyChannels, markRead, type BrowseChannel, type ChannelMember, type MyChannel } from './api.ts'
+import { getBrowse, getChannelMembers, getMyChannels, getOtherChannels, markRead, type BrowseChannel, type ChannelMember, type MyChannel } from './api.ts'
 import { topicsToJoin } from './sidebar.ts'
 
 export type { BrowseChannel, ChannelMember, MyChannel }
@@ -10,6 +10,13 @@ export type { BrowseChannel, ChannelMember, MyChannel }
 // Fresh for 30 s: the focus event that comes with opening or reloading the page must not ask a
 // second time (budget 8). Live events and reconnects invalidate it whatever its age.
 export const myChannelsQuery = queryOptions({ queryKey: ['channels', 'mine'], queryFn: getMyChannels, staleTime: 30_000 })
+
+// The first admin's "Otros canales" (A9): asked only for them, refreshed with my channels.
+export const otherChannelsQuery = queryOptions({ queryKey: ['channels', 'others'], queryFn: getOtherChannels, staleTime: 30_000 })
+
+export function useOtherChannels(enabled: boolean) {
+  return useQuery({ ...otherChannelsQuery, enabled })
+}
 
 // Browse: asked again each time it opens and on return to the tab; not live.
 export const browseQuery = queryOptions({ queryKey: ['channels', 'browse'], queryFn: getBrowse })
@@ -31,8 +38,12 @@ export function useMyChannels(options: { enabled?: boolean } = {}) {
 }
 
 // A burst of events asks once: a refetch already on its way is joined, not restarted.
+// Mine and, for the first admin, their others (A9: joining or leaving moves a channel between them).
 const refresh = (client: QueryClient) =>
-  void client.invalidateQueries({ queryKey: myChannelsQuery.queryKey }, { cancelRefetch: false })
+  void client.invalidateQueries(
+    { queryKey: ['channels'], predicate: (query) => query.queryKey[1] === 'mine' || query.queryKey[1] === 'others' },
+    { cancelRefetch: false },
+  )
 
 /** The sidebar asks again (a message was edited or deleted: its preview may have been that one, M4). */
 export const refreshMyChannels = refresh

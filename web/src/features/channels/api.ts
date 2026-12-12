@@ -10,7 +10,44 @@ type Returned = Database['public']['Functions']['my_channels']['Returns'][number
 type Nullable = 'name' | 'topic' | 'archived_at' | 'last_message_at' | 'dm_user_id' | 'last_message_preview' | 'last_message_author_id'
 
 /** One row of my_channels(): a channel or direct message I am in, with what the sidebar shows. */
-export type MyChannel = Omit<Returned, Nullable> & { [K in Nullable]: Returned[K] | null }
+export type MyChannel = Omit<Returned, Nullable> & { [K in Nullable]: Returned[K] | null } & {
+  /** Client-only (A9): a channel the first admin reads without being in it; nothing is written there. */
+  viewOnly?: boolean
+}
+
+type OtherReturned = Database['public']['Functions']['other_channels']['Returns'][number]
+/** A channel the first admin is not in (A9): read-only, under "Otros canales". */
+export type OtherChannel = Omit<OtherReturned, 'topic' | 'archived_at' | 'last_message_at' | 'name'> & {
+  name: string | null
+  topic: string | null
+  archived_at: string | null
+  last_message_at: string | null
+}
+
+/** The first admin's other channels, in one request (A9); nothing for anyone else. */
+export async function getOtherChannels(): Promise<OtherChannel[]> {
+  const { data, error } = await supabase.rpc('other_channels')
+  if (error) throw error
+  return data
+}
+
+/** An other channel as the conversation page holds a channel (A9): read-only, nothing unread. */
+export function asViewOnly(channel: OtherChannel): MyChannel {
+  const at = channel.last_message_at ?? new Date(0).toISOString()
+  return {
+    ...channel,
+    role: 'member',
+    notify: 'none',
+    last_read_at: at,
+    joined_at: at,
+    dm_user_id: null,
+    last_message_preview: null,
+    last_message_author_id: null,
+    unread_count: 0,
+    mention_count: 0,
+    viewOnly: true,
+  }
+}
 
 /** The whole sidebar in one request. */
 export async function getMyChannels(): Promise<MyChannel[]> {
