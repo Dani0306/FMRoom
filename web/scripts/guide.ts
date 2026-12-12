@@ -220,28 +220,32 @@ async function screens() {
 
 // ---------------------------------------------------------------- The page
 
-const SHARE = '<svg class="glyph" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>'
 const DOTS = '<svg class="glyph" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg>'
 
-type Step = { n: number; title: string; text: string; screen: string; focus: string }
+type Step = { n: number; text: string; screen: string; focus: string }
 
-// Each step: a title and at most two short lines (the owner's rule): about 80 characters.
+// The owner's rule (2026-12-12): one line of text per step, at most two pages, in Spanish.
+// Steps 2–4 are the owner's own iPhone screenshots (screens/ios-*.png); the rest are taken here.
+const IPHONE: Step[] = [
+  { n: 2, text: 'Mantén la barra → «Compartir».', screen: 'ios-share', focus: '50% 55%' },
+  { n: 3, text: '«Agregar a pantalla de inicio».', screen: 'ios-home-screen', focus: '50% 70%' },
+  { n: 4, text: 'Abre FMRoom desde su ícono.', screen: 'ios-icon', focus: '50% 50%' },
+]
 const STEPS: Step[] = [
-  { n: 3, title: 'Entra', text: 'Usa tu usuario y la contraseña temporal que te dio un administrador.', screen: 'login', focus: '50% 10%' },
-  { n: 4, title: 'Elige tu contraseña', text: 'La primera vez, cambia la temporal por una solo tuya y toca «Guardar y entrar».', screen: 'password', focus: '50% 6%' },
-  { n: 5, title: 'Activa las notificaciones', text: 'Ajustes → «Recibir notificaciones aquí». En iPhone, desde el ícono.', screen: 'notifications', focus: '50% 34%' },
-  { n: 6, title: 'Únete a un canal', text: 'Toca «Explorar canales» y luego «Unirse» en el canal que te interese.', screen: 'browse', focus: '50% 4%' },
-  { n: 7, title: 'Crea un canal', text: 'Toca + junto a «Canales», ponle nombre y elige si es público o privado.', screen: 'create-channel', focus: '50% 40%' },
-  { n: 8, title: 'Escríbele a alguien', text: 'Toca + junto a «Mensajes directos» y busca a la persona por su nombre.', screen: 'dm', focus: '50% 42%' },
-  { n: 9, title: 'Fotos, archivos y voz', text: 'El clip envía fotos, videos o archivos; el micrófono graba una nota de voz.', screen: 'attach', focus: '50% 96%' },
-  { n: 10, title: 'Crea una tarea', text: 'En un mensaje toca ⋯ → «Crear tarea»; elige quién la hace y para cuándo.', screen: 'task-menu', focus: '50% 62%' },
+  { n: 5, text: 'Entra con tu usuario y clave temporal.', screen: 'login', focus: '50% 10%' },
+  { n: 6, text: 'Crea tu propia contraseña.', screen: 'password', focus: '50% 6%' },
+  { n: 7, text: 'Ajustes: activa las notificaciones.', screen: 'notifications', focus: '50% 34%' },
+  { n: 8, text: '«Explorar canales» → «Unirse».', screen: 'browse', focus: '50% 4%' },
+  { n: 9, text: '+ junto a «Canales»: crea uno.', screen: 'create-channel', focus: '50% 40%' },
+  { n: 10, text: '+ en «Mensajes directos»: escribe.', screen: 'dm', focus: '50% 42%' },
+  { n: 11, text: 'Clip: archivos · micrófono: voz.', screen: 'attach', focus: '50% 96%' },
+  { n: 12, text: 'En un mensaje: ⋯ → «Crear tarea».', screen: 'task-menu', focus: '50% 80%' },
 ]
 
 function card(step: Step) {
   return `<article class="card">
-    <h3><span class="n">${step.n}</span>${step.title}</h3>
-    <p>${step.text}</p>
     <figure><img src="screens/${step.screen}.png" style="object-position:${step.focus}" alt=""></figure>
+    <p><span class="n">${step.n}</span>${step.text}</p>
   </article>`
 }
 
@@ -257,59 +261,56 @@ function page() {
   * { box-sizing: border-box; margin: 0; padding: 0 }
   html { -webkit-print-color-adjust: exact; print-color-adjust: exact }
   body { font: 10pt/1.35 -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; color: #0b0b0d }
-  .sheet { width: 210mm; height: 297mm; padding: 11mm 12mm; display: flex; flex-direction: column; gap: 6mm; page-break-after: always; overflow: hidden }
+  .sheet { width: 210mm; height: 297mm; padding: 11mm 12mm; display: flex; flex-direction: column; gap: 5mm; page-break-after: always; overflow: hidden }
   .sheet:last-child { page-break-after: auto }
-  header { background: #0b0b0d; color: #ece6da; border-radius: 4mm; padding: 6mm 7mm; display: flex; align-items: center; gap: 6mm }
-  header img { width: 27mm; height: 27mm }
-  .wordmark { height: 9mm; fill: #ece6da; display: block }
-  header h1 { font-size: 15pt; font-weight: 600; margin-top: 2.5mm }
-  header .sub { color: #9a9ea5; font-size: 9.5pt; margin-top: 1mm }
-  .band { display: grid; grid-template-columns: 1fr 1.35fr; gap: 5mm }
-  .box p + p { margin-top: 1mm }
-  .box { border: 0.3mm solid #e3e0d9; background: #f7f6f3; border-radius: 3mm; padding: 4.5mm 5mm }
-  .box h3, .card h3 { font-size: 11pt; font-weight: 700; display: flex; align-items: center; gap: 2.2mm; margin-bottom: 1.5mm }
-  .n { flex: none; width: 6.2mm; height: 6.2mm; border-radius: 50%; background: #0b0b0d; color: #ece6da; font-size: 9pt; display: inline-flex; align-items: center; justify-content: center }
-  .link { font-size: 13.5pt; font-weight: 700; color: #5a22c2; letter-spacing: 0.1pt; display: block; margin: 1mm 0 1.2mm }
-  .muted { color: #656970 }
-  .glyph { width: 3.6mm; height: 3.6mm; vertical-align: -0.6mm; fill: none; stroke: #0b0b0d; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+  header { background: #0b0b0d; color: #ece6da; border-radius: 4mm; padding: 5.5mm 7mm; display: flex; align-items: center; gap: 6mm }
+  header img { width: 24mm; height: 24mm }
+  .wordmark { height: 8.5mm; fill: #ece6da; display: block }
+  header h1 { font-size: 14pt; font-weight: 600; margin-top: 2mm }
+  header .why { color: #c9c4b9; font-size: 9.5pt; margin-top: 1mm; white-space: nowrap }
+  .n { flex: none; width: 6mm; height: 6mm; border-radius: 50%; background: #0b0b0d; color: #ece6da; font-size: 8.8pt; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; margin-right: 2mm }
+  .line { display: flex; align-items: center; font-size: 10pt; white-space: nowrap }
+  .link { font-size: 12.5pt; font-weight: 700; color: #5a22c2; margin: 0 1.2mm }
+  .glyph { width: 3.6mm; height: 3.6mm; vertical-align: -0.6mm; fill: none; stroke: #0b0b0d; stroke-width: 2 }
   .glyph circle { fill: #0b0b0d; stroke: none }
-  .os { font-weight: 700 }
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm 5mm }
-  .card { display: flex; flex-direction: column; gap: 1.5mm }
-  figure { height: 96mm; border-radius: 3.5mm; overflow: hidden; border: 0.3mm solid #e3e0d9; background: #fff; margin-bottom: 1mm }
-  figure img { width: 100%; height: 100%; object-fit: cover; display: block }
-  .card p { font-size: 9.3pt; color: #3a3d44; min-height: 2.7em }
-  .first figure { height: 112mm }
-  .help { display: flex; align-items: center; gap: 5mm; background: #0b0b0d; color: #ece6da; border-radius: 3.5mm; padding: 4.5mm 6mm }
-  .help img { width: 16mm; height: 16mm }
-  .help h3 { font-size: 11.5pt; margin-bottom: 1mm }
-  .help p { color: #ece6da; font-size: 9.5pt }
-  .pair { grid-template-columns: repeat(2, calc((100% - 10mm) / 3)); justify-content: center }
+  .overview { display: flex; flex-direction: column; gap: 2mm }
+  .overview figure { height: 104mm; border-radius: 3mm; overflow: hidden; border: 0.3mm solid #e3e0d9 }
+  .overview img { width: 100%; height: 100%; object-fit: cover; object-position: 0 0; display: block }
+  .caption { font-size: 9.5pt; color: #3a3d44; white-space: nowrap }
+  .box { border: 0.3mm solid #e3e0d9; background: #f7f6f3; border-radius: 3mm; padding: 3.5mm 4.5mm; display: flex; flex-direction: column; gap: 2mm }
+  .label { font-size: 10.5pt; font-weight: 700 }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm }
+  .card { display: flex; flex-direction: column; gap: 2mm; min-width: 0 }
+  .card figure { height: 72mm; border-radius: 3mm; overflow: hidden; border: 0.3mm solid #e3e0d9; background: #fff }
+  .iphone .card figure { height: 78mm }
+  .card img { width: 100%; height: 100%; object-fit: cover; display: block }
+  .card p { display: flex; align-items: center; font-size: 8.8pt; color: #3a3d44; white-space: nowrap }
+  .help { display: flex; align-items: center; gap: 4mm; background: #0b0b0d; color: #ece6da; border-radius: 3mm; padding: 3.5mm 5mm; font-size: 9.8pt; white-space: nowrap }
+  .help img { width: 10mm; height: 10mm }
   footer { margin-top: auto; display: flex; justify-content: space-between; color: #656970; font-size: 8.5pt }
 </style></head><body>
 <section class="sheet">
   <header>
     <img src="../../web/scripts/brand/logo-512.webp" alt="Forest Media Récords">
-    <div>${wordmark}<h1>Guía rápida para el equipo</h1><p class="sub">El chat privado de Forest Media Récords: canales, mensajes, archivos y tareas.</p></div>
+    <div>${wordmark}<h1>Guía rápida para el equipo</h1>
+      <p class="why">Comunicación, archivos y tareas en un solo lugar: más orden, menos tiempo perdido.</p></div>
   </header>
-  <div class="band">
-    <div class="box"><h3><span class="n">1</span>Abre FMRoom</h3>
-      <span class="link">room.forestmediarecords.com</span>
-      <p class="muted">En Safari (iPhone) o en Chrome (Android).</p></div>
-    <div class="box"><h3><span class="n">2</span>Agrégala a tu pantalla de inicio</h3>
-      <p><span class="os">iPhone:</span> Safari → ${SHARE} Compartir → «Agregar a inicio».</p>
-      <p><span class="os">Android:</span> Chrome → ${DOTS} → «Instalar app».</p></div>
+  <div class="overview">
+    <figure><img src="screens/overview.png" alt="FMRoom con los canales de FMR"></figure>
+    <p class="caption">Así se ve: un canal por tema o área, cada uno con sus mensajes, archivos y tareas.</p>
   </div>
-  <div class="grid first">${STEPS.slice(0, 3).map(card).join('')}</div>
-  <aside class="help">
-    <img src="../../web/scripts/brand/logo-512.webp" alt="">
-    <div><h3>¿Algo no funciona?</h3><p>Si olvidaste tu contraseña o no puedes entrar, escríbele a un administrador de FMR.</p></div>
-  </aside>
+  <div class="box">
+    <p class="line"><span class="n">1</span>Abre<span class="link">room.forestmediarecords.com</span>en Safari (iPhone) o Chrome (Android).</p>
+    <p class="line muted">En Android, para instalarla: Chrome → ${DOTS} → «Instalar app». En iPhone:</p>
+  </div>
+  <div class="grid iphone">${IPHONE.map(card).join('')}</div>
   <footer><span>FMRoom · Forest Media Récords</span><span>1 / 2</span></footer>
 </section>
 <section class="sheet">
+  <div class="grid">${STEPS.slice(0, 3).map(card).join('')}</div>
   <div class="grid">${STEPS.slice(3, 6).map(card).join('')}</div>
-  <div class="grid pair">${STEPS.slice(6).map(card).join('')}</div>
+  <div class="grid">${STEPS.slice(6).map(card).join('')}</div>
+  <aside class="help"><img src="../../web/scripts/brand/logo-512.webp" alt="">¿No puedes entrar u olvidaste tu clave? Escríbele a un administrador de FMR.</aside>
   <footer><span>FMRoom · Forest Media Récords</span><span>2 / 2</span></footer>
 </section>
 </body></html>`
