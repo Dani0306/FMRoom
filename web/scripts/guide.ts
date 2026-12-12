@@ -1,5 +1,6 @@
 // The team's quick guide (docs/guide/): screenshots of the real app on the local stack, then one
-// A4 PDF printed by the installed Chrome. Everything in the pictures is invented.
+// A4 PDF printed by the installed Chrome. The people in the pictures carry FMR's real usernames (the
+// owner's choice, 2026-12-12); their channels and messages are invented.
 //
 //   supabase db reset          # a clean local database: no test leftovers in the pictures
 //   npm run dev                # the app at http://localhost:5173
@@ -31,7 +32,7 @@ async function api(path: string, token: string, body: unknown) {
 }
 
 async function createPerson(username: string, displayName: string) {
-  const ana = await tokenFor('ana@users.fmroom.invalid')
+  const ana = await tokenFor('andrea.daza@users.fmroom.invalid')
   const response = await fetch(`${API_URL}/functions/v1/create-member`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${ana}`, 'Content-Type': 'application/json' },
@@ -54,24 +55,28 @@ async function send(token: string, channelId: string, body: string) {
 }
 
 async function setUp() {
-  // Fuller names for the seeded people, and their areas.
+  // The seeded people become FMR's: their sign-in address (kept in step with the profile by A1's
+  // trigger), username, name and areas. Local only; `supabase db reset` puts the seed back.
   await sql(`
-    update public.profiles set display_name = 'Ana Restrepo' where username = 'ana';
-    update public.profiles set display_name = 'Beto Marín' where username = 'beto';
-    update public.profiles set display_name = 'Carolina Gómez' where username = 'caro';
+    update auth.users set email = 'andrea.daza@users.fmroom.invalid' where email = 'ana@users.fmroom.invalid';
+    update auth.users set email = 'jose.chaverra@users.fmroom.invalid' where email = 'beto@users.fmroom.invalid';
+    update auth.users set email = 'juan.maldonado@users.fmroom.invalid' where email = 'caro@users.fmroom.invalid';
+    update public.profiles set username = 'andrea.daza', display_name = 'Andrea Daza' where username = 'ana';
+    update public.profiles set username = 'jose.chaverra', display_name = 'José Chaverra' where username = 'beto';
+    update public.profiles set username = 'juan.maldonado', display_name = 'Juan Maldonado' where username = 'caro';
     insert into public.profile_areas select p.id, a.id from public.profiles p, public.areas a
-      where (p.username = 'ana' and a.name = 'Gerencia') or (p.username = 'beto' and a.name = 'Producción')
-         or (p.username = 'caro' and a.name in ('Marketing', 'Diseño'))
+      where (p.username = 'andrea.daza' and a.name = 'Gerencia') or (p.username = 'jose.chaverra' and a.name = 'Producción')
+         or (p.username = 'juan.maldonado' and a.name in ('Marketing', 'Diseño'))
     on conflict do nothing;`)
-  // Laura is about to sign in for the first time; Valentina and Mateo are already in.
-  await createPerson('laura.gomez', 'Laura Gómez')
-  for (const [username, name] of [['valentina.cruz', 'Valentina Cruz'], ['mateo.salazar', 'Mateo Salazar']] as const) {
+  // Luis is about to sign in for the first time; Leonardo and Nicolás are already in.
+  await createPerson('luis.lentino', 'Luis Lentino')
+  for (const [username, name] of [['leonardo.lugo', 'Leonardo Lugo'], ['nicolas.lozano', 'Nicolás Lozano']] as const) {
     await createPerson(username, name)
     await activate(username, 'guia-local-2026')
   }
 
-  const ana = await tokenFor('ana@users.fmroom.invalid')
-  const caro = await tokenFor('caro@users.fmroom.invalid')
+  const ana = await tokenFor('andrea.daza@users.fmroom.invalid')
+  const caro = await tokenFor('juan.maldonado@users.fmroom.invalid')
   const general = (await sql(`select id from public.channels where name = 'general'`)).trim()
   await send(caro, general, 'Mañana grabamos el video de «Luna Nueva» a las 3 pm en el estudio.')
   await send(ana, general, 'Perfecto. ¿Alguien confirma la locación para el sábado?')
@@ -134,23 +139,23 @@ async function screens() {
     browser.newContext({ baseURL: APP, viewport: PHONE, deviceScaleFactor: 2, locale: 'es-CO', timezoneId: 'America/Bogota', colorScheme: 'light' })
 
   // 1. Sign in: username and the temporary password.
-  const laura = await (await context()).newPage()
-  await laura.goto('/login')
-  await laura.getByLabel('Usuario').fill('laura.gomez')
-  await laura.getByLabel('Contraseña').fill(DEFAULT_PASSWORD)
-  await ring(laura.getByRole('button', { name: 'Entrar' }))
-  await shot(laura, 'login')
+  const luis = await (await context()).newPage()
+  await luis.goto('/login')
+  await luis.getByLabel('Usuario').fill('luis.lentino')
+  await luis.getByLabel('Contraseña').fill(DEFAULT_PASSWORD)
+  await ring(luis.getByRole('button', { name: 'Entrar' }))
+  await shot(luis, 'login')
 
   // 2. Choose a password of one's own.
-  await laura.getByRole('button', { name: 'Entrar' }).click()
-  await laura.getByRole('heading', { name: 'Elige tu contraseña' }).waitFor()
-  await laura.getByLabel('Contraseña nueva').fill('una-clave-solo-mia')
-  await ring(laura.getByRole('button', { name: 'Guardar y entrar' }))
-  await shot(laura, 'password')
+  await luis.getByRole('button', { name: 'Entrar' }).click()
+  await luis.getByRole('heading', { name: 'Elige tu contraseña' }).waitFor()
+  await luis.getByLabel('Contraseña nueva').fill('una-clave-solo-mia')
+  await ring(luis.getByRole('button', { name: 'Guardar y entrar' }))
+  await shot(luis, 'password')
 
   // The rest as Beto, a member.
   const beto = await (await context()).newPage()
-  await signIn(beto, 'beto', 'fmroom-local', '/channels')
+  await signIn(beto, 'jose.chaverra', 'fmroom-local', '/channels')
   await beto.getByRole('link', { name: /^general/ }).waitFor()
 
   // 3. Notifications, in Settings.
@@ -161,13 +166,6 @@ async function screens() {
   await ring(push)
   await shot(beto, 'notifications')
 
-  // 4. Join a channel from Explorar canales.
-  await beto.goto('/browse')
-  const join = beto.getByRole('listitem').filter({ hasText: 'lanzamientos' }).getByRole('button', { name: 'Unirse' })
-  await join.waitFor()
-  await ring(join)
-  await shot(beto, 'browse')
-
   // 5. Create a channel: "+" beside Canales.
   await beto.goto('/channels')
   const create = beto.getByRole('button', { name: 'Crear canal' })
@@ -175,45 +173,11 @@ async function screens() {
   await shot(beto, 'channels')
   await create.click()
   const dialog = beto.getByRole('dialog', { name: 'Crear un canal' })
-  await dialog.getByLabel('Nombre').fill('eventos')
+  await dialog.getByLabel('Nombre').fill('FMR eventos')
   await dialog.getByLabel('Tema (opcional)').fill('Conciertos, fechas y logística')
   await ring(dialog.getByRole('button', { name: 'Crear canal' }))
   await shot(beto, 'create-channel')
   await beto.keyboard.press('Escape')
-
-  // 6. A direct message: "+" beside Mensajes directos.
-  await beto.getByRole('button', { name: 'Nuevo mensaje directo' }).click()
-  const dm = beto.getByRole('dialog', { name: 'Nuevo mensaje directo' })
-  await dm.getByLabel('Buscar personas').fill('Vale')
-  const valentina = dm.getByRole('button', { name: /Valentina Cruz/ })
-  await valentina.waitFor()
-  await ring(valentina)
-  await shot(beto, 'dm')
-  await beto.keyboard.press('Escape')
-
-  // 7. Photos, files and voice notes: the paperclip's menu and the microphone.
-  await beto.goto('/c/' + (await sql(`select id from public.channels where name = 'general'`)).trim())
-  const field = beto.getByRole('textbox', { name: 'Escribe un mensaje' })
-  await field.waitFor()
-  await beto.getByRole('button', { name: 'Adjuntar archivos' }).click()
-  await beto.getByRole('menu').waitFor()
-  await ring(beto.getByRole('menu'))
-  await ring(beto.getByRole('button', { name: 'Grabar nota de voz' }))
-  await shot(beto, 'attach')
-  await beto.keyboard.press('Escape')
-
-  // 8. A task from a message: its "…", then Crear tarea.
-  const message = beto.getByRole('listitem').filter({ hasText: 'Mañana grabamos el video' })
-  await message.hover()
-  await message.getByRole('button', { name: 'Acciones del mensaje' }).click()
-  const task = beto.getByRole('menuitem', { name: 'Crear tarea' })
-  await task.waitFor()
-  await ring(task)
-  await shot(beto, 'task-menu')
-  await task.click()
-  await beto.getByRole('button', { name: 'Crear tarea' }).last().waitFor()
-  await ring(beto.getByRole('button', { name: 'Crear tarea' }).last())
-  await shot(beto, 'task-form')
 
   await browser.close()
 }
@@ -235,11 +199,7 @@ const STEPS: Step[] = [
   { n: 5, text: 'Entra con tu usuario y clave temporal.', screen: 'login', focus: '50% 10%' },
   { n: 6, text: 'Crea tu propia contraseña.', screen: 'password', focus: '50% 6%' },
   { n: 7, text: 'Ajustes: activa las notificaciones.', screen: 'notifications', focus: '50% 34%' },
-  { n: 8, text: '«Explorar canales» → «Unirse».', screen: 'browse', focus: '50% 4%' },
-  { n: 9, text: '+ junto a «Canales»: crea uno.', screen: 'create-channel', focus: '50% 40%' },
-  { n: 10, text: '+ en «Mensajes directos»: escribe.', screen: 'dm', focus: '50% 42%' },
-  { n: 11, text: 'Clip: archivos · micrófono: voz.', screen: 'attach', focus: '50% 96%' },
-  { n: 12, text: 'En un mensaje: ⋯ → «Crear tarea».', screen: 'task-menu', focus: '50% 80%' },
+  { n: 8, text: '+ junto a «Canales»: crea uno.', screen: 'create-channel', focus: '50% 62%' },
 ]
 
 function card(step: Step) {
@@ -274,7 +234,7 @@ function page() {
   .glyph { width: 3.6mm; height: 3.6mm; vertical-align: -0.6mm; fill: none; stroke: #0b0b0d; stroke-width: 2 }
   .glyph circle { fill: #0b0b0d; stroke: none }
   .overview { display: flex; flex-direction: column; gap: 2mm }
-  .overview figure { height: 104mm; border-radius: 3mm; overflow: hidden; border: 0.3mm solid #e3e0d9 }
+  .overview figure { height: 88mm; border-radius: 3mm; overflow: hidden; border: 0.3mm solid #e3e0d9 }
   .overview img { width: 100%; height: 100%; object-fit: cover; object-position: 0 0; display: block }
   .caption { font-size: 9.5pt; color: #3a3d44; white-space: nowrap }
   .box { border: 0.3mm solid #e3e0d9; background: #f7f6f3; border-radius: 3mm; padding: 3.5mm 4.5mm; display: flex; flex-direction: column; gap: 2mm }
@@ -282,7 +242,10 @@ function page() {
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm }
   .card { display: flex; flex-direction: column; gap: 2mm; min-width: 0 }
   .card figure { height: 72mm; border-radius: 3mm; overflow: hidden; border: 0.3mm solid #e3e0d9; background: #fff }
-  .iphone .card figure { height: 78mm }
+  .iphone .card figure { height: 96mm; background: #f7f6f3 }
+  .iphone .card img { object-fit: contain }
+  .pair { grid-template-columns: repeat(2, 1fr); gap: 7mm }
+  .pair .card figure { height: 112mm }
   .card img { width: 100%; height: 100%; object-fit: cover; display: block }
   .card p { display: flex; align-items: center; font-size: 8.8pt; color: #3a3d44; white-space: nowrap }
   .help { display: flex; align-items: center; gap: 4mm; background: #0b0b0d; color: #ece6da; border-radius: 3mm; padding: 3.5mm 5mm; font-size: 9.8pt; white-space: nowrap }
@@ -307,9 +270,8 @@ function page() {
   <footer><span>FMRoom · Forest Media Récords</span><span>1 / 2</span></footer>
 </section>
 <section class="sheet">
-  <div class="grid">${STEPS.slice(0, 3).map(card).join('')}</div>
-  <div class="grid">${STEPS.slice(3, 6).map(card).join('')}</div>
-  <div class="grid">${STEPS.slice(6).map(card).join('')}</div>
+  <div class="grid pair">${STEPS.slice(0, 2).map(card).join('')}</div>
+  <div class="grid pair">${STEPS.slice(2).map(card).join('')}</div>
   <aside class="help"><img src="../../web/scripts/brand/logo-512.webp" alt="">¿No puedes entrar u olvidaste tu clave? Escríbele a un administrador de FMR.</aside>
   <footer><span>FMRoom · Forest Media Récords</span><span>2 / 2</span></footer>
 </section>

@@ -18,7 +18,7 @@
   .glyph { width: 3.6mm; height: 3.6mm; vertical-align: -0.6mm; fill: none; stroke: #0b0b0d; stroke-width: 2 }
   .glyph circle { fill: #0b0b0d; stroke: none }
   .overview { display: flex; flex-direction: column; gap: 2mm }
-  .overview figure { height: 104mm; border-radius: 3mm; overflow: hidden; border: 0.3mm solid #e3e0d9 }
+  .overview figure { height: 88mm; border-radius: 3mm; overflow: hidden; border: 0.3mm solid #e3e0d9 }
   .overview img { width: 100%; height: 100%; object-fit: cover; object-position: 0 0; display: block }
   .caption { font-size: 9.5pt; color: #3a3d44; white-space: nowrap }
   .box { border: 0.3mm solid #e3e0d9; background: #f7f6f3; border-radius: 3mm; padding: 3.5mm 4.5mm; display: flex; flex-direction: column; gap: 2mm }
@@ -26,7 +26,10 @@
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm }
   .card { display: flex; flex-direction: column; gap: 2mm; min-width: 0 }
   .card figure { height: 72mm; border-radius: 3mm; overflow: hidden; border: 0.3mm solid #e3e0d9; background: #fff }
-  .iphone .card figure { height: 78mm }
+  .iphone .card figure { height: 96mm; background: #f7f6f3 }
+  .iphone .card img { object-fit: contain }
+  .pair { grid-template-columns: repeat(2, 1fr); gap: 7mm }
+  .pair .card figure { height: 112mm }
   .card img { width: 100%; height: 100%; object-fit: cover; display: block }
   .card p { display: flex; align-items: center; font-size: 8.8pt; color: #3a3d44; white-space: nowrap }
   .help { display: flex; align-items: center; gap: 4mm; background: #0b0b0d; color: #ece6da; border-radius: 3mm; padding: 3.5mm 5mm; font-size: 9.8pt; white-space: nowrap }
@@ -60,32 +63,19 @@
   <footer><span>FMRoom · Forest Media Récords</span><span>1 / 2</span></footer>
 </section>
 <section class="sheet">
-  <div class="grid"><article class="card">
+  <div class="grid pair"><article class="card">
     <figure><img src="screens/login.png" style="object-position:50% 10%" alt=""></figure>
     <p><span class="n">5</span>Entra con tu usuario y clave temporal.</p>
   </article><article class="card">
     <figure><img src="screens/password.png" style="object-position:50% 6%" alt=""></figure>
     <p><span class="n">6</span>Crea tu propia contraseña.</p>
-  </article><article class="card">
+  </article></div>
+  <div class="grid pair"><article class="card">
     <figure><img src="screens/notifications.png" style="object-position:50% 34%" alt=""></figure>
     <p><span class="n">7</span>Ajustes: activa las notificaciones.</p>
-  </article></div>
-  <div class="grid"><article class="card">
-    <figure><img src="screens/browse.png" style="object-position:50% 4%" alt=""></figure>
-    <p><span class="n">8</span>«Explorar canales» → «Unirse».</p>
   </article><article class="card">
-    <figure><img src="screens/create-channel.png" style="object-position:50% 40%" alt=""></figure>
-    <p><span class="n">9</span>+ junto a «Canales»: crea uno.</p>
-  </article><article class="card">
-    <figure><img src="screens/dm.png" style="object-position:50% 42%" alt=""></figure>
-    <p><span class="n">10</span>+ en «Mensajes directos»: escribe.</p>
-  </article></div>
-  <div class="grid"><article class="card">
-    <figure><img src="screens/attach.png" style="object-position:50% 96%" alt=""></figure>
-    <p><span class="n">11</span>Clip: archivos · micrófono: voz.</p>
-  </article><article class="card">
-    <figure><img src="screens/task-menu.png" style="object-position:50% 80%" alt=""></figure>
-    <p><span class="n">12</span>En un mensaje: ⋯ → «Crear tarea».</p>
+    <figure><img src="screens/create-channel.png" style="object-position:50% 62%" alt=""></figure>
+    <p><span class="n">8</span>+ junto a «Canales»: crea uno.</p>
   </article></div>
   <aside class="help"><img src="../../web/scripts/brand/logo-512.webp" alt="">¿No puedes entrar u olvidaste tu clave? Escríbele a un administrador de FMR.</aside>
   <footer><span>FMRoom · Forest Media Récords</span><span>2 / 2</span></footer>
