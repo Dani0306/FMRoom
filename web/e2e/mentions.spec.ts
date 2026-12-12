@@ -6,7 +6,7 @@ import { API_URL, createActivePerson, freshChannel, headersFor } from './local-s
 // O2: @mentions, with fresh people and channels.
 type Person = Awaited<ReturnType<typeof createActivePerson>>
 const composer = (page: Page) => page.getByRole('textbox', { name: 'Escribe un mensaje' })
-const rowOf = (page: Page, name: string) => page.getByRole('region', { name: 'Canales' }).getByRole('link', { name: new RegExp(`^${name}`) })
+const rowOf = (page: Page, name: string) => page.getByRole('region', { name: 'Canales', exact: true }).getByRole('link', { name: new RegExp(`^${name}`) })
 const message = (page: Page, text: string) => page.getByRole('log').getByRole('listitem').filter({ hasText: text })
 
 async function openChannel(browser: Browser, person: Person, channelId: string, watch: string[] = [channelId], options: BrowserContextOptions = {}) {

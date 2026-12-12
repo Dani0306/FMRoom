@@ -478,6 +478,14 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **Fresh channels now hold notices:** adding members writes "X agregó a Y", so a test expecting an empty conversation must make one with no members added.
 - **The member panel's remove action is "Quitar del canal".** A test that checks an action is absent must use the real label: a wrong one passes for nothing (041's first test did).
 
+**The first admin reads every channel (A9)**
+
+- **One helper decides reading, `private.can_read(channel)`:** a member, or the active founder for a public or private channel. It replaced `is_member` in every read rule: the select policies on `messages`, `attachments`, `mentions`, `tasks` and `reactions`, `can_read_attachment()` (file addresses), `is_member_of_topic()` (the live topic) and search's two helpers (which write the rule out). `is_member` itself is unchanged: every write (`can_write()`, a person's own row, `mark_read`, the focus note, `push_audience`) still requires membership, so read-only is the database's word.
+- **A direct message is never the founder's:** `can_read` admits only `public` and `private`; pgTAP proves its messages, topic, search and `other_channels()` stay closed.
+- **`other_channels()` is the founder's second sidebar request** (budget 8's stated exception), asked only when `me.founder`; `refresh()` invalidates it with `my_channels()` in one call (a predicate on `['channels', …]`), since joining or leaving moves a channel between the two lists.
+- **A view-only channel is a `MyChannel` with `viewOnly`** (`asViewOnly()`, client-only): the page draws it with no composer ("Solo lectura"), only "Copiar texto", no reactions, the task panel read-only, no `mark_read` and no focus note, and joins its topic itself (`useMessageTopics` for that one id), since the shell joins only my channels.
+- **`joinedTopic()` must be armed before the page's socket opens:** it watches sockets created after it is called. A test that signs in first and arms later waits forever.
+
 **Deploy (P1)**
 
 - **`supabase config push` sends everything the config declares,** `localhost` as the site address included. The cloud's own values live in `remotes.production` in `supabase/config.jsonc`, applied only when a command targets its `project_id`. The CLI validates that `project_id` even locally (20 lowercase letters; an unresolved `env()` fails every local command), so it is a placeholder until the real ref is written in. `config diff` shows a push before it happens.

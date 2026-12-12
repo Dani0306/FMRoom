@@ -212,7 +212,7 @@ test('opening a channel with pictures is its page plus one request for their add
     if (url.includes('/rest/v1/rpc/channel_messages') || (request.method() === 'POST' && url.includes('/storage/v1/object/sign/'))) requests.push(new URL(url).pathname)
   })
   // The channel by its name, in Canales (the person's own name, also "Prueba …", opens Ajustes).
-  await page.getByRole('region', { name: 'Canales' }).getByRole('link', { name }).click()
+  await page.getByRole('region', { name: 'Canales', exact: true }).getByRole('link', { name }).click()
   await expect(row(page, 'Segunda').locator('img')).toHaveJSProperty('complete', true)
   expect(requests.filter((path) => path.includes('channel_messages'))).toHaveLength(1)
   expect(requests.filter((path) => path.includes('/object/sign/'))).toHaveLength(1)

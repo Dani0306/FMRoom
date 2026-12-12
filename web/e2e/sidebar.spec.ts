@@ -7,7 +7,7 @@ import { API_URL, PUBLISHABLE_KEY, tokenFor } from './local-stack.ts'
 test.describe.configure({ mode: 'serial' })
 
 const sidebar = (page: Page) => page.getByRole('navigation', { name: 'Tus canales' })
-const channelLinks = (page: Page) => sidebar(page).getByRole('region', { name: 'Canales' }).getByRole('link')
+const channelLinks = (page: Page) => sidebar(page).getByRole('region', { name: 'Canales', exact: true }).getByRole('link')
 
 test('C2: the seeded channels show, from one request', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })

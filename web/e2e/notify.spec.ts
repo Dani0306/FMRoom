@@ -5,7 +5,7 @@ import { API_URL, createActivePerson, freshChannel, headersFor, openDmFor, sendM
 
 // O3: notification level and muting, with fresh people and channels. Ana is in two sessions.
 type Person = Awaited<ReturnType<typeof createActivePerson>>
-const channels = (page: Page) => page.getByRole('region', { name: 'Canales' })
+const channels = (page: Page) => page.getByRole('region', { name: 'Canales', exact: true })
 const rowOf = (page: Page, name: string) => channels(page).getByRole('link', { name: new RegExp(`^${name}`) })
 const bell = (page: Page) => page.getByRole('banner').getByRole('button', { name: /^Notificaciones:/ })
 const badge = (page: Page) => page.evaluate(() => (window as unknown as { badge: number | null }).badge ?? 0)

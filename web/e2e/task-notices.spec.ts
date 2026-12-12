@@ -36,7 +36,7 @@ async function tasks(person: Person, method: 'POST' | 'PATCH' | 'DELETE', body: 
 
 const log = (page: Page) => page.getByRole('log')
 const rowTexts = async (page: Page) => (await log(page).getByRole('listitem').allTextContents()).map((text) => text.replace(/\s+/g, ' ').trim())
-const channelRow = (page: Page, name: string) => page.getByRole('region', { name: 'Canales' }).getByRole('link', { name: new RegExp(`^${name}`) })
+const channelRow = (page: Page, name: string) => page.getByRole('region', { name: 'Canales', exact: true }).getByRole('link', { name: new RegExp(`^${name}`) })
 
 test('O7: six task changes in one browser leave six notices in the other, live; quiet for the sidebar and push; kept after a reload', async ({ browser }) => {
   const [ana, beto, caro] = await Promise.all([createActivePerson('na'), createActivePerson('nb'), createActivePerson('nc')])

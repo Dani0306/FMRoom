@@ -15,7 +15,7 @@ async function session(browser: Browser, person: Person, next: string, watch: st
 }
 const log = (page: Page) => page.getByRole('log')
 const panel = (page: Page, name: string) => page.getByRole('dialog', { name, exact: true })
-const channelRow = (page: Page, name: string) => page.getByRole('region', { name: 'Canales' }).getByRole('link', { name: new RegExp(`^${name}`) })
+const channelRow = (page: Page, name: string) => page.getByRole('region', { name: 'Canales', exact: true }).getByRole('link', { name: new RegExp(`^${name}`) })
 
 test('C6: a join, an add, a removal and a leave each leave their line in the other browser, quiet, kept after a reload; refused by request', async ({ browser }) => {
   const [ana, beto, caro, dani] = await Promise.all([createActivePerson('ma'), createActivePerson('mb'), createActivePerson('mc'), createActivePerson('md')])

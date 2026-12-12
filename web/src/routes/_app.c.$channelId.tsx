@@ -66,8 +66,9 @@ function ChannelPage() {
   const { data: me } = useMyProfile()
   // The first admin also reads channels they are not in (A9): found among their others, read-only.
   const founder = me?.founder === true
-  const { data: others } = useOtherChannels(founder)
   const mine = channels?.find((item) => item.id === channelId)
+  // Asked only when the channel is not mine: opening my own channel stays one read (budget 8).
+  const { data: others } = useOtherChannels(founder && channels !== undefined && !mine)
   const other = mine ? undefined : others?.find((item) => item.id === channelId)
   const channel = useMemo(() => mine ?? (other ? asViewOnly(other) : undefined), [mine, other])
   const viewOnly = channel?.viewOnly === true

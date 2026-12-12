@@ -5,7 +5,7 @@ import { createActivePerson, freshChannel, sendMessages } from './local-stack.ts
 
 // O1: unread markers, with fresh people and channels. Ana is in two sessions (two windows).
 type Person = Awaited<ReturnType<typeof createActivePerson>>
-const channels = (page: Page) => page.getByRole('region', { name: 'Canales' })
+const channels = (page: Page) => page.getByRole('region', { name: 'Canales', exact: true })
 const rowOf = (page: Page, name: string) => channels(page).getByRole('link', { name: new RegExp(`^${name}`) })
 
 /** A session on `next`, listening to the conversations' topics and to its own. */

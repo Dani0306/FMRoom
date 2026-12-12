@@ -82,7 +82,7 @@ test('A9: someone who is not the first admin has no "Otros canales"', async ({ b
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
   const { signInWith } = await import('./helpers.ts')
   await signInWith(page, { ...admin, next: '/channels' })
-  await expect(page.getByRole('region', { name: 'Canales' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Canales', exact: true })).toBeVisible()
   await expect(others(page)).toHaveCount(0)
 })
 
