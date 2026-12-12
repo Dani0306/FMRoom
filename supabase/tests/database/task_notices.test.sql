@@ -142,15 +142,15 @@ select ok(
 select id as notice from pg_temp.notices('ed000000-0000-4000-8000-000000000001') limit 1 \gset
 set local role authenticated;
 select pg_temp.as_person('ea000000-0000-4000-8000-000000000002');
-select throws_ok(format($$update public.messages set body = 'otra cosa' where id = %L$$, :'notice'), '42501', 'a task notice cannot change', 'its author cannot edit it');
-select throws_ok(format($$update public.messages set deleted_at = now() where id = %L$$, :'notice'), '42501', 'a task notice cannot change', 'nor delete it');
-select throws_ok(format($$select public.send_message(gen_random_uuid(), 'eb000000-0000-4000-8000-000000000001', 'Respuesta', %L)$$, :'notice'), '22023', 'a task notice cannot be answered', 'nor answer it');
+select throws_ok(format($$update public.messages set body = 'otra cosa' where id = %L$$, :'notice'), '42501', 'a notice cannot change', 'its author cannot edit it');
+select throws_ok(format($$update public.messages set deleted_at = now() where id = %L$$, :'notice'), '42501', 'a notice cannot change', 'nor delete it');
+select throws_ok(format($$select public.send_message(gen_random_uuid(), 'eb000000-0000-4000-8000-000000000001', 'Respuesta', %L)$$, :'notice'), '22023', 'a notice cannot be answered', 'nor answer it');
 select throws_ok($$insert into public.messages (id, channel_id, author_id, body, kind) values (gen_random_uuid(), 'eb000000-0000-4000-8000-000000000001', 'ea000000-0000-4000-8000-000000000002', '', 'task')$$, '42501', null, 'nobody writes a kind');
 select throws_ok($$insert into public.messages (id, channel_id, author_id, body, task_event) values (gen_random_uuid(), 'eb000000-0000-4000-8000-000000000001', 'ea000000-0000-4000-8000-000000000002', 'x', '{"action": "deleted"}')$$, '42501', null, 'nor a snapshot');
 reset role;
 set local role authenticated;
 select pg_temp.as_person('ea000000-0000-4000-8000-000000000001');
-select throws_ok(format($$update public.messages set deleted_at = now() where id = %L$$, :'notice'), '42501', 'a task notice cannot change', 'the channel''s admin cannot delete it either');
+select throws_ok(format($$update public.messages set deleted_at = now() where id = %L$$, :'notice'), '42501', 'a notice cannot change', 'the channel''s admin cannot delete it either');
 reset role;
 select throws_ok(
   $$insert into public.messages (id, channel_id, author_id, body, kind, task_event) values (gen_random_uuid(), 'eb000000-0000-4000-8000-000000000001', 'ea000000-0000-4000-8000-000000000002', 'texto', 'task', '{"action": "created"}')$$,
