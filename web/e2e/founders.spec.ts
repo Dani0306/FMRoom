@@ -66,10 +66,12 @@ test('A8: a channel\'s creator is offered to no other admin for Hacer miembro or
   const asAdmin = await headersFor(admin)
   expect((await fetch(membership, { method: 'PATCH', headers: asAdmin, body: JSON.stringify({ role: 'member' }) })).status).toBe(403)
   expect((await fetch(membership, { method: 'DELETE', headers: asAdmin })).status).toBe(403)
-  const anaId = await sql(`select id from public.profiles where founder`)
-  await sql(`insert into public.channel_members (channel_id, user_id) values ('${channel.id}', '${anaId}')`)
-  const asAna = { ...asAdmin, Authorization: `Bearer ${await tokenFor('ana@users.fmroom.invalid')}` }
-  expect((await fetch(membership, { method: 'DELETE', headers: asAna })).status).toBe(403)
+  // A fresh company admin, so the seeded people's sidebars stay as the other tests expect them.
+  const companyAdmin = await createActivePerson('fg')
+  await sql(`update public.profiles set role = 'admin' where id = '${companyAdmin.id}';
+    insert into public.channel_members (channel_id, user_id) values ('${channel.id}', '${companyAdmin.id}');`)
+  expect((await fetch(membership, { method: 'DELETE', headers: await headersFor(companyAdmin) })).status).toBe(403)
+  await sql(`update public.profiles set role = 'member' where id = '${companyAdmin.id}'`)
   expect(await sql(`select role from public.channel_members where channel_id = '${channel.id}' and user_id = '${creator.id}'`)).toBe('admin')
 
   // The creator leaves on their own.

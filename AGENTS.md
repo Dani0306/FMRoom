@@ -461,6 +461,15 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **The local functions folder is mounted live** (`supabase/functions` into the runtime): an edit needs no restart; a stale-looking answer is the code, not the runtime.
 - **The task form's "Todos" is the select value `everyone`,** never a person's id (those are uuids), turned into `null` on submit.
 
+**Protected founders (A8)**
+
+- **The first admin is `profiles.founder`,** at most one (`profiles_one_founder`, a partial unique index). `private.keep_founder()` runs before any update of `role`, `status` or `founder`, whoever writes (API, definer functions, the secret key, the owner's SQL): no demotion, no removal, no unmarking. A reset (`invited`) and a rename stay allowed. `remove-member` answers 409 `founder`.
+- **A test that needs no admin but its own pauses the trigger** around that one line (`alter table public.profiles disable trigger profiles_keep_founder`, inside the rolled-back transaction): `accounts.test.sql` and `company_admin.test.sql` demote every admin to set up the last-admin cases.
+- **The last-admin rule can no longer be reached through the app:** the founder is always an active admin. Its UI test became "the founder is offered neither Hacer miembro nor Eliminar"; the rule stays proved in pgTAP.
+- **A channel's creator is `channels.created_by`** (`private.channel_creator()`, null for a direct message). Through the API, `guard_member_change()` refuses taking the creator's admin role and `keep_channel_creator()` refuses removing them by anyone but themselves; the database's own work (removal from FMRoom, a cascade) is not an API request and passes.
+- **The member panel learns the creator in its one request,** embedded through the channel's key: `channel_members?select=…,channels(created_by, kind)`.
+- **The migration marks the earliest active admin by itself:** on a project that already has its first admin, check before pushing (`select username from public.profiles where founder;` after, or the same order by `created_at` before). The seed marks Ana; the README's first-admin step sets it on a fresh project.
+
 **Deploy (P1)**
 
 - **`supabase config push` sends everything the config declares,** `localhost` as the site address included. The cloud's own values live in `remotes.production` in `supabase/config.jsonc`, applied only when a command targets its `project_id`. The CLI validates that `project_id` even locally (20 lowercase letters; an unresolved `env()` fails every local command), so it is a placeholder until the real ref is written in. `config diff` shows a push before it happens.
