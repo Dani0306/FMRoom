@@ -26,12 +26,25 @@ export type MenuChoices = {
   onChange: (value: string) => void
 }
 
+/**
+ * A row of quick toggles drawn before everything else (M9: the eight reactions). Each is a checkbox
+ * item, so mine are announced as checked, not shown by color alone; choosing one closes the menu.
+ */
+export type MenuQuick = {
+  /** Names the row for screen readers. */
+  label: string
+  options: { value: string; glyph: string; label: string; checked: boolean }[]
+  onToggle: (value: string) => void
+}
+
 type MenuProps = {
   /** The control that opens it, usually an IconButton. Leave it out to open the menu from code. */
   trigger?: ReactElement
   items?: MenuItem[]
   /** A group of choices, drawn before any items. */
   choices?: MenuChoices
+  /** A row of quick toggles, drawn first. */
+  quick?: MenuQuick
   align?: 'start' | 'center' | 'end'
   /** Opened from code: whether it is open now. */
   open?: boolean
@@ -49,13 +62,30 @@ type MenuProps = {
  * trigger (a conversation's message actions, M4). A group of choices checks the current one with
  * a mark and `aria-checked`, never color alone; choosing one closes the menu.
  */
-export function Menu({ trigger, items = [], choices, align = 'end', open, onOpenChange, anchor, finalFocus }: MenuProps) {
+export function Menu({ trigger, items = [], choices, quick, align = 'end', open, onOpenChange, anchor, finalFocus }: MenuProps) {
   return (
     <BaseMenu.Root open={open} onOpenChange={onOpenChange ? (next) => onOpenChange(next) : undefined}>
       {trigger ? <BaseMenu.Trigger render={trigger} /> : null}
       <BaseMenu.Portal>
         <BaseMenu.Positioner sideOffset={6} collisionPadding={8} align={align} anchor={anchor} className="outline-none">
           <BaseMenu.Popup finalFocus={finalFocus} className={cx('max-w-(--menu-max-width) min-w-(--menu-min-width) p-1', floatingSurface, popMotion)}>
+            {quick ? (
+              <BaseMenu.Group className="flex flex-wrap gap-0.5 border-b border-divider pb-1 mb-1">
+                <BaseMenu.GroupLabel className="sr-only">{quick.label}</BaseMenu.GroupLabel>
+                {quick.options.map((option) => (
+                  <BaseMenu.CheckboxItem
+                    key={option.value}
+                    checked={option.checked}
+                    onCheckedChange={() => quick.onToggle(option.value)}
+                    closeOnClick
+                    aria-label={option.label}
+                    className="flex size-(--control-height) cursor-default items-center justify-center rounded-control text-title outline-none select-none data-checked:bg-surface-selected data-highlighted:bg-surface-hover"
+                  >
+                    <span aria-hidden="true">{option.glyph}</span>
+                  </BaseMenu.CheckboxItem>
+                ))}
+              </BaseMenu.Group>
+            ) : null}
             {choices ? (
               <BaseMenu.RadioGroup value={choices.value} onValueChange={(value: string) => choices.onChange(value)}>
                 <BaseMenu.GroupLabel className="px-3 pt-2 pb-1 text-small text-muted">{choices.label}</BaseMenu.GroupLabel>

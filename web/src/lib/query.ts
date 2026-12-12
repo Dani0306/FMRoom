@@ -9,7 +9,7 @@ import { unsubscribeDevice } from './push-device.ts'
 const WEEK = 7 * 24 * 60 * 60 * 1000
 
 /** Raise this whenever the shape of anything cached changes: old caches are then discarded. */
-export const CACHE_VERSION = 'v5' // v5: messages carry their kind and a task notice's snapshot (O7)
+export const CACHE_VERSION = 'v6' // v6: messages carry their reactions (M9)
 
 export const queryClient = new QueryClient({
   defaultOptions: {

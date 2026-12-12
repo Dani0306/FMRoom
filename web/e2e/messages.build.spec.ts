@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 import { cachedQuery, signInWith } from './helpers.ts'
-import { API_URL, countMessages, createActivePerson, freshChannel, headersFor, sendMessages, sendPicture, sendVideo, sendVoiceNote } from './local-stack.ts'
+import { API_URL, countMessages, createActivePerson, freshChannel, headersFor, sendMessages, sendPicture, sendVideo, sendVoiceNote, sql } from './local-stack.ts'
 
 // On the production build (`npm run preview`, port 4173): the service worker for the offline
 // tests, and React in production mode for the speed budgets.
@@ -112,6 +112,12 @@ test('budget 7: no layout shift while older pages load; budget 9: 500 messages b
     await fetch(`${API_URL}/rest/v1/tasks`, { method: 'POST', headers, body: JSON.stringify({ id: task, channel_id: id, title: `Tarea ${start}`, owner_id: bob.id }) })
     await fetch(`${API_URL}/rest/v1/tasks?id=eq.${task}`, { method: 'PATCH', headers, body: JSON.stringify({ status: 'done' }) })
   }
+  // And reactions (M9): two chips on every twentieth message, so rows with chips are measured too.
+  await sql(`insert into public.reactions (message_id, channel_id, user_id, emoji)
+    select m.id, m.channel_id, u, e from (
+      select id, channel_id, row_number() over (order by created_at) as n from public.messages where channel_id = '${id}' and kind = 'text'
+    ) m, unnest(array['${ana.id}', '${bob.id}']::uuid[]) u, unnest(array['thumbs_up', 'fire']::public.reaction_emoji[]) e
+    where m.n % 20 = 0`)
   await openUnderWorker(page, ana, id)
   await expect(log(page).getByText('Mensaje número 500 de quinientos', { exact: false })).toBeVisible()
   await throttle(page)

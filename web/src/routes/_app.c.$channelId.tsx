@@ -17,8 +17,8 @@ import { MessageList } from '@/features/messages/components/MessageList.tsx'
 import type { Author } from '@/features/messages/components/MessageRow.tsx'
 import { toListItems } from '@/features/messages/group.ts'
 import { messageActions } from '@/features/messages/actions.ts'
-import { signFile, type Attachment, type Message, type Quote } from '@/features/messages/api.ts'
-import { useChanges, useSending } from '@/features/messages/mutations.ts'
+import { signFile, type Attachment, type Message, type Quote, type Reaction } from '@/features/messages/api.ts'
+import { useChanges, useReact, useSending } from '@/features/messages/mutations.ts'
 import { loadThrough, useFileUrls, useMessages, useOutbox } from '@/features/messages/queries.ts'
 import { useAttachments } from '@/features/messages/attachments/use-attachments.ts'
 import type { Recorded } from '@/features/messages/voice/recorder.ts'
@@ -137,6 +137,18 @@ function ChannelPage() {
 
   // Editing one of my messages: the composer holds it (keyed by it), its text kept if saving fails.
   const changes = useChanges()
+  // Reactions (M9): optimistic; a refusal puts the chips back and says so.
+  const toggleReaction = useReact(myId)
+  const react = useCallback(
+    async (message: Message, emoji: Reaction['emoji']) => {
+      if (await toggleReaction(message, emoji)) showToast({ title: t('reactions.failed'), tone: 'danger' })
+    },
+    [toggleReaction, t],
+  )
+  const peopleOf = useCallback(
+    (ids: string[]) => ids.map((id) => (id === myId ? t('reactions.you') : authorOf(id).name)).join(', '),
+    [authorOf, myId, t],
+  )
   const [editing, setEditing] = useState<{ message: Message; text: string } | null>(null)
   // The actions menu: which message, placed against what (its "…", or the row long-pressed).
   const [actionsFor, setActionsFor] = useState<{ id: string; anchor: HTMLElement } | null>(null)
@@ -322,6 +334,8 @@ function ChannelPage() {
       })
     : []
 
+  // Reactions where I may write (M9): not archived, not a direct message with someone removed.
+  const canReact = channel.archived_at === null && person?.status !== 'removed'
   // Files may be attached where I may write, and not while editing (M6).
   const canAttach = channel.archived_at === null && person?.status !== 'removed' && editing === null
 
@@ -422,6 +436,8 @@ function ChannelPage() {
         signFile={signFile}
         onSeenNewest={seenNewest}
         mentionKind={mentionKind}
+        peopleOf={peopleOf}
+        onReact={canReact ? react : undefined}
       />
       {channel.archived_at ? (
         <p className="flex items-center gap-2 border-t border-divider px-4 py-3 text-small text-muted">
@@ -507,6 +523,8 @@ function ChannelPage() {
               setEditing({ message, text: message.body })
             }}
             onDelete={(message) => void remove(message)}
+            myId={me?.id ?? null}
+            onReact={canReact ? react : undefined}
           />
         </Suspense>
       ) : null}

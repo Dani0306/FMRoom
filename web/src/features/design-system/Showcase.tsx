@@ -60,6 +60,7 @@ import { Vinyl } from '@/components/ui/Vinyl.tsx'
 import { Wordmark } from '@/components/ui/Wordmark.tsx'
 import { contrast } from '@/lib/contrast.ts'
 import { TaskNotice } from '@/features/messages/components/TaskNotice.tsx'
+import { Reactions } from '@/features/messages/components/Reactions.tsx'
 
 export default function Showcase() {
   return (
@@ -352,6 +353,18 @@ function Display() {
           <TaskNotice text="Beto marcó «Master final» como hecha" time="9:44" />
         </ul>
       </Row>
+      <Row label="Reactions: a chip per emoji with its count, mine pressed with a stronger border (M9)">
+        <Reactions
+          reactions={[
+            { emoji: 'thumbs_up', users: ['me', 'beto'] },
+            { emoji: 'fire', users: ['caro'] },
+            { emoji: 'check', users: ['beto', 'caro', 'dani'] },
+          ]}
+          myId="me"
+          peopleOf={(ids) => ids.join(', ')}
+          onToggle={() => undefined}
+        />
+      </Row>
       <Row label="Avatars: picture or initials, space reserved">
         <Avatar name="Ana Restrepo" size="xs" />
         <Avatar name="Beto" size="sm" />
@@ -418,6 +431,7 @@ function Overlays() {
         />
         <MenuFromCode />
         <MenuChoicesDemo />
+        <MenuQuickDemo />
         <LightboxDemo />
         <Popover trigger={<Button variant="secondary">Popover</Button>} title="Notificaciones">
           <p className="text-small text-muted">Solo menciones en este canal.</p>
@@ -607,6 +621,26 @@ function MenuFromCode() {
         ]}
       />
     </>
+  )
+}
+
+/** A row of quick toggles above the actions (M9: the eight reactions), mine checked. */
+function MenuQuickDemo() {
+  const [mine, setMine] = useState<string[]>(['thumbs_up'])
+  const glyphs: Record<string, string> = { thumbs_up: '👍', heart: '❤️', laugh: '😂', wow: '😮', sad: '😢', pray: '🙏', fire: '🔥', check: '✅' }
+  return (
+    <Menu
+      trigger={<IconButton icon={Ellipsis} label="Acciones del mensaje" variant="secondary" />}
+      quick={{
+        label: 'Reaccionar',
+        options: Object.entries(glyphs).map(([value, glyph]) => ({ value, glyph, label: value, checked: mine.includes(value) })),
+        onToggle: (value) => setMine((list) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value])),
+      }}
+      items={[
+        { label: 'Responder', icon: Reply, onSelect: () => {} },
+        { label: 'Copiar texto', icon: Copy, onSelect: () => {} },
+      ]}
+    />
   )
 }
 

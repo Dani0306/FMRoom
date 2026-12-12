@@ -2,8 +2,8 @@ import { infiniteQueryOptions, keepPreviousData, useInfiniteQuery, useIsRestorin
 import { useEffect, useRef } from 'react'
 import { noteMessage, refreshMyChannels } from '@/features/channels/queries.ts'
 import { listen, onResync } from '@/lib/realtime.ts'
-import { getPage, getThrough, isNotice, PAGE_SIZE, signFiles, type Cursor, type Message } from './api.ts'
-import { hasMessage, restoredOutbox, withMessage, withOlderPages, type InfinitePages, type OutboxEntry } from './thread.ts'
+import { getPage, getThrough, isNotice, PAGE_SIZE, signFiles, type Cursor, type Message, type Reaction } from './api.ts'
+import { hasMessage, restoredOutbox, withMessage, withOlderPages, withReactions, type InfinitePages, type OutboxEntry } from './thread.ts'
 
 export type { Message, OutboxEntry }
 
@@ -88,6 +88,16 @@ export function useRestoreOutbox(client: QueryClient) {
   }, [client, restoring])
 }
 
+/** A message's reactions (M9) into its conversation, from a toggle here or reaction_changed. */
+export function applyReactions(client: QueryClient, channelId: string, messageId: string, reactions: Reaction[]): void {
+  client.setQueryData<InfinitePages>(['messages', channelId], (data) => withReactions(data, messageId, reactions))
+}
+
+function isReactionChange(value: unknown): value is { message_id: string; channel_id: string; reactions: Reaction[] } {
+  const v = value as { message_id?: unknown; channel_id?: unknown; reactions?: unknown } | null
+  return typeof v === 'object' && v !== null && typeof v.message_id === 'string' && typeof v.channel_id === 'string' && Array.isArray(v.reactions)
+}
+
 /** A message from the server (sent, received live, edited, deleted) into its conversation. */
 export function applyMessage(client: QueryClient, message: Message): void {
   client.setQueryData<InfinitePages>(['messages', message.channel_id], (data) => withMessage(data, message))
@@ -133,9 +143,14 @@ export function useMessageTopics(client: QueryClient, channelIds: string[], enab
         // An edited or deleted last message must not stay as the sidebar's preview (M4).
         refreshMyChannels(client)
       })
+      // The message's whole list (M9): applied twice it changes nothing.
+      const stopReactions = listen(`channel:${id}`, 'reaction_changed', (payload) => {
+        if (isReactionChange(payload)) applyReactions(client, payload.channel_id, payload.message_id, payload.reactions)
+      })
       joined.current.set(id, () => {
         stopCreated()
         stopUpdated()
+        stopReactions()
       })
     }
   }, [key, client])

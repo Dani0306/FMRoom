@@ -50,7 +50,12 @@ export type Message = Pick<
   mentions: string[]
   kind?: Database['public']['Enums']['message_kind']
   task_event?: TaskEvent | null
+  /** Its reactions (M9), in the fixed set's order; absent on a message still being sent. */
+  reactions?: Reaction[]
 }
+
+/** One emoji's reactions on a message (M9), as message_json() gives them: who, oldest first. */
+export type Reaction = { emoji: Database['public']['Enums']['reaction_emoji']; users: string[] }
 
 /** A task notice (O7): the database's line about a task, not something a person wrote. */
 export function isNotice(message: Pick<Message, 'kind' | 'task_event'>): message is Message & { kind: 'task'; task_event: TaskEvent } {
@@ -150,6 +155,28 @@ export function editMessage(id: string, body: string): Promise<ChangedRow> {
 /** Deletes a message: the database stamps the time with its own clock and empties the body. */
 export function deleteMessage(id: string): Promise<ChangedRow> {
   return change(id, { deleted_at: new Date().toISOString() })
+}
+
+/**
+ * Adds my reaction (M9). The database sets who and where; the same one twice is already there,
+ * which is what was wanted, so a repeat is not a failure.
+ */
+export async function react(messageId: string, emoji: Reaction['emoji']): Promise<void> {
+  // The generated row asks for channel_id and user_id, which the database's trigger sets (and the
+  // browser may not send: insert is granted on message_id and emoji only).
+  const row = { message_id: messageId, emoji } as Database['public']['Tables']['reactions']['Insert']
+  const { error } = await supabase.from('reactions').insert(row)
+  if (!error || error.code === '23505') return
+  if (error.message.includes('Failed to fetch')) throw new ChangeFailed('network')
+  throw new ChangeFailed(error.code === '42501' || error.code === '23514' ? 'refused' : 'unknown')
+}
+
+/** Takes back my reaction (M9); the policy lets nobody take back another's. */
+export async function unreact(messageId: string, emoji: Reaction['emoji'], myId: string): Promise<void> {
+  const { error } = await supabase.from('reactions').delete().eq('message_id', messageId).eq('emoji', emoji).eq('user_id', myId)
+  if (!error) return
+  if (error.message.includes('Failed to fetch')) throw new ChangeFailed('network')
+  throw new ChangeFailed(error.code === '42501' ? 'refused' : 'unknown')
 }
 
 /** How long a signed address lives; the app keeps it 50 minutes of that, in memory only. */

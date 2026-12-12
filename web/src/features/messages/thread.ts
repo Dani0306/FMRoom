@@ -1,4 +1,4 @@
-import type { Cursor, Message, Quote } from './api.ts'
+import type { Cursor, Message, Quote, Reaction } from './api.ts'
 
 // Plain functions over the cached pages and the outbox. Tested on their own.
 
@@ -95,4 +95,21 @@ export function withOlderPages(data: InfinitePages, rows: Message[], pageSize: n
     pages.push(rows.slice(start, start + pageSize))
   }
   return { pages, pageParams }
+}
+
+/**
+ * One message's reactions replaced wherever it is (M9: a toggle, or reaction_changed with the whole
+ * list). A message not loaded is left alone: its page will bring them.
+ */
+export function withReactions(data: InfinitePages | undefined, messageId: string, reactions: Reaction[]): InfinitePages | undefined {
+  if (!data) return data
+  let found = false
+  const pages = data.pages.map((page) =>
+    page.map((message) => {
+      if (message.id !== messageId) return message
+      found = true
+      return { ...message, reactions }
+    }),
+  )
+  return found ? { ...data, pages } : data
 }

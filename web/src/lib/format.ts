@@ -1,3 +1,4 @@
+import type { Database } from '@/lib/database.types.ts'
 import type { Key, Locale } from '@/lib/i18n/index.ts'
 
 const pluralRules = new Map<Locale, Intl.PluralRules>()
@@ -81,6 +82,40 @@ export function formatDueDate(due: string, now: Date, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' }).format(
     new Date(Date.UTC(year, month - 1, day)),
   )
+}
+
+// --- Reactions (M9) ---
+
+export type ReactionEmoji = Database['public']['Enums']['reaction_emoji']
+
+/** The eight, in the fixed set's order (the database's enum order), with the character drawn. */
+export const REACTION_GLYPHS: Record<ReactionEmoji, string> = {
+  thumbs_up: '👍',
+  heart: '❤️',
+  laugh: '😂',
+  wow: '😮',
+  sad: '😢',
+  pray: '🙏',
+  fire: '🔥',
+  check: '✅',
+}
+
+export const REACTION_ORDER = Object.keys(REACTION_GLYPHS) as ReactionEmoji[]
+
+/** What a reaction is called, read aloud and in its chip's name. */
+const REACTION_NAMES: Record<ReactionEmoji, Key> = {
+  thumbs_up: 'reactions.thumbs_up',
+  heart: 'reactions.heart',
+  laugh: 'reactions.laugh',
+  wow: 'reactions.wow',
+  sad: 'reactions.sad',
+  pray: 'reactions.pray',
+  fire: 'reactions.fire',
+  check: 'reactions.check',
+}
+
+export function reactionNameKey(emoji: ReactionEmoji): Key {
+  return REACTION_NAMES[emoji]
 }
 
 // --- Task notices (O7) ---

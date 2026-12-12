@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/Button.tsx'
 import { Skeleton } from '@/components/ui/Skeleton.tsx'
 import { dayLabel, formatDueDate, formatTime, taskNoticeKey } from '@/lib/format.ts'
 import { useLocale, useT } from '@/lib/i18n/index.ts'
-import type { Attachment, Message } from '../api.ts'
+import type { Attachment, Message, Reaction } from '../api.ts'
 import type { ListItem } from '../group.ts'
 import { useLongPress } from '../use-long-press.ts'
 import { MessageRow, type Author } from './MessageRow.tsx'
@@ -36,6 +36,10 @@ type MessageListProps = {
   /** The newest message has been on screen with the tab visible (O1): the page marks it read. */
   onSeenNewest?: (message: Message) => void
   mentionKind?: (username: string, mentions: string[]) => 'self' | 'other' | null
+  /** Who reacted, as one line (M9). Stable. */
+  peopleOf?: (ids: string[]) => string
+  /** Pressing a reaction chip (M9); absent where I may not write. Stable. */
+  onReact?: (message: Message, emoji: Reaction['emoji']) => void
   onOpenFile?: (messageId: string, file: Attachment, trigger: HTMLElement) => void
   signFile?: (path: string) => Promise<string>
 }
@@ -69,6 +73,8 @@ export function MessageList({
   signFile,
   onSeenNewest,
   mentionKind,
+  peopleOf,
+  onReact,
 }: MessageListProps) {
   const t = useT()
   const locale = useLocale()
@@ -273,6 +279,9 @@ export function MessageList({
                     onOpenFile={onOpenFile}
                     signFile={item.message.attachments?.length ? signFile : undefined}
                     mentionKind={mentionKind}
+                    myId={myId}
+                    peopleOf={peopleOf}
+                    onReact={onReact}
                   />
                 )
               })}

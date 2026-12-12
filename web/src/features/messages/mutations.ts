@@ -1,7 +1,8 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
-import { ChangeFailed, deleteMessage, editMessage, sendMessage, type Attachment, type ChangedRow, type Message, type Quote } from './api.ts'
-import { applyMessage, readOutbox, writeOutbox, type OutboxEntry } from './queries.ts'
+import { ChangeFailed, deleteMessage, editMessage, react, sendMessage, unreact, type Attachment, type ChangedRow, type Message, type Quote, type Reaction } from './api.ts'
+import { applyMessage, applyReactions, readOutbox, writeOutbox, type OutboxEntry } from './queries.ts'
+import { hasReacted, toggledReactions } from './reactions.ts'
 
 // Sending. Not a useMutation: several messages can be on their way at once, and what matters
 // (sending, failed) lives in the persisted outbox, so it is drawn by the list and survives a reload.
@@ -115,4 +116,30 @@ export function useChanges() {
     [run],
   )
   return { edit, remove }
+}
+
+/**
+ * Reacting (M9), optimistic: the chip changes at once, then the database; on a refusal the list
+ * goes back as it was and the caller is told why. Not in the outbox: a stale toggle replayed after
+ * a reload could undo a newer one, as with edits.
+ */
+export function useReact(myId: string | null) {
+  const client = useQueryClient()
+  return useCallback(
+    async (message: Message, emoji: Reaction['emoji']): Promise<ChangeFailed['kind'] | null> => {
+      if (!myId) return 'refused'
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'network'
+      const before = message.reactions ?? []
+      const mine = hasReacted(before, emoji, myId)
+      applyReactions(client, message.channel_id, message.id, toggledReactions(before, emoji, myId))
+      try {
+        await (mine ? unreact(message.id, emoji, myId) : react(message.id, emoji))
+        return null
+      } catch (error) {
+        applyReactions(client, message.channel_id, message.id, before)
+        return error instanceof ChangeFailed ? error.kind : 'unknown'
+      }
+    },
+    [client, myId],
+  )
 }

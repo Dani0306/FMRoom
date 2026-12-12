@@ -8,7 +8,8 @@ import { IconButton } from '@/components/ui/IconButton.tsx'
 import { cx } from '@/lib/cx.ts'
 import { useT } from '@/lib/i18n/index.ts'
 import { hasActions } from '../actions.ts'
-import type { Attachment, Message } from '../api.ts'
+import type { Attachment, Message, Reaction } from '../api.ts'
+import { Reactions } from './Reactions.tsx'
 import { linkify } from '../linkify.ts'
 import { splitMentions } from '../mentions.ts'
 import { Mention } from '@/components/ui/Mention.tsx'
@@ -44,10 +45,17 @@ type MessageRowProps = {
   signFile?: (path: string) => Promise<string>
   /** Who `@username` is to the reader when this message mentions them ('self' or 'other'); else null. Stable. */
   mentionKind?: (username: string, mentions: string[]) => 'self' | 'other' | null
+  /** Me, for my own reactions (M9). */
+  myId?: string | null
+  /** Who reacted, as one line. Stable. */
+  peopleOf?: (ids: string[]) => string
+  /** Pressing a reaction chip (M9); absent where I may not write. Stable. */
+  onReact?: (message: Message, emoji: Reaction['emoji']) => void
 }
 
 const NO_URLS: Record<string, string> = {}
 const noAddress = () => Promise.reject(new Error('no address'))
+const noPeople = () => ''
 
 /** One message. Memoized by its props: a new message re-renders one row, not the list (budget 9). */
 export const MessageRow = memo(function MessageRow({
@@ -66,6 +74,9 @@ export const MessageRow = memo(function MessageRow({
   onOpenFile,
   signFile = noAddress,
   mentionKind,
+  myId = null,
+  peopleOf = noPeople,
+  onReact,
 }: MessageRowProps) {
   const t = useT()
   const deleted = message.deleted_at !== null
@@ -162,6 +173,9 @@ export const MessageRow = memo(function MessageRow({
             onOpen={(file, trigger) => onOpenFile?.(message.id, file, trigger)}
             signFile={signFile}
           />
+        ) : null}
+        {!deleted && message.reactions?.length ? (
+          <Reactions reactions={message.reactions} myId={myId} peopleOf={peopleOf} onToggle={onReact ? (emoji) => onReact(message, emoji) : undefined} />
         ) : null}
         {message.state === 'sending' ? <span className="sr-only">{t('messages.sending')}</span> : null}
         {message.state === 'failed' ? (
