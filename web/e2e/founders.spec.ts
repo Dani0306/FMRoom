@@ -54,7 +54,7 @@ test('A8: a channel\'s creator is offered to no other admin for Hacer miembro or
   await panel(page, channel.name).getByRole('button', { name: `Acciones para ${creator.displayName}` }).click()
   await expect(page.getByRole('menuitem', { name: 'Enviar mensaje' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Hacer miembro' })).toHaveCount(0)
-  await expect(page.getByRole('menuitem', { name: 'Sacar del canal' })).toHaveCount(0)
+  await expect(page.getByRole('menuitem', { name: 'Quitar del canal' })).toHaveCount(0)
   await page.keyboard.press('Escape')
   // Another member is still managed as before.
   await panel(page, channel.name).getByRole('button', { name: `Acciones para ${member.displayName}` }).click()

@@ -2,13 +2,17 @@ import { ArrowDown } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button.tsx'
 import { Skeleton } from '@/components/ui/Skeleton.tsx'
-import { dayLabel, formatDueDate, formatTime, taskNoticeKey } from '@/lib/format.ts'
+import { dayLabel, formatDueDate, formatTime, memberNoticeKey, taskNoticeKey } from '@/lib/format.ts'
 import { useLocale, useT } from '@/lib/i18n/index.ts'
-import type { Attachment, Message, Reaction } from '../api.ts'
+import { isMemberNotice, isTaskNotice, type Attachment, type MemberEvent, type Message, type Reaction } from '../api.ts'
 import type { ListItem } from '../group.ts'
 import { useLongPress } from '../use-long-press.ts'
 import { MessageRow, type Author } from './MessageRow.tsx'
-import { TaskNotice } from './TaskNotice.tsx'
+import { Notice } from './Notice.tsx'
+import { DoorOpen, ListChecks, LogIn, UserMinus, UserPlus } from 'lucide-react'
+
+/** A membership notice's icon (C6): a person in or out, a door in or out. */
+const memberIcon: Record<MemberEvent['action'], typeof LogIn> = { joined: LogIn, added: UserPlus, removed: UserMinus, left: DoorOpen }
 
 type MessageListProps = {
   /** Oldest first. */
@@ -233,17 +237,34 @@ export function MessageList({
                   )
                 }
                 if (item.kind === 'notice') {
+                  const time = formatTime(item.message.created_at, locale)
+                  if (isMemberNotice(item.message)) {
+                    const event = item.message.member_event
+                    return (
+                      <Notice
+                        key={item.key}
+                        icon={memberIcon[event.action]}
+                        text={t(memberNoticeKey(event), {
+                          person: authorOf(event.user_id).name,
+                          actor: event.actor_id ? authorOf(event.actor_id).name : '',
+                        })}
+                        time={time}
+                      />
+                    )
+                  }
+                  if (!isTaskNotice(item.message)) return null
                   const event = item.message.task_event
                   return (
-                    <TaskNotice
+                    <Notice
                       key={item.key}
+                      icon={ListChecks}
                       text={t(taskNoticeKey(event), {
                         actor: authorOf(item.message.author_id).name,
                         title: event.title,
                         owner: event.owner_id ? authorOf(event.owner_id).name : '',
                         date: event.due_date ? formatDueDate(event.due_date, now, locale) : '',
                       })}
-                      time={formatTime(item.message.created_at, locale)}
+                      time={time}
                     />
                   )
                 }

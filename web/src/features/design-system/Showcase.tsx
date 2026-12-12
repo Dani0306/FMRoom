@@ -8,7 +8,10 @@ import {
   BellOff,
   Check,
   Copy,
+  DoorOpen,
   Ellipsis,
+  ListChecks,
+  UserPlus,
   SmilePlus,
   Hash,
   ListTodo,
@@ -60,7 +63,7 @@ import { Tooltip } from '@/components/ui/Tooltip.tsx'
 import { Vinyl } from '@/components/ui/Vinyl.tsx'
 import { Wordmark } from '@/components/ui/Wordmark.tsx'
 import { contrast } from '@/lib/contrast.ts'
-import { TaskNotice } from '@/features/messages/components/TaskNotice.tsx'
+import { Notice } from '@/features/messages/components/Notice.tsx'
 import { Reactions } from '@/features/messages/components/Reactions.tsx'
 
 export default function Showcase() {
@@ -349,9 +352,11 @@ function Display() {
           />
         </p>
       </Row>
-      <Row label="Task notice: the database's quiet line when someone changes a task (O7); no actions">
+      <Row label="Notices: the database's quiet lines when someone changes a task (O7) or the members (C6); no actions">
         <ul className="w-full">
-          <TaskNotice text="Beto marcó «Master final» como hecha" time="9:44" />
+          <Notice icon={ListChecks} text="Beto marcó «Master final» como hecha" time="9:44" />
+          <Notice icon={UserPlus} text="Ana agregó a Caro al canal" time="9:45" />
+          <Notice icon={DoorOpen} text="Caro salió del canal" time="9:46" />
         </ul>
       </Row>
       <Row label="Reactions: a chip per emoji with its count, mine pressed with a stronger border (M9)">

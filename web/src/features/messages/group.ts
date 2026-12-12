@@ -1,5 +1,5 @@
 import { dayKey } from '@/lib/format.ts'
-import { isNotice, type Message, type TaskEvent } from './api.ts'
+import { isNotice, type Message } from './api.ts'
 import type { SendState } from './thread.ts'
 
 /** Messages from one person within this time read as one run: their name and picture once. */
@@ -10,8 +10,8 @@ export type ListItem =
   /** "Nuevos": above the first message I had not read when I opened the conversation (O1). */
   | { kind: 'unread'; key: string }
   | { kind: 'message'; key: string; message: Message & { state?: SendState }; startsRun: boolean }
-  /** A task notice (O7): its own line, never part of a run, never "Nuevos". */
-  | { kind: 'notice'; key: string; message: Message & { task_event: TaskEvent } }
+  /** A notice (O7's tasks, C6's membership): its own line, never part of a run, never "Nuevos". */
+  | { kind: 'notice'; key: string; message: Message }
 
 /**
  * Oldest first in, the list's rows out: a day separator before each new day, and runs by author.

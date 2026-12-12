@@ -51,6 +51,8 @@ export type Message = Pick<
   mentions: string[]
   kind?: Database['public']['Enums']['message_kind']
   task_event?: TaskEvent | null
+  /** A membership notice's snapshot (C6). */
+  member_event?: MemberEvent | null
   /** Its reactions (M9), in the fixed set's order; absent on a message still being sent. */
   reactions?: Reaction[]
 }
@@ -58,9 +60,25 @@ export type Message = Pick<
 /** One emoji's reactions on a message (M9), as message_json() gives them: who, oldest first. */
 export type Reaction = { emoji: Database['public']['Enums']['reaction_emoji']; users: string[] }
 
-/** A task notice (O7): the database's line about a task, not something a person wrote. */
-export function isNotice(message: Pick<Message, 'kind' | 'task_event'>): message is Message & { kind: 'task'; task_event: TaskEvent } {
+/** A membership notice's snapshot (C6): who joined, was added, was removed or left, and who did it. */
+export type MemberEvent = {
+  action: 'joined' | 'added' | 'removed' | 'left'
+  user_id: string
+  /** Who added or removed them; null when they acted themselves, or for removal from FMRoom. */
+  actor_id: string | null
+}
+
+/** A notice (O7's tasks, C6's membership): the database's line, not something a person wrote. */
+export function isNotice(message: Pick<Message, 'kind'>): boolean {
+  return message.kind === 'task' || message.kind === 'member'
+}
+
+export function isTaskNotice(message: Pick<Message, 'kind' | 'task_event'>): message is Message & { kind: 'task'; task_event: TaskEvent } {
   return message.kind === 'task' && message.task_event != null
+}
+
+export function isMemberNotice(message: Pick<Message, 'kind' | 'member_event'>): message is Message & { kind: 'member'; member_event: MemberEvent } {
+  return message.kind === 'member' && message.member_event != null
 }
 
 /** Where a page ends: the next one starts just before this message. */

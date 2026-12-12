@@ -111,8 +111,8 @@ export function noteMessage(
   message: { channel_id: string; body: string; author_id: string | null; created_at: string; deleted_at: string | null; mentions?: string[]; kind?: string },
   myId: string | null = null,
 ): void {
-  // A task notice (O7) is quiet: it never moves the row, its preview or its counts.
-  if (message.deleted_at || message.kind === 'task') return
+  // A notice (O7, C6) is quiet: it never moves the row, its preview or its counts.
+  if (message.deleted_at || (message.kind !== undefined && message.kind !== 'text')) return
   client.setQueryData<MyChannel[]>(myChannelsQuery.queryKey, (list) =>
     list?.map((channel) => {
       if (channel.id !== message.channel_id) return channel

@@ -28,6 +28,14 @@ const notice = (over: Partial<Message>): Message =>
   })
 
 describe('toListItems', () => {
+  it('draws a membership notice on its own line too (C6)', () => {
+    const items = toListItems([
+      message({ id: '1', author_id: 'beto', created_at: at('2026-12-08T10:00:00') }),
+      message({ id: 'm', author_id: 'caro', body: '', kind: 'member', member_event: { action: 'joined', user_id: 'caro', actor_id: null }, created_at: at('2026-12-08T10:01:00') }),
+      message({ id: '2', author_id: 'beto', created_at: at('2026-12-08T10:02:00') }),
+    ])
+    expect(items.map((item) => (item.kind === 'message' ? `${item.message.id}${item.startsRun ? '*' : ''}` : item.kind))).toEqual(['day', '1*', 'notice', '2*'])
+  })
   it('draws a task notice on its own line, ending the run before it, never as news (O7)', () => {
     const items = toListItems(
       [

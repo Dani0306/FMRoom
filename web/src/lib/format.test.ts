@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { companyRoleLabel, formatDueDate, notifyLabel, pluralForm, profileStatusLabel, taskNoticeKey } from './format.ts'
+import { companyRoleLabel, formatDueDate, memberNoticeKey, notifyLabel, pluralForm, profileStatusLabel, taskNoticeKey } from './format.ts'
 import { es } from './i18n/es.ts'
 import { en } from './i18n/en.ts'
 
@@ -64,5 +64,15 @@ describe('task notices for everyone (O8)', () => {
     expect(taskNoticeKey({ action: 'created', status: 'todo', due_date: null, owner_id: null })).toBe('taskNotice.createdEveryone')
     expect(taskNoticeKey({ action: 'owner', status: 'todo', due_date: null, owner_id: null })).toBe('taskNotice.ownerEveryone')
     expect(taskNoticeKey({ action: 'created', status: 'todo', due_date: null, owner_id: 'beto' })).toBe('taskNotice.created')
+  })
+})
+
+describe('membership notices (C6)', () => {
+  it('reads by what happened; a removal with nobody behind it is a removal from FMRoom', () => {
+    expect(memberNoticeKey({ action: 'joined', actor_id: null })).toBe('memberNotice.joined')
+    expect(memberNoticeKey({ action: 'added', actor_id: 'ana' })).toBe('memberNotice.added')
+    expect(memberNoticeKey({ action: 'removed', actor_id: 'ana' })).toBe('memberNotice.removed')
+    expect(memberNoticeKey({ action: 'removed', actor_id: null })).toBe('memberNotice.gone')
+    expect(memberNoticeKey({ action: 'left', actor_id: null })).toBe('memberNotice.left')
   })
 })

@@ -118,6 +118,22 @@ export function reactionNameKey(emoji: ReactionEmoji): Key {
   return REACTION_NAMES[emoji]
 }
 
+// --- Membership notices (C6) ---
+
+/** The sentence a membership notice reads as; a removal with no actor is a removal from FMRoom. */
+export function memberNoticeKey(event: { action: 'joined' | 'added' | 'removed' | 'left'; actor_id: string | null }): Key {
+  switch (event.action) {
+    case 'joined':
+      return 'memberNotice.joined'
+    case 'added':
+      return 'memberNotice.added'
+    case 'removed':
+      return event.actor_id ? 'memberNotice.removed' : 'memberNotice.gone'
+    case 'left':
+      return 'memberNotice.left'
+  }
+}
+
 // --- Task notices (O7) ---
 
 /** The sentence a task notice reads as: by what changed (and for a status, to what). */
