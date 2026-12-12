@@ -151,14 +151,14 @@ isOneToOne: false
                   ]
                 },"messages": {
                   Row: {
-                    "author_id": string | null,"body": string,"channel_id": string,"created_at": string,"deleted_at": string | null,"edited_at": string | null,"id": string,"reply_to_id": string | null
+                    "author_id": string | null,"body": string,"channel_id": string,"created_at": string,"deleted_at": string | null,"edited_at": string | null,"id": string,"kind": Database["public"]['Enums']["message_kind"],"reply_to_id": string | null,"task_event": Json | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string | null,"body": string,"channel_id": string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id": string,"reply_to_id"?: string | null
+                    "author_id"?: string | null,"body": string,"channel_id": string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id": string,"kind"?: Database["public"]['Enums']["message_kind"],"reply_to_id"?: string | null,"task_event"?: Json | null
                   }
                   Update: {
-                    "author_id"?: string | null,"body"?: string,"channel_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id"?: string,"reply_to_id"?: string | null
+                    "author_id"?: string | null,"body"?: string,"channel_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"edited_at"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["message_kind"],"reply_to_id"?: string | null,"task_event"?: Json | null
                   }
                   Relationships: [
                     {
@@ -344,7 +344,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "attachment_kind": "image"|"file"|"voice"|"video","channel_kind": "public"|"private"|"dm","channel_role": "admin"|"member","company_role": "admin"|"member","notify_level": "all"|"mentions"|"none","profile_locale": "es"|"en","profile_status": "invited"|"active"|"removed","search_kind": "messages"|"files","task_status": "todo"|"doing"|"done"
+            "attachment_kind": "image"|"file"|"voice"|"video","channel_kind": "public"|"private"|"dm","channel_role": "admin"|"member","company_role": "admin"|"member","message_kind": "text"|"task","notify_level": "all"|"mentions"|"none","profile_locale": "es"|"en","profile_status": "invited"|"active"|"removed","search_kind": "messages"|"files","task_status": "todo"|"doing"|"done"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -460,7 +460,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "attachment_kind": ["image", "file", "voice", "video"],"channel_kind": ["public", "private", "dm"],"channel_role": ["admin", "member"],"company_role": ["admin", "member"],"notify_level": ["all", "mentions", "none"],"profile_locale": ["es", "en"],"profile_status": ["invited", "active", "removed"],"search_kind": ["messages", "files"],"task_status": ["todo", "doing", "done"]
+            "attachment_kind": ["image", "file", "voice", "video"],"channel_kind": ["public", "private", "dm"],"channel_role": ["admin", "member"],"company_role": ["admin", "member"],"message_kind": ["text", "task"],"notify_level": ["all", "mentions", "none"],"profile_locale": ["es", "en"],"profile_status": ["invited", "active", "removed"],"search_kind": ["messages", "files"],"task_status": ["todo", "doing", "done"]
           }
         }
 } as const
