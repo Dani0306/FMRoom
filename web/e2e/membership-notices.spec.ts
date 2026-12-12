@@ -56,8 +56,9 @@ test('C6: a join, an add, a removal and a leave each leave their line in the oth
   ]
   const lines = async (page: Page) =>
     (await log(page).getByRole('listitem').allTextContents())
-      .map((text) => text.replace(/\s+/g, ' ').trim().replace(/\s?\d{1,2}:\d{2}(\s?[AP]M)?$/, ''))
-      .filter((text) => expected.includes(text))
+      .map((text) => text.replace(/\s+/g, ' ').trim())
+      // Matched by how each row starts: its time follows the sentence with no space.
+      .flatMap((text) => expected.filter((line) => text.startsWith(line)))
   await expect.poll(() => lines(anaPage), { timeout: 2000 }).toEqual(expected)
 
   // Quiet: Beto's sidebar never counted them; no push was asked for one.

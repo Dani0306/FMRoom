@@ -85,7 +85,10 @@ test('O7: six task changes in one browser leave six notices in the other, live; 
     `${ana.displayName} cambió la fecha de «${title}» al ${noticeDate(due, 'es')}`,
     `${ana.displayName} eliminó la tarea «${title}»`,
   ]
-  const notices = async (page: Page) => (await rowTexts(page)).filter((text) => text.includes(`«${title}»`)).map((text) => text.replace(/\s?\d{1,2}:\d{2}(\s?[AP]M)?$/, ''))
+  // A row's text runs into its time ("…Prueba x2" + "0:31"): match each line by how it starts, never
+  // by cutting a time off the end (a name ending in a digit and a one-digit hour fooled that).
+  const notices = async (page: Page) =>
+    (await rowTexts(page)).filter((text) => text.includes(`«${title}»`)).map((text) => expected.find((line) => text.startsWith(line)) ?? text)
   await expect.poll(() => notices(betoPage), { timeout: 2000 }).toEqual(expected)
   // Ana sees her own record too.
   await expect.poll(() => notices(anaPage)).toEqual(expected)
