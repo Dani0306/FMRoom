@@ -6,7 +6,10 @@ select plan(41);
 
 -- The seed's admins become members inside this transaction, so "the last admin" can be tested.
 alter table public.profiles disable trigger profiles_keep_an_admin;
+-- The seed's founder (A8) is protected from this; these cases need no admin but their own.
+alter table public.profiles disable trigger profiles_keep_founder;
 update public.profiles set role = 'member' where role = 'admin';
+alter table public.profiles enable trigger profiles_keep_founder;
 alter table public.profiles enable trigger profiles_keep_an_admin;
 
 -- People (invented). New: an account Auth just made with the shared default password (as

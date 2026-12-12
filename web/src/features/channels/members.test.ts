@@ -35,6 +35,6 @@ describe('sortMembers and countAdmins', () => {
   })
   it('counts admins once the list is known', () => {
     expect(countAdmins(undefined)).toBeNull()
-    expect(countAdmins([{ user_id: 'a', role: 'admin', joined_at: '' }, { user_id: 'b', role: 'member', joined_at: '' }])).toBe(1)
+    expect(countAdmins([{ user_id: 'a', role: 'admin', joined_at: '', creator: true }, { user_id: 'b', role: 'member', joined_at: '', creator: false }])).toBe(1)
   })
 })

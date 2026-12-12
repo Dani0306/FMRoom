@@ -38,13 +38,19 @@ export async function getBrowse(): Promise<BrowseChannel[]> {
   return data
 }
 
-export type ChannelMember = Pick<Database['public']['Tables']['channel_members']['Row'], 'user_id' | 'role' | 'joined_at'>
+export type ChannelMember = Pick<Database['public']['Tables']['channel_members']['Row'], 'user_id' | 'role' | 'joined_at'> & {
+  /** The channel's creator (A8): never made member nor removed by anyone else. */
+  creator: boolean
+}
 
-/** Who is in a channel, with their role: one request when the member panel opens. */
+/**
+ * Who is in a channel, with their role and who created it: one request when the member panel opens
+ * (the creator comes embedded through the channel's key).
+ */
 export async function getChannelMembers(channelId: string): Promise<ChannelMember[]> {
-  const { data, error } = await supabase.from('channel_members').select('user_id, role, joined_at').eq('channel_id', channelId)
+  const { data, error } = await supabase.from('channel_members').select('user_id, role, joined_at, channels(created_by, kind)').eq('channel_id', channelId)
   if (error) throw error
-  return data
+  return data.map(({ channels, ...member }) => ({ ...member, creator: channels?.kind !== 'dm' && channels?.created_by === member.user_id }))
 }
 
 /**

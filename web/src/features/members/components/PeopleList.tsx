@@ -48,6 +48,7 @@ export function PeopleList({ people, meId, onAction }: PeopleListProps) {
                 <span className={person.status === 'removed' ? 'truncate text-muted' : 'truncate font-medium'}>{name}</span>
                 {person.id === meId ? <Badge>{t('admin.you')}</Badge> : null}
                 {person.role === 'admin' && person.status !== 'removed' ? <Badge>{t(companyRoleLabel('admin'))}</Badge> : null}
+                {person.founder ? <Badge>{t('admin.founder')}</Badge> : null}
                 {person.status !== 'active' ? (
                   <Badge tone={person.status === 'removed' ? 'danger' : 'neutral'}>{t(profileStatusLabel(person.status))}</Badge>
                 ) : null}

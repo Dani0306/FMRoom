@@ -29,7 +29,8 @@ export function sortPeople<T extends Person>(people: T[], locale: string): T[] {
  */
 export function actionsFor(person: Person, meId: string): PersonAction[] {
   if (person.status === 'removed') return []
-  const actions: PersonAction[] = [person.role === 'admin' ? 'makeMember' : 'makeAdmin', 'areas', 'rename']
-  if (person.id !== meId) actions.push('resetPassword', 'remove')
+  // The first admin (A8) is never made member nor removed; a reset and a rename stay.
+  const actions: PersonAction[] = person.founder ? ['areas', 'rename'] : [person.role === 'admin' ? 'makeMember' : 'makeAdmin', 'areas', 'rename']
+  if (person.id !== meId) actions.push(...(person.founder ? (['resetPassword'] as const) : (['resetPassword', 'remove'] as const)))
   return actions
 }

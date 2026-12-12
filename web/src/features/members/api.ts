@@ -17,12 +17,12 @@ export type Area = { id: string; name: string }
 /** A person in the directory: the public fields and their areas, by name (036). */
 export type DirectoryPerson = DirectoryProfile & { areas: Area[] }
 /** What a company admin sees of each person on /admin: the directory plus the email. */
-export type Person = Pick<ProfileRow, 'id' | 'email' | 'username' | 'display_name' | 'avatar_path' | 'role' | 'status'> & { areas: Area[] }
+export type Person = Pick<ProfileRow, 'id' | 'email' | 'username' | 'display_name' | 'avatar_path' | 'role' | 'status' | 'founder'> & { areas: Area[] }
 
 export const MY_PROFILE_COLUMNS = 'id, email, username, display_name, avatar_path, role, status, locale'
 // Each person's areas come in the same request, through profile_areas' foreign keys (036).
 const DIRECTORY_COLUMNS = 'id, username, display_name, avatar_path, role, status, profile_areas(areas(id, name))'
-const PEOPLE_COLUMNS = 'id, email, username, display_name, avatar_path, role, status, profile_areas(areas(id, name))'
+const PEOPLE_COLUMNS = 'id, email, username, display_name, avatar_path, role, status, founder, profile_areas(areas(id, name))'
 export type CompanyRole = Database['public']['Enums']['company_role']
 
 export class SignedOut extends Error {

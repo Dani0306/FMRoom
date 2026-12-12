@@ -146,7 +146,7 @@ export async function removeAvatar(id: string, path: string): Promise<MyProfile>
 
 // --- Company admin (A6) ---
 
-export type AdminErrorKind = 'last_admin' | 'self' | 'not_admin' | 'not_found' | 'network' | 'unknown'
+export type AdminErrorKind = 'last_admin' | 'founder' | 'self' | 'not_admin' | 'not_found' | 'network' | 'unknown'
 
 export class AdminActionFailed extends Error {
   readonly kind: AdminErrorKind
@@ -161,6 +161,7 @@ export async function setCompanyRole(userId: string, role: CompanyRole): Promise
   const { error } = await supabase.rpc('set_company_role', { p_user_id: userId, p_role: role })
   if (!error) return
   if (error.hint === 'last_admin') throw new AdminActionFailed('last_admin')
+  if (error.hint === 'founder') throw new AdminActionFailed('founder')
   if (error.hint === 'not_found') throw new AdminActionFailed('not_found')
   if (error.code === '42501') throw new AdminActionFailed('not_admin')
   if (error.message.includes('Failed to fetch')) throw new AdminActionFailed('network')
@@ -174,7 +175,7 @@ export async function removeMember(userId: string): Promise<void> {
   if (error instanceof FunctionsFetchError) throw new AdminActionFailed('network')
   if (error instanceof FunctionsHttpError) {
     const body = (await error.context.json().catch(() => ({}))) as { error?: string }
-    if (body.error === 'last_admin' || body.error === 'self' || body.error === 'not_admin' || body.error === 'not_found') {
+    if (body.error === 'last_admin' || body.error === 'founder' || body.error === 'self' || body.error === 'not_admin' || body.error === 'not_found') {
       throw new AdminActionFailed(body.error)
     }
   }

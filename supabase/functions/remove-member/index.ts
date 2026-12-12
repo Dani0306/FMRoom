@@ -32,6 +32,8 @@ export default {
     const { error: removeError } = await ctx.supabaseAdmin.rpc('remove_person', { p_user_id: target })
     if (removeError) {
       if (removeError.hint === 'last_admin') return json(409, { error: 'last_admin' })
+      // The first company admin is never removed (A8).
+      if (removeError.hint === 'founder') return json(409, { error: 'founder' })
       if (removeError.hint === 'not_found') return json(404, { error: 'not_found' })
       return json(500, { error: 'remove_failed' })
     }

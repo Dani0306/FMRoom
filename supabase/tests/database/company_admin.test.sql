@@ -6,7 +6,10 @@ select plan(27);
 -- This file runs against the seed too (Ana is an admin there). To test "the last admin", the
 -- seeded admins are made members first, inside this transaction only.
 alter table public.profiles disable trigger profiles_keep_an_admin;
+-- The seed's founder (A8) is protected from this; these cases need no admin but their own.
+alter table public.profiles disable trigger profiles_keep_founder;
 update public.profiles set role = 'member' where role = 'admin';
+alter table public.profiles enable trigger profiles_keep_founder;
 alter table public.profiles enable trigger profiles_keep_an_admin;
 
 insert into auth.users (id, aud, role, email) values

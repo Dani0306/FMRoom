@@ -44,6 +44,8 @@ export type MemberRow = {
   avatarUrl: string | null
   role: 'admin' | 'member'
   isMe: boolean
+  /** The channel's creator (A8): no Hacer miembro, no Sacar. */
+  creator?: boolean
 }
 
 /** Admins first, then by name. */

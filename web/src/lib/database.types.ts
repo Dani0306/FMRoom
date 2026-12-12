@@ -209,14 +209,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar_path": string | null,"created_at": string,"display_name": string | null,"email": string,"id": string,"locale": Database["public"]['Enums']["profile_locale"],"role": Database["public"]['Enums']["company_role"],"status": Database["public"]['Enums']["profile_status"],"username": string | null
+                    "avatar_path": string | null,"created_at": string,"display_name": string | null,"email": string,"founder": boolean,"id": string,"locale": Database["public"]['Enums']["profile_locale"],"role": Database["public"]['Enums']["company_role"],"status": Database["public"]['Enums']["profile_status"],"username": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_path"?: string | null,"created_at"?: string,"display_name"?: string | null,"email": string,"id": string,"locale"?: Database["public"]['Enums']["profile_locale"],"role"?: Database["public"]['Enums']["company_role"],"status"?: Database["public"]['Enums']["profile_status"],"username"?: string | null
+                    "avatar_path"?: string | null,"created_at"?: string,"display_name"?: string | null,"email": string,"founder"?: boolean,"id": string,"locale"?: Database["public"]['Enums']["profile_locale"],"role"?: Database["public"]['Enums']["company_role"],"status"?: Database["public"]['Enums']["profile_status"],"username"?: string | null
                   }
                   Update: {
-                    "avatar_path"?: string | null,"created_at"?: string,"display_name"?: string | null,"email"?: string,"id"?: string,"locale"?: Database["public"]['Enums']["profile_locale"],"role"?: Database["public"]['Enums']["company_role"],"status"?: Database["public"]['Enums']["profile_status"],"username"?: string | null
+                    "avatar_path"?: string | null,"created_at"?: string,"display_name"?: string | null,"email"?: string,"founder"?: boolean,"id"?: string,"locale"?: Database["public"]['Enums']["profile_locale"],"role"?: Database["public"]['Enums']["company_role"],"status"?: Database["public"]['Enums']["profile_status"],"username"?: string | null
                   }
                   Relationships: [
                     

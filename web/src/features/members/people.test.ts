@@ -9,6 +9,7 @@ const person = (over: Partial<Parameters<typeof personName>[0] & Record<string, 
   avatar_path: null,
   role: 'member' as const,
   status: 'active' as const,
+  founder: false,
   areas: [],
   ...over,
 })
@@ -35,6 +36,10 @@ describe('sortPeople', () => {
 })
 
 describe('actionsFor', () => {
+  it('never offers making the first admin a member, nor removing them (A8)', () => {
+    expect(actionsFor(person({ id: 'f', role: 'admin', founder: true }), 'me')).toEqual(['areas', 'rename', 'resetPassword'])
+    expect(actionsFor(person({ id: 'me', role: 'admin', founder: true }), 'me')).toEqual(['areas', 'rename'])
+  })
   it('offers Make admin and Remove for an active member', () => {
     expect(actionsFor(person({ id: 'b' }), 'me')).toEqual(['makeAdmin', 'areas', 'rename', 'resetPassword', 'remove'])
   })

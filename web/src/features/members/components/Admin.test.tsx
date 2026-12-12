@@ -12,6 +12,7 @@ const row = (over: Partial<PersonRow>): PersonRow => ({
   display_name: 'X',
   avatar_path: null,
   avatarUrl: null,
+  founder: false,
   role: 'member',
   status: 'active',
   areas: [],

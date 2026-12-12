@@ -185,9 +185,11 @@ Sign-up is off, so the first admin is made by hand:
 
    ```sql
    update public.profiles
-   set status = 'active', role = 'admin', username = 'daniel', display_name = 'Daniel Colorado'
+   set status = 'active', role = 'admin', founder = true, username = 'daniel', display_name = 'Daniel Colorado'
    where email = 'daniel@users.fmroom.invalid';
    ```
+
+   `founder` marks the first admin, whom nobody can make a member or remove (A8). On a project that already has its first admin, the A8 migration marks the earliest active admin by itself; check it before pushing: `select username from public.profiles where founder;`.
 
 ### 12. The advisors
 

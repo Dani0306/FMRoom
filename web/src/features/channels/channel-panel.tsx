@@ -81,6 +81,7 @@ export default function ChannelPanel({
       avatarUrl: avatarUrl(person(member.user_id)?.avatar_path ?? null),
       role: member.role,
       isMe: member.user_id === me?.id,
+      creator: member.creator,
     })),
     locale,
   )

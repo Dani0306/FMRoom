@@ -44,8 +44,8 @@ from auth.users
 where email like '%@users.fmroom.invalid';
 
 -- The trigger has created their profiles as invited members (A1). Make them active people
--- with usernames; Ana is the company admin.
-update public.profiles set status = 'active', username = 'ana', display_name = 'Ana', role = 'admin'
+-- with usernames; Ana is the company admin, and the first one (A8: `founder`).
+update public.profiles set status = 'active', username = 'ana', display_name = 'Ana', role = 'admin', founder = true
   where id = '11111111-1111-4111-8111-111111111111';
 update public.profiles set status = 'active', username = 'beto', display_name = 'Beto'
   where id = '22222222-2222-4222-8222-222222222222';

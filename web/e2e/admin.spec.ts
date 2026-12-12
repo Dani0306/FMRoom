@@ -89,7 +89,9 @@ test('making someone admin opens /admin to them without a reload; making them me
   await expect(theirs).toHaveURL(/\/browse$/)
 })
 
-test('the last admin cannot step down', async ({ browser }) => {
+// Since A8 the first admin (Ana) is always an active admin, so FMRoom can never be left without one
+// through the app; the last-admin rule itself stays proved in pgTAP (company_admin.test.sql).
+test('the first admin is never offered Hacer miembro or Eliminar, even as the only admin', async ({ browser }) => {
   // Earlier runs may have left another admin: make Ana the only one again.
   const ana = await tokenFor('ana@users.fmroom.invalid')
   const asAna = { apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${ana}`, 'Content-Type': 'application/json' }
@@ -102,11 +104,12 @@ test('the last admin cannot step down', async ({ browser }) => {
   }
 
   const admin = await openAsAdmin(browser)
-  await choose(admin, 'Ana', 'Hacer miembro')
-  await expect(admin.getByText('FMRoom necesita al menos un administrador.')).toBeVisible()
-  await expect(admin.getByRole('listitem').filter({ has: admin.getByText('@ana', { exact: true }) })).toContainText('Administrador')
-  // And there is no Remove on her own row.
+  const row = admin.getByRole('listitem').filter({ has: admin.getByText('@ana', { exact: true }) })
+  await expect(row).toContainText('Administrador')
+  await expect(row).toContainText('Principal')
   await admin.getByRole('button', { name: 'Acciones para Ana' }).click()
+  await expect(admin.getByRole('menuitem', { name: 'Cambiar áreas' })).toBeVisible()
+  await expect(admin.getByRole('menuitem', { name: 'Hacer miembro' })).toHaveCount(0)
   await expect(admin.getByRole('menuitem', { name: 'Eliminar de FMRoom' })).toHaveCount(0)
 })
 

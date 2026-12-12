@@ -52,7 +52,8 @@ export function MembersPanel({ members, loading, rights, busy, onAddPeople, onMe
               ? []
               : [
                   { label: t('dm.message'), onSelect: () => onMessage(member) },
-                  ...(rights.canManage
+                  // A channel's creator (A8) is neither made member nor removed by anyone else.
+                  ...(rights.canManage && !member.creator
                     ? ([
                         'separator',
                         member.role === 'admin'
@@ -71,6 +72,7 @@ export function MembersPanel({ members, loading, rights, busy, onAddPeople, onMe
                     <span className="truncate font-medium">{member.name}</span>
                     {member.isMe ? <Badge>{t('admin.you')}</Badge> : null}
                     {member.role === 'admin' ? <Badge>{t(companyRoleLabel('admin'))}</Badge> : null}
+                    {member.creator ? <Badge>{t('channel.creator')}</Badge> : null}
                   </div>
                   {member.username ? <span className="truncate text-small text-muted">@{member.username}</span> : null}
                   {member.areas ? <span className="truncate text-small text-muted">{member.areas}</span> : null}

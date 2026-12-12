@@ -48,6 +48,7 @@ export const Route = createFileRoute('/_app/admin')({
 
 const adminError: Record<AdminErrorKind, Key> = {
   last_admin: 'admin.error.last_admin',
+  founder: 'admin.error.founder',
   self: 'admin.error.self',
   not_admin: 'admin.error.not_admin',
   not_found: 'admin.error.not_found',

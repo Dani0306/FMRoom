@@ -56,8 +56,8 @@ describe('applyProfileChange', () => {
 describe('applyProfileChange on the admin people list', () => {
   it('patches the person and keeps their email', () => {
     const client = new QueryClient()
-    client.setQueryData(peopleQuery.queryKey, [{ ...anaIn, email: 'ana@fmroom.test' }])
+    client.setQueryData(peopleQuery.queryKey, [{ ...anaIn, email: 'ana@fmroom.test', founder: false }])
     applyProfileChange(client, { ...ana, status: 'removed' })
-    expect(client.getQueryData(peopleQuery.queryKey)).toEqual([{ ...anaIn, email: 'ana@fmroom.test', status: 'removed' }])
+    expect(client.getQueryData(peopleQuery.queryKey)).toEqual([{ ...anaIn, email: 'ana@fmroom.test', founder: false, status: 'removed' }])
   })
 })
