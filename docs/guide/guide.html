@@ -27,7 +27,11 @@
   .card { display: flex; flex-direction: column; gap: 2mm; min-width: 0 }
   .card figure { height: 72mm; border-radius: 3mm; overflow: hidden; border: 0.3mm solid #e3e0d9; background: #fff }
   .iphone .card figure { height: 96mm; background: #f7f6f3 }
-  .iphone .card img { object-fit: contain }
+  .iphone .card figure { display: flex; justify-content: center }
+  .shot { position: relative; height: 100% }
+  .shot img { width: 100%; height: 100%; object-fit: fill }
+  .ring { position: absolute; border: 0.7mm solid #ff5a11; border-radius: 2.2mm; box-shadow: 0 0 0 0.4mm rgba(255, 255, 255, 0.85) }
+  .card p b { color: #0b0b0d; margin-left: 1mm }
   .pair { grid-template-columns: repeat(2, 1fr); gap: 7mm }
   .pair .card figure { height: 112mm }
   .card img { width: 100%; height: 100%; object-fit: cover; display: block }
@@ -51,31 +55,31 @@
     <p class="line muted">En Android, para instalarla: Chrome → <svg class="glyph" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg> → «Instalar app». En iPhone:</p>
   </div>
   <div class="grid iphone"><article class="card">
-    <figure><img src="screens/ios-share.png" style="object-position:50% 55%" alt=""></figure>
-    <p><span class="n">2</span>Mantén la barra → «Compartir».</p>
+    <figure><div class="shot" style="aspect-ratio:700/1514"><img src="screens/ios-share.png" alt=""><span class="ring" style="left:18%;top:88.4%;width:64%;height:5.8%"></span><span class="ring" style="left:22%;top:44.3%;width:55.5%;height:4.8%"></span></div></figure>
+    <p><span class="n">2</span>Presiona la barra y toca «Compartir».</p>
   </article><article class="card">
-    <figure><img src="screens/ios-home-screen.png" style="object-position:50% 70%" alt=""></figure>
-    <p><span class="n">3</span>«Agregar a pantalla de inicio».</p>
+    <figure><div class="shot" style="aspect-ratio:700/1514"><img src="screens/ios-home-screen.png" alt=""><span class="ring" style="left:6%;top:68.5%;width:88%;height:5%"></span></div></figure>
+    <p><span class="n">3</span>Toca «Agregar a pantalla de inicio».</p>
   </article><article class="card">
-    <figure><img src="screens/ios-icon.png" style="object-position:50% 50%" alt=""></figure>
-    <p><span class="n">4</span>Abre FMRoom desde su ícono.</p>
+    <figure><div class="shot" style="aspect-ratio:669/1415"><img src="screens/ios-icon.png" alt=""><span class="ring" style="left:54%;top:31%;width:32%;height:19.5%"></span></div></figure>
+    <p><span class="n">4</span>Abre FMRoom desde su ícono en inicio.</p>
   </article></div>
   <footer><span>FMRoom · Forest Media Récords</span><span>1 / 2</span></footer>
 </section>
 <section class="sheet">
   <div class="grid pair"><article class="card">
     <figure><img src="screens/login.png" style="object-position:50% 10%" alt=""></figure>
-    <p><span class="n">5</span>Entra con tu usuario y clave temporal.</p>
+    <p><span class="n">5</span>Entra con tu usuario y la clave temporal.</p>
   </article><article class="card">
     <figure><img src="screens/password.png" style="object-position:50% 6%" alt=""></figure>
-    <p><span class="n">6</span>Crea tu propia contraseña.</p>
+    <p><span class="n">6</span>Cambia la clave temporal por una propia.</p>
   </article></div>
   <div class="grid pair"><article class="card">
     <figure><img src="screens/notifications.png" style="object-position:50% 34%" alt=""></figure>
-    <p><span class="n">7</span>Ajustes: activa las notificaciones.</p>
+    <p><span class="n">7</span>En Ajustes, activa «Recibir notificaciones aquí».</p>
   </article><article class="card">
     <figure><img src="screens/create-channel.png" style="object-position:50% 62%" alt=""></figure>
-    <p><span class="n">8</span>+ junto a «Canales»: crea uno.</p>
+    <p><span class="n">8</span>Toca + junto a «Canales» para crear uno.</p>
   </article></div>
   <aside class="help"><img src="../../web/scripts/brand/logo-512.webp" alt="">¿No puedes entrar u olvidaste tu clave? Escríbele a un administrador de FMR.</aside>
   <footer><span>FMRoom · Forest Media Récords</span><span>2 / 2</span></footer>

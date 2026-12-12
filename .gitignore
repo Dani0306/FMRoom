@@ -9,3 +9,6 @@ supabase/functions/.env
 
 # The cloud deploy's values for the Supabase CLI (P1: RESEND_API_KEY, FMROOM_CLOUD_URL). Never committed.
 /.env
+
+# The team guide with the default password in it (FMROOM_GUIDE_PASSWORD): sent to the team, never committed.
+/docs/guide/*-equipo.*

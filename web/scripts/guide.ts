@@ -186,25 +186,48 @@ async function screens() {
 
 const DOTS = '<svg class="glyph" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg>'
 
-type Step = { n: number; text: string; screen: string; focus: string }
+/** A ring over a picture, in percent of the picture: what to press. */
+type Ring = { x: number; y: number; w: number; h: number }
+type Step = { n: number; text: string; screen: string; focus: string; size?: [number, number]; rings?: Ring[] }
+
+// The default password goes only into the copy for the team, never into the repo (CLAUDE.md: it is a
+// secret, and the repository is public): `FMROOM_GUIDE_PASSWORD=… node scripts/guide.ts pdf` writes
+// FMRoom-guia-equipo.pdf, which .gitignore keeps out. Without it, the guide names no password.
+const PASSWORD = process.env.FMROOM_GUIDE_PASSWORD ?? ''
+const SUFFIX = PASSWORD ? '-equipo' : ''
 
 // The owner's rule (2026-12-12): one line of text per step, at most two pages, in Spanish.
 // Steps 2–4 are the owner's own iPhone screenshots (screens/ios-*.png); the rest are taken here.
+// At least six words a step, one line each (the owner, 2026-12-12).
 const IPHONE: Step[] = [
-  { n: 2, text: 'Mantén la barra → «Compartir».', screen: 'ios-share', focus: '50% 55%' },
-  { n: 3, text: '«Agregar a pantalla de inicio».', screen: 'ios-home-screen', focus: '50% 70%' },
-  { n: 4, text: 'Abre FMRoom desde su ícono.', screen: 'ios-icon', focus: '50% 50%' },
+  { n: 2, text: 'Presiona la barra y toca «Compartir».', screen: 'ios-share', focus: '50% 50%', size: [700, 1514],
+    rings: [{ x: 18, y: 88.4, w: 64, h: 5.8 }, { x: 22, y: 44.3, w: 55.5, h: 4.8 }] },
+  { n: 3, text: 'Toca «Agregar a pantalla de inicio».', screen: 'ios-home-screen', focus: '50% 50%', size: [700, 1514],
+    rings: [{ x: 6, y: 68.5, w: 88, h: 5 }] },
+  { n: 4, text: 'Abre FMRoom desde su ícono en inicio.', screen: 'ios-icon', focus: '50% 50%', size: [669, 1415],
+    rings: [{ x: 54, y: 31, w: 32, h: 19.5 }] },
 ]
 const STEPS: Step[] = [
-  { n: 5, text: 'Entra con tu usuario y clave temporal.', screen: 'login', focus: '50% 10%' },
-  { n: 6, text: 'Crea tu propia contraseña.', screen: 'password', focus: '50% 6%' },
-  { n: 7, text: 'Ajustes: activa las notificaciones.', screen: 'notifications', focus: '50% 34%' },
-  { n: 8, text: '+ junto a «Canales»: crea uno.', screen: 'create-channel', focus: '50% 62%' },
+  {
+    n: 5,
+    text: PASSWORD ? `Entra con tu usuario y la clave <b>${PASSWORD}</b>` : 'Entra con tu usuario y la clave temporal.',
+    screen: 'login',
+    focus: '50% 10%',
+  },
+  { n: 6, text: 'Cambia la clave temporal por una propia.', screen: 'password', focus: '50% 6%' },
+  { n: 7, text: 'En Ajustes, activa «Recibir notificaciones aquí».', screen: 'notifications', focus: '50% 34%' },
+  { n: 8, text: 'Toca + junto a «Canales» para crear uno.', screen: 'create-channel', focus: '50% 62%' },
 ]
 
 function card(step: Step) {
+  // A picture shown whole carries its rings, placed over it in percent of its own size.
+  const picture = step.size
+    ? `<div class="shot" style="aspect-ratio:${step.size[0]}/${step.size[1]}"><img src="screens/${step.screen}.png" alt="">${(step.rings ?? [])
+        .map((r) => `<span class="ring" style="left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%"></span>`)
+        .join('')}</div>`
+    : `<img src="screens/${step.screen}.png" style="object-position:${step.focus}" alt="">`
   return `<article class="card">
-    <figure><img src="screens/${step.screen}.png" style="object-position:${step.focus}" alt=""></figure>
+    <figure>${picture}</figure>
     <p><span class="n">${step.n}</span>${step.text}</p>
   </article>`
 }
@@ -243,7 +266,11 @@ function page() {
   .card { display: flex; flex-direction: column; gap: 2mm; min-width: 0 }
   .card figure { height: 72mm; border-radius: 3mm; overflow: hidden; border: 0.3mm solid #e3e0d9; background: #fff }
   .iphone .card figure { height: 96mm; background: #f7f6f3 }
-  .iphone .card img { object-fit: contain }
+  .iphone .card figure { display: flex; justify-content: center }
+  .shot { position: relative; height: 100% }
+  .shot img { width: 100%; height: 100%; object-fit: fill }
+  .ring { position: absolute; border: 0.7mm solid #ff5a11; border-radius: 2.2mm; box-shadow: 0 0 0 0.4mm rgba(255, 255, 255, 0.85) }
+  .card p b { color: #0b0b0d; margin-left: 1mm }
   .pair { grid-template-columns: repeat(2, 1fr); gap: 7mm }
   .pair .card figure { height: 112mm }
   .card img { width: 100%; height: 100%; object-fit: cover; display: block }
@@ -281,12 +308,12 @@ function page() {
 // ---------------------------------------------------------------- The PDF
 
 async function pdf() {
-  writeFileSync(new URL('guide.html', OUT), page())
+  writeFileSync(new URL(`guide${SUFFIX}.html`, OUT), page())
   const browser = await chromium.launch({ channel: 'chrome' })
   const tab = await browser.newPage()
-  await tab.goto(new URL('guide.html', OUT).href)
+  await tab.goto(new URL(`guide${SUFFIX}.html`, OUT).href)
   await tab.waitForLoadState('networkidle')
-  await tab.pdf({ path: new URL('FMRoom-guia.pdf', OUT).pathname, format: 'A4', printBackground: true, preferCSSPageSize: true })
+  await tab.pdf({ path: new URL(`FMRoom-guia${SUFFIX}.pdf`, OUT).pathname, format: 'A4', printBackground: true, preferCSSPageSize: true })
   await browser.close()
 }
 
@@ -298,6 +325,6 @@ if (step !== 'pdf') {
 }
 if (step !== 'screens') {
   await pdf()
-  const pages = execFileSync('pdfinfo', [new URL('FMRoom-guia.pdf', OUT).pathname], { encoding: 'utf8' }).match(/Pages:\s+(\d+)/)?.[1]
-  console.log(`docs/guide/FMRoom-guia.pdf: ${pages} page(s)`)
+  const pages = execFileSync('pdfinfo', [new URL(`FMRoom-guia${SUFFIX}.pdf`, OUT).pathname], { encoding: 'utf8' }).match(/Pages:\s+(\d+)/)?.[1]
+  console.log(`docs/guide/FMRoom-guia${SUFFIX}.pdf: ${pages} page(s)`)
 }
