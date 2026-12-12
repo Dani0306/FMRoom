@@ -67,7 +67,7 @@ Measured on a production build (`npm run build` served with `npm run preview`), 
 | 5 | Switching to a channel seen before | its cached messages painted in under 100 ms; no spinner ever covers cached content | Performance panel |
 | 6 | Sending a message | on screen in the next frame; confirmed by the server in about 300 ms on a normal connection | Performance panel, network tab |
 | 7 | Layout shift in the message list | none when pictures, voice notes or older messages load | Layout Shift regions |
-| 8 | Requests | the sidebar is one request; opening a channel is one request plus one for file addresses (the reads that bring it to the screen; writes made after it is shown, such as `mark_read()` and the focus note of O4, are not counted: decided 2026-12-09) | network tab |
+| 8 | Requests | the sidebar is one request; opening a channel is one request plus one for file addresses (the reads that bring it to the screen; writes made after it is shown, such as `mark_read()` and the focus note of O4, are not counted: decided 2026-12-09); the first admin's sidebar is two, with `other_channels()` (A9, 2026-12-12) | network tab |
 | 9 | Scrolling back 500 messages | no task longer than 50 ms | Performance panel |
 
 Budget 1 was confirmed at 220 kB on 2026-12-08, after S3 measured the shell at 162 kB (React 67, supabase-js 56, the router 29, the query cache 10). It only changes with my approval.
@@ -226,7 +226,7 @@ The database schema is the meeting point of the app. Change this section first, 
 - A deleted message keeps its row with `deleted_at` set; its body is emptied and its files are removed from storage. The app shows "Message deleted" in its place.
 - Order is `created_at`, then `id`. Pages are fetched by that pair (keyset), 50 at a time, never by offset.
 
-**Who can do what.** A person with status `invited` or `removed` can do nothing in any row below (an `invited` person reads only their own profile, to choose their password: 032). A company admin has the "Channel admin" column in every public and private channel, with one limit: they read messages only where they are a member (they can add themselves, and the members see it). Nobody but its two people can see a direct message.
+**Who can do what.** A person with status `invited` or `removed` can do nothing in any row below (an `invited` person reads only their own profile, to choose their password: 032). A company admin has the "Channel admin" column in every public and private channel, with one limit: they read messages only where they are a member (they can add themselves, and the members see it). The first company admin (`profiles.founder`) is the exception: they read every public and private channel without being a member, read-only (messages, files, tasks, members, search; never sending, reacting, task changes, unread counts or pushes there), and never a direct message (A9). Nobody but its two people can see a direct message.
 
 | Action | Company admin | Channel admin | Channel member | Active, not in the channel |
 | --- | --- | --- | --- | --- |
@@ -268,6 +268,7 @@ Nobody changes a profile's `role`, `status`, `email` or `id` through the API, a 
 | `open_dm(user_id)` | Run as the caller: returns the direct message with that person, creating it with both members if there is none (two insert policies allow its rows; C1's commit check allows nothing but its two people). Refused for myself, and, when there is none yet, for a person who is not active; an existing one with a removed person is returned. Two people opening it at once get the same one (M3) |
 | `claim_push(request)` | Secret key only (called by `send-push`, never by a browser): claims a one-time request written at a message's commit (honoured for 10 minutes) and returns who is told and the text's parts: the conversation's active members but the author, at `all`, or at `mentions` when mentioned, never `none`, never with the conversation in focus; one entry per subscription, with its owner's language (O4). A task request (O6) returns the task's text parts and its owner, told at `all` or `mentions`, not muted, not in focus, never when they gave it themselves; a task for everyone (O8) tells every active member that way, but the person who gave it, and says so (`everyone`) |
 | `search(query, channel_id, kind, before_created_at, before_id)` | Run as the caller, one request per page (O5): messages (`kind` `messages`) whose words start with every word typed, without regard to accents or capitals, or files (`files`: pictures, videos and files, not voice notes) whose name holds every word on any part; never a deleted message's; newest first, 50 a page by `(created_at, id)`; `channel_id` narrows it to one conversation. Only what my read policies let me see; fewer than 2 letters finds nothing |
+| `other_channels()` | Run as the caller: for the first company admin only, every public and private channel they are not in (archived too), with kind, name, topic, archive time, last activity and member count; nothing for anyone else (A9: the sidebar's "Otros canales") |
 | `browse_channels()` | Run as the caller, one request: the public, non-archived channels I am not in, with name, topic and member count, by name (C4) |
 | `channel_name_available(name)` | Run as the caller: whether a name has the right form and is free among public channels (C3) |
 | `username_available(username)` | Whether a username has the right form and is free (a removed person's never is); for any signed-in person (A3; the admin's forms since 032) |
@@ -394,6 +395,10 @@ Pictures get their small copy in the browser before upload, and their width and 
   - The first company admin is marked "Principal" on `/admin` and can never be made member or removed from FMRoom, by anyone; a reset or a rename stays allowed (my answer).
   - A channel's creator is marked "Creador" in its member panel and can never be made member or removed there by anyone else; they may leave on their own (my answer).
   - **Done when:** the first admin's row on another admin's `/admin` offers neither "Hacer miembro" nor "Eliminar", and a direct request for either is refused; a channel's creator's row in another admin's panel offers neither "Hacer miembro" nor "Sacar del canal", and a direct request for either is refused, a company admin's included; the creator can still leave.
+
+- [ ] **A9 — The first admin reads every channel** (added 2026-12-12 in 043)
+  - The first company admin reads every public and private channel they are not in, read-only: messages, files, voice notes, tasks, members and search, live while open; never sending, reacting, task changes, unread counts or pushes there; never a direct message (my answers). They appear under "Otros canales" in the first admin's sidebar; the members are not told (my answer).
+  - **Done when:** a private channel the first admin is not in shows under "Otros canales"; opening it shows its messages, files and tasks with "Solo lectura" instead of the composer, and a new message arrives live; there is no Responder, no reaction and no task change there, and a direct request to send, react or create a task is refused; a direct message between two others stays invisible, by the app and by request; search finds a message from that channel; everyone else's access is unchanged.
 
 ### Channels
 

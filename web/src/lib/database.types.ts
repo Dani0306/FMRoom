@@ -351,6 +351,11 @@ isOneToOne: false
 "open_dm":
 { Args: { "p_user_id": string }; Returns: string
                            },
+"other_channels":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "archived_at": string,"id": string,"kind": Database["public"]['Enums']["channel_kind"],"last_message_at": string,"member_count": number,"name": string,"topic": string
+            }[]
+                           },
 "prepare_person":
 { Args: { "p_display_name": string,"p_role": Database["public"]['Enums']["company_role"],"p_user_id": string,"p_username": string }; Returns: undefined
                            },
