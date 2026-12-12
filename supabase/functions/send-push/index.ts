@@ -17,7 +17,8 @@ const Claim = z.union([
   // A task given to someone (O6).
   z.object({
     found: z.literal(true),
-    task: z.object({ channel_id: z.uuid(), kind: z.enum(['public', 'private', 'dm']), channel_name: z.string().nullable(), actor_name: z.string(), title: z.string() }),
+    // `everyone` (O8): optional, so a claim from before it still reads. Zod drops what it does not name.
+    task: z.object({ channel_id: z.uuid(), kind: z.enum(['public', 'private', 'dm']), channel_name: z.string().nullable(), actor_name: z.string(), title: z.string(), everyone: z.boolean().optional() }),
     recipients: z.array(Recipient),
   }),
   z.object({
