@@ -214,7 +214,7 @@ Build to these unless the user changes them.
 - **Profile** — `id`, `email`, `username`, `display_name`, `avatar_path`, `role` (`admin`, `member`), `status` (`invited`, `active`, `removed`), `locale` (`es`, `en`), `created_at`.
 - **Channel** — `id`, `kind` (`public`, `private`, `dm`), `name`, `topic`, `dm_key`, `created_by`, `created_at`, `archived_at`, `last_message_at`.
 - **Channel member** — `channel_id`, `user_id`, `role` (`admin`, `member`), `notify` (`all`, `mentions`, `none`), `last_read_at`, `joined_at`.
-- **Message** — `id`, `channel_id`, `author_id`, `body`, `reply_to_id`, `created_at`, `edited_at`, `deleted_at`, with `attachments[]` and `mentions[]` when the app holds it, and a send state (`sending`, `sent`, `failed`) that exists only in the browser. Its words are searched through an expression index (O5), not a column.
+- **Message** — `id`, `channel_id`, `author_id`, `body`, `reply_to_id`, `created_at`, `edited_at`, `deleted_at`, with `attachments[]` and `mentions[]` when the app holds it, and a send state (`sending`, `sent`, `failed`) that exists only in the browser. Its words are searched through an expression index (O5), not a column. `kind` (`text`, or `task` for a task notice, O7) and `task_event` (a notice's snapshot).
 - **Attachment** — `id`, `message_id`, `channel_id`, `kind` (`image`, `file`, `voice`), `storage_path`, `thumb_path`, `file_name`, `mime_type`, `size_bytes`, `width`, `height`, `duration_ms`, `waveform`.
 - **Mention** — `message_id`, `channel_id`, `user_id`, `created_at` (the message's). Written by the database from the body.
 - **Task** — `id` (made by the browser), `channel_id`, `title`, `owner_id`, `due_date` (a date, never a moment), `status` (`todo`, `doing`, `done`), `source_message_id`, `created_by`, `created_at`, `updated_at`, `completed_at` (the last four set by the database).
@@ -430,6 +430,18 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **A sheet closed to go somewhere else leaves the focus alone** (`returnFocus` false): "Ver mensaje" closed the panel and opened the message, and the sheet then gave the focus back to the Tareas button.
 - **Every word in the Spanish dictionary is first-screen code,** even one only a lazy tab shows: O6's 34 words were about half of its +2 kB.
 - **The 50,000-message search test is `@slow`** (`npm run e2e:slow`): it wrote and deleted 100,000 rows per pair of full runs. Docker's disk image (`Docker.raw`) is a sparse file: its size on paper (245 GB) is not its use (`du`, 9 GB); free disk is what to watch.
+
+**Task notices (O7)**
+
+- **A notice is a message of kind `task`**, written by `private.write_task_notice()` (an after trigger on `tasks`, `security definer`) with an empty body and a snapshot in `task_event`. One stream, one index, one keyset page, the same `message_created`: a separate table would have to be merged in the browser.
+- **The browser can never write one:** no insert or update grant on `kind` or `task_event` (a POST naming either answers 403), `guard_message_change()` refuses any API update of a notice (author and admins included), and `messages_check_reply_target` refuses a reply to one on every insert.
+- **Quiet means four places:** `touch_channel()` (last activity), `my_channels()` (unread count and preview, `kind = 'text'`), `push_audience()`, and in the browser `noteMessage()`. A new place that counts or announces messages must skip `kind = 'task'` too.
+- **Several notices from one edit are ordered by `clock_timestamp()`,** not `now()` (one transaction shares `now()`, and the id would decide): owner, due date, status. They land microseconds apart, often in the same millisecond, so the browser orders to the microsecond too (`newerFirst()` in `features/messages/thread.ts`): `Date.parse` keeps milliseconds only, and the random id decided 4 times in 15 before the fix.
+- **An after-delete trigger also runs in a cascade:** deleting a channel deletes its tasks after the channel row is gone, and a notice inserted there would fail the whole delete; the trigger checks the channel still exists. With no `auth.uid()` (a profile's cascade, the owner's SQL) it writes nothing.
+- **`kind` is now in `attachments` and `messages`:** a test's SQL joining both names `a.kind`.
+- **A task made from a message repeats its text in the notice:** a test that finds the message by its text matches with `exact: true`.
+- **A notice's date is a plain date** (`formatDueDate()`), never "Hoy": a record must not go stale.
+- **The API returns at most 1,000 rows** (`max_rows` in `config.jsonc`), and `getDirectory()` asks for everyone in one request, by name. Every test run leaves its people in the local database: past 1,000 (1,307 on 2026-12-11), the directory loses the names at the end of the alphabet (Arabic after Latin), and member panels show empty rows. `supabase db reset` before a full run when the count is high (`select count(*) from public.profiles`). FMR has about 50 people; a team past 1,000 would need the directory paged.
 
 **Deploy (P1)**
 
