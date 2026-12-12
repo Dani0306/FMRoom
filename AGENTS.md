@@ -470,6 +470,14 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **The member panel learns the creator in its one request,** embedded through the channel's key: `channel_members?select=…,channels(created_by, kind)`.
 - **The migration marks the earliest active admin by itself:** on a project that already has its first admin, check before pushing (`select username from public.profiles where founder;` after, or the same order by `created_at` before). The seed marks Ana; the README's first-admin step sets it on a fresh project.
 
+**Membership notices (C6)**
+
+- **A membership notice is a message of kind `member`** (the value added in its own migration), written by `private.write_member_notice()` after a `channel_members` insert or delete. Who acted tells the action: the member themselves (joined, left) or someone else (added, removed); `remove_person()`'s setting with no caller is `removed` with no actor ("ya no está en el canal"). Nothing for a direct message, the creator's own row as the channel is made (the channel and the row share `now()`), a channel being deleted, or no caller and no removal under way.
+- **Every place that excluded `task` now excludes anything but `text`** (`guard_message_change`, `check_reply_target`, `touch_channel`, `stamp_reaction`, `noteMessage`), so the next notice kind is quiet and unchangeable by default. `messages_notice_by_kind` replaced O7's constraint: each kind has exactly its own snapshot.
+- **The secret key carries no person, but a pgTAP transaction may:** a `remove_person()` called after `as_person()` saw that person as the actor. Clear `request.jwt.claims` before acting as `service_role`.
+- **Fresh channels now hold notices:** adding members writes "X agregó a Y", so a test expecting an empty conversation must make one with no members added.
+- **The member panel's remove action is "Quitar del canal".** A test that checks an action is absent must use the real label: a wrong one passes for nothing (041's first test did).
+
 **Deploy (P1)**
 
 - **`supabase config push` sends everything the config declares,** `localhost` as the site address included. The cloud's own values live in `remotes.production` in `supabase/config.jsonc`, applied only when a command targets its `project_id`. The CLI validates that `project_id` even locally (20 lowercase letters; an unresolved `env()` fails every local command), so it is a placeholder until the real ref is written in. `config diff` shows a push before it happens.

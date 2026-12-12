@@ -46,7 +46,8 @@ test('M1: a member receives message_created within a second; a non-member is ref
   expect(received[0]!.payload).toMatchObject({ id, channel_id: channelId, body: 'Hola desde el primero', attachments: [], mentions: [] })
 
   // Stored once.
-  const { data: rows } = await receiverClient.from('messages').select('id').eq('channel_id', channelId)
+  // (Messages people wrote: adding the receiver left a membership notice too, C6.)
+  const { data: rows } = await receiverClient.from('messages').select('id').eq('channel_id', channelId).eq('kind', 'text')
   expect(rows).toHaveLength(1)
   // The outsider reads none of it.
   const { data: outsiderRows } = await outsiderClient.from('messages').select('id').eq('channel_id', channelId)

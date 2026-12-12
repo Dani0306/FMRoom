@@ -22,7 +22,8 @@ test('M2: two browsers exchange messages that appear in the other within a secon
   const { id } = await freshChannel(ana, 'public', [beto])
   const anaPage = await openChannel(browser, ana, id)
   const betoPage = await openChannel(browser, beto, id)
-  await expect(log(anaPage).getByText('Aún no hay mensajes. Escribe algo.')).toBeVisible()
+  // Not empty since C6: adding Beto left its line.
+  await expect(log(anaPage).getByText(`${ana.displayName} agregó a ${beto.displayName} al canal`)).toBeVisible()
 
   for (const [from, to, text] of [
     [anaPage, betoPage, `Hola Beto ${suffix()}`],
@@ -84,10 +85,10 @@ test("a name changed elsewhere shows on that person's messages live; a removed p
   const { id } = await freshChannel(ana, 'public', [beto])
   await sendMessages(beto, id, ['Primero de Beto'])
   const page = await openChannel(browser, ana, id)
-  await expect(log(page).getByText(beto.displayName)).toBeVisible()
+  await expect(log(page).getByText(beto.displayName, { exact: true })).toBeVisible()
   const renamed = `Beto nuevo ${suffix()}`
   await fetch(`${API_URL}/rest/v1/profiles?id=eq.${beto.id}`, { method: 'PATCH', headers: await headersFor(beto), body: JSON.stringify({ display_name: renamed }) })
-  await expect(log(page).getByText(renamed)).toBeVisible({ timeout: 3000 })
+  await expect(log(page).getByText(renamed, { exact: true })).toBeVisible({ timeout: 3000 })
 
   const adminToken = await tokenFor('ana@users.fmroom.invalid')
   const removed = await fetch(`${API_URL}/functions/v1/remove-member`, {
