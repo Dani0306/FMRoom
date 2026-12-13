@@ -138,7 +138,7 @@ export function Composer({
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState<number | null>(null);
   const options =
-    typed && mentionables ? matchMentionables(mentionables, typed.query) : [];
+    typed && mentionables ? matchMentionables(mentionables, typed.query, 8, t('mentions.everyone')) : [];
   const listOpen =
     typed !== null &&
     options.length > 0 &&

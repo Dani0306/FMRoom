@@ -1,7 +1,9 @@
 import { Avatar } from '@/components/ui/Avatar.tsx'
 import { cx } from '@/lib/cx.ts'
 import { useT } from '@/lib/i18n/index.ts'
-import { optionId, type Mentionable } from '../mentions.ts'
+import { EVERYONE_ID, optionId, type Mentionable } from '../mentions.ts'
+import { Users } from 'lucide-react'
+import { Icon } from '@/components/ui/Icon.tsx'
 
 type MentionPickerProps = {
   /** The listbox's id: the field points at it (`aria-controls`) and at its active option. */
@@ -55,7 +57,13 @@ export default function MentionPicker({ id, people, active, onPick, onHover }: M
           onPointerEnter={() => onHover(index)}
           className={cx('flex min-h-11 cursor-default items-center gap-3 rounded-control px-2', index === active && 'bg-surface-hover')}
         >
-          <Avatar name={person.name} src={person.avatarUrl} colorKey={person.id} size="xs" decorative />
+          {person.id === EVERYONE_ID ? (
+            <span className="flex size-(--avatar-xs) shrink-0 items-center justify-center rounded-full bg-surface-selected text-text">
+              <Icon icon={Users} size="sm" />
+            </span>
+          ) : (
+            <Avatar name={person.name} src={person.avatarUrl} colorKey={person.id} size="xs" decorative />
+          )}
           <span className="truncate text-small font-medium text-text">{person.name}</span>
           <span className="truncate text-small text-muted">@{person.username}</span>
         </div>

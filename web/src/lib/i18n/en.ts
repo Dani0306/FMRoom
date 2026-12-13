@@ -244,6 +244,7 @@ export const en: Dictionary = {
   'messages.reply': 'Reply',
   'messages.unreadLine': 'New',
   'mentions.list': 'People to mention',
+  'mentions.everyone': 'Everyone in this channel',
   'files.openPicture': 'View picture {name}',
   'files.download': 'Download {name}',
   'files.unavailable': 'The file could not be opened.',

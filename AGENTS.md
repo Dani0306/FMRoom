@@ -486,6 +486,13 @@ You cannot infer these from the code. Each was true when written (2026-12-08); w
 - **A view-only channel is a `MyChannel` with `viewOnly`** (`asViewOnly()`, client-only): the page draws it with no composer ("Solo lectura"), only "Copiar texto", no reactions, the task panel read-only, no `mark_read` and no focus note, and joins its topic itself (`useMessageTopics` for that one id), since the shell joins only my channels.
 - **`joinedTopic()` must be armed before the page's socket opens:** it watches sockets created after it is called. A test that signs in first and arms later waits forever.
 
+**Mention everyone (O9)**
+
+- **`@all` and `@todos` expand inside `private.mentioned_users()`,** the one rule for who a body mentions (send and edit), so the rows, the counts, the push audience and the muted's quiet dot follow with no other change. The word keeps a username's boundaries: `@allison` and `x@all.com` are not it, a trailing `.` is punctuation.
+- **The words are reserved** by a check constraint (`profiles_username_not_reserved`) and by `username_available()`, so `create-member` and `update-member` refuse them through their existing availability check.
+- **The chip is drawn from the message's `mentions`:** `@all`/`@todos` is a chip when anyone was mentioned, mine (ember) when I was. The @ list's first row (`EVERYONE_ID`) inserts the word being typed.
+- **A Realtime restart mid-run drops live events:** a test that waits for a live count then fails as a bare timeout. `docker ps` shows the restart (realtime "Up 3 minutes"); rerun before blaming the code.
+
 **Deploy (P1)**
 
 - **`supabase config push` sends everything the config declares,** `localhost` as the site address included. The cloud's own values live in `remotes.production` in `supabase/config.jsonc`, applied only when a command targets its `project_id`. The CLI validates that `project_id` even locally (20 lowercase letters; an unresolved `env()` fails every local command), so it is a placeholder until the real ref is written in. `config diff` shows a push before it happens.

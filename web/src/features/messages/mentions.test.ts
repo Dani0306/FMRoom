@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { insertMention, matchMentionables, mentionAt, splitMentions } from './mentions.ts'
+import { insertMention, isEveryoneWord, matchMentionables, mentionAt, splitMentions } from './mentions.ts'
 
 describe('mentionAt', () => {
   it('the @ being typed, at the start or after a space or punctuation', () => {
@@ -49,5 +49,20 @@ describe('splitMentions', () => {
       { kind: 'mention', username: 'beto', self: false },
       { kind: 'text', text: '.' },
     ])
+  })
+})
+
+describe('mentioning everyone (O9)', () => {
+  const people = [{ id: 'b', name: 'Beto Marín', username: 'beto', avatarUrl: null }, { id: 't', name: 'Tomás', username: 'tomas', avatarUrl: null }]
+  it('offers everyone first when what is typed starts "todos" or "all", inserting that word', () => {
+    expect(matchMentionables(people, 'to', 8, 'Todos en este canal').map((p) => p.username)).toEqual(['todos', 'tomas'])
+    expect(matchMentionables(people, 'al', 8, 'Todos en este canal').map((p) => p.username)).toEqual(['all'])
+    expect(matchMentionables(people, 'be', 8, 'Todos en este canal').map((p) => p.username)).toEqual(['beto'])
+    expect(matchMentionables(people, 'to').map((p) => p.username)).toEqual(['tomas'])
+  })
+  it('draws @todos and @all as chips when the reader says so', () => {
+    const parts = splitMentions('@todos reunión, y @all.', (username) => (isEveryoneWord(username) ? 'self' : null))
+    expect(parts.filter((part) => part.kind === 'mention').map((part) => (part.kind === 'mention' ? part.username : ''))).toEqual(['todos', 'all'])
+    expect(isEveryoneWord('allison')).toBe(false)
   })
 })

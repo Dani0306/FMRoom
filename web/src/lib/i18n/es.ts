@@ -243,6 +243,7 @@ export const es = {
   'messages.reply': 'Responder',
   'messages.unreadLine': 'Nuevos',
   'mentions.list': 'Personas para mencionar',
+  'mentions.everyone': 'Todos en este canal',
   'files.openPicture': 'Ver imagen {name}',
   'files.download': 'Descargar {name}',
   'files.unavailable': 'No se pudo abrir el archivo.',

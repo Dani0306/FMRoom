@@ -32,13 +32,30 @@ export const optionId = (list: string, index: number) => `${list}-option-${index
 
 export type Mentionable = { id: string; name: string; username: string; avatarUrl: string | null }
 
-/** Up to 8 people whose username, or a word of whose name, starts with what was typed. */
-export function matchMentionables(people: Mentionable[], query: string, limit = 8): Mentionable[] {
+/** The words that mention everyone in the conversation (O9); never a username. */
+export const EVERYONE_WORDS = ['todos', 'all'] as const
+export const EVERYONE_ID = 'everyone'
+
+export function isEveryoneWord(username: string): boolean {
+  return (EVERYONE_WORDS as readonly string[]).includes(username)
+}
+
+/**
+ * Up to 8 people whose username, or a word of whose name, starts with what was typed. With
+ * `everyoneName`, a first row mentions everyone (O9) when what was typed starts "todos" or "all";
+ * it inserts the word that was being typed.
+ */
+export function matchMentionables(people: Mentionable[], query: string, limit = 8, everyoneName?: string): Mentionable[] {
   const wanted = fold(query)
+  const everyone: Mentionable[] =
+    everyoneName && wanted && EVERYONE_WORDS.some((word) => word.startsWith(wanted))
+      ? [{ id: EVERYONE_ID, name: everyoneName, username: 'todos'.startsWith(wanted) ? 'todos' : 'all', avatarUrl: null }]
+      : []
   if (!wanted) return people.slice(0, limit)
-  return people
-    .filter((person) => fold(person.username).startsWith(wanted) || fold(person.name).split(/\s+/).some((word) => word.startsWith(wanted)))
-    .slice(0, limit)
+  return [
+    ...everyone,
+    ...people.filter((person) => fold(person.username).startsWith(wanted) || fold(person.name).split(/\s+/).some((word) => word.startsWith(wanted))),
+  ].slice(0, limit)
 }
 
 export type BodyPart = { kind: 'text'; text: string } | { kind: 'mention'; username: string; self: boolean }

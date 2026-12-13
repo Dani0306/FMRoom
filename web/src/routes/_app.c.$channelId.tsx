@@ -25,7 +25,7 @@ import { useAttachments } from '@/features/messages/attachments/use-attachments.
 import type { Recorded } from '@/features/messages/voice/recorder.ts'
 import type { Refusal } from '@/features/messages/attachments/limits.ts'
 import { mergeForDisplay, quoteOf } from '@/features/messages/thread.ts'
-import type { Mentionable } from '@/features/messages/mentions.ts'
+import { isEveryoneWord, type Mentionable } from '@/features/messages/mentions.ts'
 import { getDraft, setDraft } from '@/lib/drafts.ts'
 import { useOnline } from '@/lib/use-online.ts'
 import { useT } from '@/lib/i18n/index.ts'
@@ -105,6 +105,8 @@ function ChannelPage() {
   useMessageTopics(client, viewOnly ? [channelId] : [], viewOnly, myId)
   const mentionKind = useCallback(
     (username: string, mentions: string[]) => {
+      // @all and @todos (O9): a chip when the message mentioned anyone; mine when it reached me.
+      if (isEveryoneWord(username)) return mentions.length === 0 ? null : myId && mentions.includes(myId) ? ('self' as const) : ('other' as const)
       const id = idOfUsername.get(username)
       if (!id || !mentions.includes(id)) return null
       return id === myId ? ('self' as const) : ('other' as const)
